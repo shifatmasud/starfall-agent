@@ -56,7 +56,7 @@ export interface DispatchDeps {
    *  awaited, never read as "no key" (that made Live ask for the key). */
   apiKey: () => string | undefined | Promise<string | undefined>;
   candidates: () => DispatchCandidate[];
-  contextText: () => string;
+  contextText: (intentText?: string) => string;
   executeTool: (c: DispatchCandidate, args: Record<string, unknown>, why: string) =>
     Promise<Record<string, unknown>>;
   executeInternal: (action: string, intent: DispatchIntent) =>
@@ -206,7 +206,7 @@ export class Dispatcher {
       candidateDescriptions: descriptions,
       // Compact context only: candidate descriptions already carry the
       // catalog + argument contracts; repeating them wastes tokens.
-      contextText: this.deps.contextText().slice(0, 1200) +
+      contextText: this.deps.contextText(intent.text).slice(0, 1200) +
         (intent.suggestedTool ? `\nLive suggested tool: ${intent.suggestedTool} (advice only).` : ""),
       state: {
         gazeTarget: null, gazePoint: { x: 0.5, y: 0.5 }, dwellMs: 0, blink: "none",

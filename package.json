@@ -10,10 +10,11 @@
     "preview": "vite preview",
     "test:mcp": "node scripts/test-mcp-state.mjs && node scripts/test-connecting.mjs && node scripts/test-oauth-refresh.mjs && node scripts/test-mobile-oauth.mjs",
     "check": "node scripts/check-tokens.mjs && node scripts/check-private.mjs",
-    "test": "node scripts/test-route.mjs && node scripts/test-live-defaults.mjs && node scripts/test-background-live.mjs && node scripts/test-dispatch-parallel.mjs && node scripts/test-toasts.mjs && node scripts/test-edge.mjs && node scripts/test-thread.mjs && node scripts/test-connectors.mjs && node scripts/test-backend.mjs && node scripts/test-computer.mjs && node scripts/test-owner-quota.mjs && node scripts/test-auth-broker.mjs && npm run test:mcp",
+    "test": "node scripts/test-route.mjs && node scripts/test-live-defaults.mjs && node scripts/test-background-live.mjs && node scripts/test-dispatch-parallel.mjs && node scripts/test-toasts.mjs && node scripts/test-edge.mjs && node scripts/test-thread.mjs && node scripts/test-connectors.mjs && node scripts/test-backend.mjs && node scripts/test-computer.mjs && node scripts/test-owner-quota.mjs && node scripts/test-auth-broker.mjs && npm run test:mcp && npm run test:memory",
     "verify": "npm run check && npm test && npm run build",
     "og:render": "node scripts/render-og-three.mjs",
-    "loader:render": "node scripts/render-loader-frames.mjs"
+    "loader:render": "node scripts/render-loader-frames.mjs",
+    "test:memory": "tsc -p tsconfig.test.json && printf '{\"type\":\"commonjs\"}' > .test-build/package.json && node --test \".test-build/tests/*.test.js\""
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
