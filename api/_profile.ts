@@ -1,7 +1,7 @@
 // Signed-in account profile (GitHub OAuth identity) — shared by the
 // server-side Upsy, Gemini key, connector proxy and Decision endpoints.
 // Everything backend lives here: memory, schedules, chat thread,
-// connectors and the Gemini key, per GitHub account, on Vercel.
+// connectors and the Gemini key, per Cloudflare account, on Vercel.
 import { readProfile, type CloudProfile } from "./_cloud.js";
 import { readSession, sha256Hex } from "./_auth.js";
 import { ensureAccount } from "./_account.js";

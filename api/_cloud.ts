@@ -1,17 +1,18 @@
-// Starfall 24/7 cloud automation store — private Vercel Blob database.
+// Starfall 24/7 cloud automation store — owner Durable Object SQLite database.
 //
-// Why Blob: Vercel tooling here exposes Blob provisioning only (no Neon /
+// Why SQLite in the owner DO: strong consistency (no Neon /
 // Upstash marketplace install tool), so automation records live as JSON
 // documents in the private "starfall-memory" Blob store under
 // automation/<vault>.json. Same $0 Hobby tier, server-side executor
 // reads them even when the PWA/phone is closed.
 //
-// Security: 24/7 scheduling is ON by default for every GitHub account
+// Security: 24/7 scheduling is ON by default for every Cloudflare account
 // (auto-provisioned profile, opt-out toggle, pause-all). MCP tokens/headers and the optional BYOK
 // cloud key vault are AES-GCM encrypted at rest with a key derived
 // from AUTH_SECRET; plain values exist only in function memory during
 // a run, never logged, never returned by any API.
 import { del, get, list, put } from "./_store.js";
+import type { ChatgptGrant } from "./_chatgpt.js";
 import { readSession, serverSecret, sha256Hex } from "./_auth.js";
 
 export interface CloudSchedule {
@@ -39,6 +40,17 @@ export interface UpsyGrant {
   refreshEnc?: string;
   expiresAt?: number;
   pendingEnc?: string;
+  /** Grant version: rotation/connect/disconnect stamp. A stale whole-
+   * profile write can never overwrite a newer grant (never-disconnect). */
+  updatedAt?: number;
+  pendingAt?: number;
+  /** Explicit disconnect tombstone; only this may clear the grant. */
+  disconnected?: boolean;
+  lastOkAt?: number;
+  healthAt?: number;
+  failCount?: number;
+  nextRetryAt?: number;
+  needsReconnect?: boolean;
 }
 export interface CloudProfile {
   authHash: string;
@@ -59,6 +71,8 @@ export interface CloudProfile {
   ownerLogin?: string;
   ownerSub?: string;
   upsy?: UpsyGrant;
+  /** Sign in with ChatGPT grant (api/chatgpt.ts); tokens encrypted. */
+  chatgpt?: ChatgptGrant;
   /** Server nested-discovery cache (metadata only, no secrets). */
   nestedCache?: {
     at: number; catalog: string;
@@ -67,6 +81,8 @@ export interface CloudProfile {
       description: string; inputSchema: Record<string, unknown>;
     }[];
   };
+  /** Learned successful routes (hashed signatures, no raw intent). */
+  routeCache?: import("./_harness.js").LearnedRoute[];
   /** Legacy name for the same grant; migrated to `upsy` on first read. */
   upsyCloud?: UpsyGrant;
   updatedAt: number;
@@ -74,15 +90,15 @@ export interface CloudProfile {
 
 export const VAULT_RE = /^[a-f0-9]{32,64}$/;
 
-export async function resolveVault(req: Request): Promise<{ vault: string; auth: string; sub?: string; login?: string } | null> {
+export async function resolveVault(req: Request): Promise<{ vault: string; auth: string; sub?: string; login?: string; email?: string; accountId?: string } | null> {
   const url = new URL(req.url);
-  if (url.searchParams.get("mode") === "account") {
+  if (url.searchParams.get("mode") === "github") {
     const user = await readSession(req);
     if (!user) return null;
     return {
       vault: (await sha256Hex(`starfall-vault:github:${user.sub}`)).slice(0, 40),
       auth: await sha256Hex(`starfall-auth:github:${user.sub}`),
-      sub: user.sub, login: user.login,
+      sub: user.sub, login: user.login, email: user.email, accountId: user.accountId,
     };
   }
   const vault = url.searchParams.get("vault") ?? "";
@@ -139,15 +155,106 @@ export async function readProfile(vault: string): Promise<CloudProfile | null> {
     return profile;
   } catch { return null; }
 }
+/** Next moment cron must look at this profile; null = never (paused/off). */
+/** When the Upsy grant next needs a health keepalive (null = none). */
+export function upsyHealthAt(profile: CloudProfile): number | null {
+  const g = profile.upsy ?? profile.upsyCloud;
+  if (!g?.refreshEnc || g.disconnected) return null;
+  if (g.nextRetryAt && g.nextRetryAt > Date.now()) return g.nextRetryAt;
+  if (g.failCount || g.needsReconnect) return g.nextRetryAt ?? Date.now();
+  if (!g.lastOkAt) return Date.now();
+  return g.lastOkAt + 6 * 60 * 60_000;
+}
+export function nextDueAt(profile: CloudProfile): number | null {
+  // Upsy keepalive wakes cron even when schedules are paused/off:
+  // the connection must never rot while the app is closed.
+  let next: number | null = upsyHealthAt(profile);
+  if (!profile.enabled || profile.pauseAll) return next;
+  for (const s of profile.schedules ?? []) {
+    if (s.deleted || !s.enabled || s.cloud === false) continue;
+    const due = s.kind === "time" ? s.nextRunAt
+      : (s.lastRunAt == null ? 0 : s.lastRunAt + (s.pollMinutes || 15) * 60_000);
+    if (due != null && (next == null || due < next)) next = due;
+  }
+  return next;
+}
+async function writeDueIndex(vault: string, profile: CloudProfile): Promise<void> {
+  await put(`automation-index/${vault}.json`,
+    JSON.stringify({ vault, nextDueAt: nextDueAt(profile),
+      upsyHealthAt: upsyHealthAt(profile), updatedAt: profile.updatedAt }));
+}
+/**
+ * Never-disconnect merge: whole-profile writes from stale clones
+ * (account sync, connector save, cron) must not overwrite a newer
+ * rotated Upsy grant, and an accidental missing grant never wipes a
+ * stored one. Only an explicit disconnect tombstone with a newer
+ * version clears it. Pending OAuth and health merge by their own
+ * stamps so a reconnect start cannot resurrect dead tokens.
+ */
+function mergeUpsyOnWrite(profile: CloudProfile, current: CloudProfile | null): void {
+  const cur = current?.upsy ?? current?.upsyCloud;
+  if (!cur) return;
+  const inc = profile.upsy ?? profile.upsyCloud;
+  const tokenWinner = !inc || (cur.updatedAt ?? 0) > (inc.updatedAt ?? 0) ? cur : inc;
+  const pendingWinner = !inc || (cur.pendingAt ?? 0) > (inc.pendingAt ?? 0) ? cur : inc;
+  const healthWinner = !inc || (cur.healthAt ?? 0) > (inc.healthAt ?? 0) ? cur : inc;
+  const merged: UpsyGrant = {
+    ...tokenWinner,
+    pendingEnc: pendingWinner.pendingEnc,
+    pendingAt: pendingWinner.pendingAt,
+    lastOkAt: healthWinner.lastOkAt,
+    healthAt: healthWinner.healthAt,
+    failCount: healthWinner.failCount,
+    nextRetryAt: healthWinner.nextRetryAt,
+    needsReconnect: healthWinner.needsReconnect,
+  };
+  if (merged.disconnected) {
+    merged.accessEnc = undefined;
+    merged.refreshEnc = undefined;
+    merged.needsReconnect = false;
+  }
+  profile.upsy = merged;
+  profile.upsyCloud = undefined;
+  const entry = (tokenWinner === cur ? current : profile)
+    ?.servers.find((x) => x.id === "upsy")
+    ?? profile.servers.find((x) => x.id === "upsy")
+    ?? current?.servers.find((x) => x.id === "upsy");
+  profile.servers = profile.servers.filter((x) => x.id !== "upsy");
+  if (!merged.disconnected && merged.refreshEnc && entry) {
+    profile.servers.push({ ...entry, tokenEnc: merged.accessEnc });
+  }
+}
 export async function writeProfile(vault: string, profile: CloudProfile): Promise<void> {
   profileCache.delete(vault);
+  // Read current grant before overwriting: correctness over one tiny
+  // local SQLite read; this is the no-wipe guarantee.
+  let current: CloudProfile | null = null;
+  try {
+    const result = await get(`automation/${vault}.json`);
+    if (result?.stream) {
+      current = JSON.parse(await new Response(result.stream).text()) as CloudProfile;
+    }
+  } catch { current = null; }
+  mergeUpsyOnWrite(profile, current);
   profile.updatedAt = Date.now();
   profile.history = profile.history.slice(-100);
   await put(`automation/${vault}.json`, JSON.stringify(profile));
+  await writeDueIndex(vault, profile);
+}
+/** Persist with bounded retries; rotation must land, never swallow. */
+export async function writeProfileRetry(
+  vault: string, profile: CloudProfile, attempts = 3,
+): Promise<boolean> {
+  for (let i = 0; i < attempts; i++) {
+    try { await writeProfile(vault, profile); return true; }
+    catch { if (i + 1 < attempts) await new Promise((r) => setTimeout(r, 150 * (i + 1))); }
+  }
+  return false;
 }
 export async function deleteProfile(vault: string): Promise<void> {
   profileCache.delete(vault);
   await del(`automation/${vault}.json`);
+  await del(`automation-index/${vault}.json`);
 }
 export async function listProfiles(): Promise<{ vault: string; profile: CloudProfile }[]> {
   const { blobs } = await list({ prefix: "automation/", limit: 1000 });
@@ -155,6 +262,39 @@ export async function listProfiles(): Promise<{ vault: string; profile: CloudPro
   const { mapPool } = await import("./_pool.js");
   const rows = await mapPool(blobs, 8, async (blob) => {
     const vault = blob.pathname.replace("automation/", "").replace(".json", "");
+    const profile = await readProfile(vault);
+    return profile ? { vault, profile } : null;
+  });
+  return rows.filter((r): r is { vault: string; profile: CloudProfile } => Boolean(r));
+}
+/**
+ * Cron fast path: read tiny due-index entries, load only due profiles.
+ * Idle tick = key lists + small index reads, never every full profile.
+ * Legacy profiles without an index trigger one scan + backfill.
+ */
+export async function listDueProfiles(now = Date.now()): Promise<{ vault: string; profile: CloudProfile }[]> {
+  const [{ blobs }, { blobs: indexBlobs }] = await Promise.all([
+    list({ prefix: "automation/", limit: 1000 }),
+    list({ prefix: "automation-index/", limit: 1000 }),
+  ]);
+  const { mapPool } = await import("./_pool.js");
+  if (indexBlobs.length !== blobs.length) {
+    const all = await listProfiles();
+    await mapPool(all, 8, async ({ vault, profile }) => writeDueIndex(vault, profile));
+    return all.filter(({ profile }) => { const d = nextDueAt(profile); return d != null && d <= now; });
+  }
+  const entries = await mapPool(indexBlobs, 8, async (blob) => {
+    const result = await get(blob.pathname);
+    if (!result?.stream) return null;
+    try { return JSON.parse(await new Response(result.stream).text()) as { vault: string; nextDueAt: number | null }; }
+    catch { return null; }
+  });
+  const dueVaults = entries.filter((e) => Boolean(e && (
+    (e.nextDueAt != null && e.nextDueAt <= now)
+    // Legacy index without the health field: load once to backfill,
+    // so an idle Upsy grant starts keepalive without app open.
+    || e.upsyHealthAt === undefined))).map((e) => e!.vault);
+  const rows = await mapPool(dueVaults, 8, async (vault) => {
     const profile = await readProfile(vault);
     return profile ? { vault, profile } : null;
   });

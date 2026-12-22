@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import {
   getActiveShadeTheme,
   getBorder1px,
-  getOutline1px,
+  getOutline2px,
   getShadePalette,
   shadeTokens,
   subscribeActiveShadeTheme,
@@ -66,7 +66,7 @@ function buildTheme(resolved: ShadeResolvedTheme) {
     },
     border: {
       getBorder1px,
-      getOutline1px,
+      getOutline2px,
     },
     height: {
       'Height.XS': px(shadeTokens.Height.XS),
@@ -122,6 +122,9 @@ function buildTheme(resolved: ShadeResolvedTheme) {
       'Opacity.Pressed': shadeTokens.Opacity.Pressed,
     },
     Type: {
+      Expressive: {
+        Data: { ...shadeTokens.Type.Expressive.Data, fontSize: px(shadeTokens.Type.Expressive.Data.fontSize) },
+      },
       Readable: {
         Title: {
           L: { ...shadeTokens.Type.Readable.Title.L, fontSize: px(shadeTokens.Type.Readable.Title.L.fontSize) },

@@ -7,6 +7,10 @@ assert.deepEqual(parseRoute("#/settings"), { page: "settings", section: null });
 assert.deepEqual(parseRoute("#/settings/connectors"), { page: "settings", section: "connectors" });
 assert.deepEqual(parseRoute("#/settings/hands"), { page: "settings", section: "connectors" });
 assert.deepEqual(parseRoute("#/settings/nope"), { page: "main" });
+// Removed clutter pages redirect calmly: Appearance -> Account (Theme
+// preference), Activity -> Settings list. Never a dead/blank page.
+assert.deepEqual(parseRoute("#/settings/appearance"), { page: "settings", section: "account" });
+assert.deepEqual(parseRoute("#/settings/activity"), { page: "settings", section: null });
 assert.equal(routeHash({ page: "main" }), "#/");
 assert.equal(routeHash({ page: "settings", section: "upsy" }), "#/settings/upsy");
 assert.equal(routesEqual(parseRoute("#/settings/upsy"), parseRoute("#/settings/upsy")), true);

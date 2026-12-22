@@ -1,5 +1,7 @@
 # Starfall Computer — blueprint (learned from Memoh, 2026-12-22)
 
+> Historical design. Superseded 2026-12-22: Computer = Durable Object SQLite workspace + native Browser Run + remote MCP hands (InstaBox free preset). No shell, no Vercel Sandbox. See DREAM-COMPUTER.md.
+
 Status: v1 built 2026-12-22 (Shifat: "Build if its 0$"). Internet ON
 (01:19 Dhaka override) with private/metadata subnets denied; built-in
 cloud browser (Chromium Lite in the same Sandbox, persistent profile +

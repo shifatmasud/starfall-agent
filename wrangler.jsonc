@@ -1,0 +1,23 @@
+{
+  // Starfall — Cloudflare Free only. No paid plan, no Containers.
+  "name": "starfall",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-12-22",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "browser": { "binding": "BROWSER" },
+  "durable_objects": { "bindings": [{ "name": "OWNER", "class_name": "StarfallOwner" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["StarfallOwner"] }],
+  "triggers": { "crons": ["*/5 * * * *", "0 3 * * *"] },
+  "vars": { "STARFALL_STORE": "cloudflare" },
+  "observability": { "enabled": true }
+  // Vault = owner Durable Object SQLite only (binding OWNER above).
+  // No object-storage bucket: activating one demands a card/PayPal
+  // even on the free tier, and Shifat is no-card/free only. No D1/KV
+  // either: one strongly consistent store, no fallback, no conflicts.
+  // Secrets via `wrangler secret put`, never here:
+  // AUTH_SECRET CRON_SECRET CLOUDFLARE_OAUTH_CLIENT_ID
+  // CLOUDFLARE_OAUTH_CLIENT_SECRET STARFALL_OWNER_CLOUDFLARE_ACCOUNT_ID
+  // STARFALL_OWNER_EMAIL
+}

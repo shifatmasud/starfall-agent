@@ -1,0 +1,55 @@
+// Shade-DS Select + TextArea guard (Shifat approved 2026-12-22): exact
+// upstream code/dependencies, hover-pill unwanted behaviors fixed, wired for
+// voice/model selectors. Adaptations documented in-file.
+import { existsSync, readFileSync } from "node:fs";
+const read = (p) => (existsSync(p) ? readFileSync(p, "utf8") : "");
+let bad = 0;
+const ok = (c, m) => { if (!c) { console.error("FAIL", m); bad++; } };
+
+const select = read("src/components/core/Select.tsx");
+const textarea = read("src/components/core/TextArea.tsx");
+const shim = read("src/components/core/sub-components/theme-shim.ts");
+const app = read("src/App.tsx");
+const pkg = read("package.json");
+
+// Exact upstream Select markers (portal, hover pill geometry/spring, blur label).
+for (const s of ["createPortal", "data-select-overlay", "select-hover-pill-list",
+  "stiffness: 500", "damping: 38", "pillRect.top + 2", "pillRect.left + 4",
+  "Math.max(0, pillRect.width - 8)", "Math.max(0, pillRect.height - 4)",
+  "filter: 'blur(4px)'", "playSound('chime')", "playSound('tick')",
+  "theme.border.getBorder1px(isOpen ? theme.Color.Base.Content[1] : theme.Color.Base.Surface[3])",
+  "rotate: isOpen ? 180 : 0"])
+  ok(select.includes(s), `Select exact marker missing: ${s}`);
+// Hover-pill unwanted behaviors fixed.
+for (const s of ["touchMovedRef", "TOUCH_SLOP", "scrollIntoView", "aria-haspopup=\"listbox\"",
+  "aria-expanded={isOpen}", "role=\"listbox\"", "role=\"option\"", "aria-selected",
+  "ArrowDown", "ArrowUp", "Escape", "disabled", "ariaLabel",
+  "window.innerHeight", "window.innerWidth", "flipAbove", "activeIdx",
+  "onScroll={handleListScroll}", "textOverflow: 'ellipsis'"])
+  ok(select.includes(s), `Select behavior fix missing: ${s}`);
+ok(!select.includes("onTouchEnd={() => {\n        const targetIdx = hoveredIdx"),
+  "Select still selects on any touch end (scroll-to-browse picks an option)");
+ok(select.includes("theme.height['Height.M']"), "Select option/trigger touch height missing");
+
+// Exact upstream TextArea markers.
+for (const s of ["theme.Type.Expressive.Data", "theme.space['Space.12XL']",
+  "theme.Color.Base.Surface[3]", "theme.radius['Radius.M']", "resize: 'none'",
+  "playTypingSound()", "playSound('press')", "playSound('release')", "spellCheck={false}"])
+  ok(textarea.includes(s), `TextArea exact marker missing: ${s}`);
+for (const s of ["placeholder", "ariaLabel", "autoComplete", "rows", "className", "onKeyDown", "onPaste", "onDrop"])
+  ok(textarea.includes(s), `TextArea passthrough missing: ${s}`);
+ok(shim.includes("Expressive"), "theme-shim missing Type.Expressive (Select floating label + TextArea)");
+
+// Wiring: voice/model selectors use Shade Select, no native select left in key cards.
+ok(app.includes('from "./components/core/Select"'), "App does not import Shade Select");
+ok(app.includes('from "./components/core/TextArea"'), "App does not import Shade TextArea");
+const selectUses = (app.match(/<ShadeSelect/g) || []).length;
+ok(selectUses >= 5, `ShadeSelect uses ${selectUses} < 5 (gemini model+voice x2 states + chatgpt model+voice)`);
+ok(!/<select className="settings-input" value=\{ai\./.test(app), "native model select remains");
+ok(!/<select className="settings-input" value=\{voice\}/.test(app), "native voice select remains");
+const textareaUses = (app.match(/<ShadeTextArea/g) || []).length;
+ok(textareaUses >= 1, `ShadeTextArea uses ${textareaUses} < 1 (custom headers)`);
+ok(pkg.includes("test-shade-select-textarea.mjs"), "test not wired into npm test");
+
+if (bad) { console.error(`test-shade-select-textarea: ${bad} failure(s)`); process.exit(1); }
+console.log("test-shade-select-textarea: ok (exact Select + TextArea, hover-pill behaviors fixed)");

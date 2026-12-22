@@ -12,7 +12,6 @@ import { CaretDown } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretRight } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { Check } from "@phosphor-icons/react/dist/csr/Check";
 import { Clock } from "@phosphor-icons/react/dist/csr/Clock";
-import { ClockCounterClockwise } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
 import { Copy } from "@phosphor-icons/react/dist/csr/Copy";
 import { DownloadSimple } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { Export } from "@phosphor-icons/react/dist/csr/Export";
@@ -20,6 +19,7 @@ import { File as FileIcon } from "@phosphor-icons/react/dist/csr/File";
 import { FileAudio } from "@phosphor-icons/react/dist/csr/FileAudio";
 import { FilePdf } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { FileText } from "@phosphor-icons/react/dist/csr/FileText";
+import { FileVideo } from "@phosphor-icons/react/dist/csr/FileVideo";
 import { Key } from "@phosphor-icons/react/dist/csr/Key";
 import { Link as LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
@@ -32,7 +32,6 @@ import { Plus } from "@phosphor-icons/react/dist/csr/Plus";
 import { SidebarSimple } from "@phosphor-icons/react/dist/csr/SidebarSimple";
 import { SignOut } from "@phosphor-icons/react/dist/csr/SignOut";
 import { Stop } from "@phosphor-icons/react/dist/csr/Stop";
-import { SunDim } from "@phosphor-icons/react/dist/csr/SunDim";
 import { Trash } from "@phosphor-icons/react/dist/csr/Trash";
 import { UserCircle } from "@phosphor-icons/react/dist/csr/UserCircle";
 import { X } from "@phosphor-icons/react/dist/csr/X";
@@ -86,7 +85,7 @@ import {
   describeSchedule, inQuietHours, DAY_NAMES,
 } from "./schedule";
 import {
-  MCP_PRESETS, ALL_SCOPES, listMcpTools, callMcpTool, disconnectMcp, preloadMcpSdk,
+  MCP_PRESETS, ALL_SCOPES, listMcpTools, callMcpTool, callMcpToolWithOutputs, disconnectMcp, preloadMcpSdk,
   newMcpServer, isDestructive, inferScope, type McpServerConfig, type McpScope,
 } from "./mcp";
 import {
@@ -109,28 +108,42 @@ import {
 } from "./attachments";
 import { Button } from "./components/core/Button";
 import Accordion from "./components/core/Accordion";
+import SegmentedTab from "./components/core/SegmentedTab";
+import { AnimatedCopyIcon } from "./components/core/AnimatedCopyIcon";
+import ShadeInput from "./components/core/Input";
+import ShadeSelect from "./components/core/Select";
+import ShadeTextArea from "./components/core/TextArea";
+import { HoverPillRows } from "./components/core/HoverPillRows";
 import { MagneticGlowButton } from "./components/MagneticGlowButton";
 import { McpIcon } from "./components/McpIcon";
 import { MorphIcon } from "./components/MorphIcon";
 import { HomeGreeting, deriveFirstName } from "./components/HomeGreeting";
 import { ToastStack } from "./components/ToastStack";
+import { GenUiCard } from "./components/GenUiCard";
+import { OutputView } from "./components/OutputView";
+import { sanitizeOutputs, type OutputPart } from "./output";
+import { parseGenUi } from "./genui";
 import {
   HOME_STATUS_KEY, classifyActivityToast, classifyStatusToast, enqueueToast,
   homeStatusText, isHomepageStatusSurface, makeToast, toastKey, toastTone,
   type ToastItem, type ToastNotice,
 } from "./toasts";
 import { connectivityNotice, voiceStartErrorMessage } from "./edge";
+import { parseInstantLink, expandMacro, enqueueOutbox, drainableOutbox, TokenPrewarm, type OutboxItem } from "./instant";
 import {
-  catalogForServer, cloudLabel, isCloudUploadable, remoteMcpUrlError, unifyServers,
+  catalogForServer, cloudLabel, POD_PRESETS, needsKeyBeforeConnect, isCloudUploadable, remoteMcpUrlError, unifyServers,
   UPSY_CONNECT_PATH, UPSY_DISCONNECT_PATH, UPSY_MCP_URL, UPSY_STATUS_PATH,
 } from "./connectors";
 import { parseRoute, routeHash, routesEqual, type Route, type SettingsSection } from "./route";
 import { mapPool } from "./pool";
 import { validateCustomHeaders } from "./mcp-headers";
 import { needsServerAuth, plainRouteLabel, plainScopeLabel, plainServerStatus } from "./labels";
-import { AccordionBody, LabelSlot, MoreDisclosure, SwitchRow } from "./components/primitives";
+import { AccordionBody, HoverState, LabelSlot, MoreDisclosure, SwitchRow } from "./components/primitives";
 import { canUseViewTransition, isReducedMotion } from "./route-motion";
 import { STORAGE_KEYS } from "./storage-keys";
+import { stampLocalPrefs, readLocalPrefs, type CloudPrefs } from "./cloud-prefs";
+import { GEMINI_MODELS, sanitizeAiSettings, type AiSettings } from "./ai-settings";
+import { API_CATALOG, apiCallGate, apiCallUrl } from "./api-catalog";
 import {
   activeChatStorageKey, chatSessions, deleteChatMessages,
   mergeThreadMessages, newChatId, newThreadMessageId, parseThreadState,
@@ -163,6 +176,8 @@ interface FeedItem { id: number; text: string; source: string; at: string }
 interface ChatMsg {
   id: number; uid: string; chatId: string; role: "user" | "assistant"; text: string;
   attachments?: AttachmentMeta[]; createdAt: number; updatedAt: number; deviceId?: string;
+  /** Tool/card media shown in chat this session; sync keeps meta only. */
+  outputs?: OutputPart[];
 }
 interface PendingCall {
   server: McpServerConfig; tool: string; args: Record<string, unknown>; why: string;
@@ -177,6 +192,7 @@ function readNotifPermission(): NotificationPermission | "unsupported" {
 
 const DEFAULT_PRESET_NOTES = new Set([
   ...MCP_PRESETS.map((p) => p.note),
+  ...POD_PRESETS.map((p) => p.note),
   "Paste the connector address. Pairing is automatic.",
   "Add a remote MCP server link to connect.",
   "Paste the link from your phone app.",
@@ -188,20 +204,6 @@ const DEFAULT_PRESET_NOTES = new Set([
 const now = () => new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const argsKey = (args: Record<string, unknown>) =>
   JSON.stringify(Object.fromEntries(Object.entries(args).filter(([k]) => k !== "_starfall_confirmed").sort()));
-
-const CONSENT_SECRET_KEY_RE = /(token|secret|password|authorization|api[_-]?key|cookie|credential)/i;
-function summarizeConsentArgs(args: Record<string, unknown>): Array<{ key: string; value: string }> {
-  const out: Array<{ key: string; value: string }> = [];
-  for (const [k, raw] of Object.entries(args)) {
-    if (k === "_starfall_confirmed" || CONSENT_SECRET_KEY_RE.test(k) || raw == null) continue;
-    let value = typeof raw === "string" ? raw.trim() : JSON.stringify(raw);
-    if (!value) continue;
-    if (value.length > 80) value = `${value.slice(0, 77)}…`;
-    out.push({ key: k.replaceAll("_", " "), value });
-    if (out.length >= 3) break;
-  }
-  return out;
-}
 
 const MOTION_EASE = [0.22, 1, 0.36, 1] as const;
 const VIEW_OUT_S = shadeTokens.Time["3x"] / 1000;
@@ -238,7 +240,7 @@ function saveConnectorStamps(stamps: Record<string, ConnectorStamp>): void {
   try { localStorage.setItem(CONNECTOR_SYNC_KEY, JSON.stringify(stamps)); } catch { /* ignore */ }
 }
 
-/* ---- Persistent chat thread: per-account local cache, Vercel sync ---- */
+/* ---- Persistent chat thread: per-account local cache, Cloudflare sync ---- */
 function initialThreadAccount(): string {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.greetingName);
@@ -281,6 +283,18 @@ function chatGroupLabel(updatedAt: number, now = Date.now()): string {
   if (updatedAt >= startOfDay.getTime() - day) return "Yesterday";
   if (updatedAt >= startOfDay.getTime() - 7 * day) return "Previous 7 days";
   return "Older";
+}
+
+// Upsy auto-reconnect (never ask): only when the server says a
+// previously connected grant needs it, at most once per day.
+function autoReconnectUpsy(): void {
+  try {
+    const key = "starfall-upsy-auto-reconnect-at";
+    const last = Number(window.localStorage.getItem(key) ?? 0);
+    if (Date.now() - last < 24 * 60 * 60_000) return;
+    window.localStorage.setItem(key, String(Date.now()));
+  } catch { return; }
+  window.location.href = UPSY_CONNECT_PATH;
 }
 
 export default function App() {
@@ -333,8 +347,13 @@ export default function App() {
     else if (result === "failed") setStatus("Upsy sign-in did not finish. Tap Connect Upsy to try again.");
     void fetch(UPSY_STATUS_PATH, { credentials: "same-origin" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { connected?: boolean } | null) => {
+      .then((d: { connected?: boolean; needsReconnect?: boolean } | null) => {
         if (d) setUpsyConnected(Boolean(d.connected));
+        // Auto-reconnect: a previously connected grant that truly
+        // died re-runs OAuth by itself (existing Google/Upsy session
+        // usually makes it one Continue). Loop-guarded to once a
+        // day, and never for a never-connected blank account.
+        if (d?.needsReconnect) autoReconnectUpsy();
       })
       .catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -354,16 +373,17 @@ export default function App() {
     applyShadeTokens(document.documentElement, themeMode),
   );
   const [soundsOn, setSoundsOn] = useState<boolean>(() => isSoundsEnabled());
+  const [cloudAvatar, setCloudAvatar] = useState(() => { try { return localStorage.getItem("starfall.avatarUrl") ?? ""; } catch { return ""; } });
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => isReducedMotion());
   const [panelOpen, setPanelOpen] = useState(false);
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useState(() => parseInstantLink(window.location.search, window.location.hash).text);
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
   const [fileStatus, setFileStatus] = useState<{ text: string; isError: boolean } | null>(null);
   const [status, setStatusState] = useState("Ready when you are.");
   const [busy, setBusy] = useState(false);
   const [usageTokens, setUsageTokens] = useState(0);
   const [feed, setFeed] = useState<FeedItem[]>([
-    { id: 0, text: "Hi, I am Starfall. Just speak or type — voice is ready.", source: "starfall", at: now() },
+    { id: 0, text: "Hi, I am Starfall. Type, or tap the voice button to talk.", source: "starfall", at: now() },
   ]);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [keyReady, setKeyReady] = useState(false);
@@ -371,33 +391,64 @@ export default function App() {
   const [keyInput, setKeyInput] = useState("");
   const [keyMsg, setKeyMsgState] = useState("");
   const [keyBusy, setKeyBusy] = useState(false);
+  const [chatgpt, setChatgpt] = useState<{ connected: boolean; email?: string | null; modelName?: string | null; models?: { slug: string; name: string }[] } | null>(null);
+  const [ai, setAi] = useState<AiSettings>(() => readLocalPrefs().ai);
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(isStandalone());
   const [updateReady, setUpdateReady] = useState(false);
   const [servers, setServers] = useState<McpServerConfig[]>(() => MCP_PRESETS.map((p) => newMcpServer(p)));
   const [nestedCandidates, setNestedCandidates] = useState<DispatchCandidate[]>([]);
   const [pending, setPending] = useState<PendingCall | null>(null);
-  const [pendingServerConfirm, setPendingServerConfirm] = useState<{ text: string; question: string } | null>(null);
-  const [confirmBusy, setConfirmBusy] = useState(false);
   const [cycles, setCycles] = useState(0);
   const [memory, setMemory] = useState<MemoryState | null>(null);
   const [syncCodeInput, setSyncCodeInput] = useState("");
-  const [accountSession, setAccountSession] = useState<{
+  const [github, setGithub] = useState<{
     configured: boolean;
     user: { login: string; name: string; avatar: string } | null;
     owner?: boolean;
+    deployOwn?: string;
+    entryUrl?: string;
     defaults?: { memory: boolean; scheduling24: boolean; quietHours: string };
     account?: { provisioned: boolean; settings?: { memoryEnabled: boolean; scheduling24Enabled: boolean } } | null;
   } | null>(null);
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
-  // Preferred greeting name: GitHub profile name is often empty (null), and
+  const [connectStarted, setConnectStarted] = useState(() => {
+    try { return localStorage.getItem(STORAGE_KEYS.connectVercelStarted) === "1"; }
+    catch { return false; }
+  });
+  // Preferred greeting name: Cloudflare profile name is often empty (null), and
   // the username must never be shown as a name. The user can set their real
-  // first name here; it wins over the GitHub profile name.
+  // first name here; it wins over the Cloudflare profile name.
   const [preferredName, setPreferredName] = useState(() => {
     try { return localStorage.getItem(STORAGE_KEYS.preferredName) ?? ""; } catch { return ""; }
   });
+  // Cloud background awareness: queued confirms + recent cloud runs,
+  // fetched only when Schedules opens. Empty = renders nothing (calm).
+  const [cloudQueue, setCloudQueue] = useState<{ id: string; scheduleId: string; actionText: string; at: number }[]>([]);
+  const [cloudHistory, setCloudHistory] = useState<{ at: number; status: string; note: string }[]>([]);
   useEffect(() => {
-    if (route.page !== "settings" || route.section !== "connectors" || !accountSession?.owner) return;
+    if (route.page !== "settings" || route.section !== "schedules" || !github?.owner) return;
+    let live = true;
+    void fetch("/api/automation?mode=github", { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { confirmQueue?: typeof cloudQueue; history?: typeof cloudHistory } | null) => {
+        if (!live || !d) return;
+        setCloudQueue(Array.isArray(d.confirmQueue) ? d.confirmQueue : []);
+        setCloudHistory(Array.isArray(d.history) ? d.history.slice(-5).reverse() : []);
+      })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [route, github?.user]);
+  const clearCloudConfirm = useCallback((id: string) => {
+    setCloudQueue((q) => q.filter((x) => x.id !== id));
+    void fetch("/api/automation?mode=github", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirmDone: id }),
+    }).catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (route.page !== "settings" || route.section !== "connectors" || !github?.owner) return;
     let live = true;
     void fetch("/api/computer", { credentials: "same-origin" })
       .then((r) => (r.ok ? r.json() : null))
@@ -406,10 +457,10 @@ export default function App() {
       })
       .catch(() => undefined);
     return () => { live = false; };
-  }, [route, accountSession?.user]);
+  }, [route, github?.user]);
   // Cached greeting first name, read synchronously on first render so a
   // reload paints "Hello, {name}!" instantly instead of flashing "Hello!"
-  // and shifting width when session resolves. Refreshed in background.
+  // and shifting width when /api/auth/me resolves. Refreshed in background.
   const [cachedGreeting, setCachedGreeting] = useState<{ login: string; firstName: string } | null>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.greetingName);
@@ -421,56 +472,35 @@ export default function App() {
     } catch { return null; }
   });
 
-  const sessionRef = useRef<typeof accountSession>(null);
-  useEffect(() => { sessionRef.current = accountSession; }, [accountSession]);
+  const githubRef = useRef<typeof github>(null);
+  useEffect(() => { githubRef.current = github; }, [github]);
   useEffect(() => {
-    let live = true;
-    void fetch("/api/auth/me", { credentials: "same-origin" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!live) return;
-        setAccountSession(d ?? { configured: false, user: null });
-      })
-      .catch(() => {
-        if (live) setAccountSession({ configured: false, user: null });
-      });
-    return () => { live = false; };
-  }, []);
-
-  const signOutAccount = useCallback(async () => {
-    try {
-      await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
-    } catch { /* clear local state even if offline */ }
-    setCachedGreeting(null);
-    pendingServerConfirmRef.current = "";
-    setPendingServerConfirm(null);
-    try { localStorage.removeItem(STORAGE_KEYS.greetingName); } catch { /* private mode */ }
-    setAccountSession((prev) => ({ configured: Boolean(prev?.configured), user: null, owner: false, account: null }));
+    void fetch("/api/auth/me").then((r) => r.json()).then(setGithub).catch(() => setGithub(null));
   }, []);
   // Background refresh of the greeting cache once auth resolves. While auth
   // is still loading (github === null) the cache is left untouched.
   useEffect(() => {
-    if (!accountSession) return;
-    if (!accountSession.user) {
+    if (!github) return;
+    if (!github.user) {
       setCachedGreeting(null);
       try { localStorage.removeItem(STORAGE_KEYS.greetingName); } catch { /* private mode */ }
       return;
     }
-    const firstName = deriveFirstName(accountSession.user);
+    const firstName = deriveFirstName(github.user);
     if (!firstName) {
       // Signed in but no profile name: drop any other account's cache.
-      setCachedGreeting((prev) => (prev && prev.login !== accountSession.user!.login ? null : prev));
+      setCachedGreeting((prev) => (prev && prev.login !== github.user!.login ? null : prev));
       return;
     }
     setCachedGreeting((prev) =>
-      prev?.login === accountSession.user!.login && prev.firstName === firstName
+      prev?.login === github.user!.login && prev.firstName === firstName
         ? prev
-        : { login: accountSession.user!.login, firstName },
+        : { login: github.user!.login, firstName },
     );
     try {
-      localStorage.setItem(STORAGE_KEYS.greetingName, JSON.stringify({ login: accountSession.user.login, firstName }));
+      localStorage.setItem(STORAGE_KEYS.greetingName, JSON.stringify({ login: github.user.login, firstName }));
     } catch { /* private mode */ }
-  }, [accountSession]);
+  }, [github]);
   const [syncMsg, setSyncMsgState] = useState("");
   const [syncBusy, setSyncBusy] = useState(false);
   const [hasSyncCode, setHasSyncCode] = useState(false);
@@ -501,7 +531,7 @@ export default function App() {
     if (keyRef.current) return keyRef.current;
     if (!keyLoadRef.current) {
       keyLoadRef.current = (async () => {
-        // Backend is server cloud (GitHub account): key lives there.
+        // Backend is server cloud (Cloudflare account): key lives there.
         const server = await serverKeyStatus();
         if (server.saved) {
           keyRef.current = SERVER_KEY;
@@ -558,6 +588,8 @@ export default function App() {
   const attachmentsRef = useRef<PendingAttachment[]>([]);
   attachmentsRef.current = attachments;
   const typedRef = useRef("");
+  const liveTokenPrewarmRef = useRef<TokenPrewarm | null>(null);
+  if (!liveTokenPrewarmRef.current) liveTokenPrewarmRef.current = new TokenPrewarm(fetchLiveToken);
   typedRef.current = typed;
   const messagesRef = useRef<ChatMsg[]>([]);
   messagesRef.current = messages;
@@ -611,8 +643,8 @@ export default function App() {
   // Per-account thread: sign-in adopts the guest thread into the account,
   // account switch/sign-out loads that account's own thread only.
   useEffect(() => {
-    if (!accountSession) return;
-    const account = accountSession.user?.login ?? "guest";
+    if (!github) return;
+    const account = github.user?.login ?? "guest";
     if (threadAccountRef.current === account) return;
     const prevAccount = threadAccountRef.current;
     const nextLocal = loadThreadLocal(account);
@@ -625,7 +657,7 @@ export default function App() {
     } else {
       applyThread(nextLocal, account);
     }
-  }, [accountSession, applyThread, currentThreadAll]);
+  }, [github, applyThread, currentThreadAll]);
   // Hello homepage (greeting, no thread) is the only surface with the
   // sticky status popup — never chat or Settings (Shifat 19:13).
   const onHomepageRef = useRef(true);
@@ -635,7 +667,14 @@ export default function App() {
   const objectUrlsRef = useRef(new Set<string>());
   const [composerOverflow, setComposerOverflow] = useState(false);
   const [copiedMsgId, setCopiedMsgId] = useState<number | null>(null);
+  const [copiedMcp, setCopiedMcp] = useState(false);
+  const [mcpKeys, setMcpKeys] = useState<{id:string;name:string;prefix:string;createdAt:number}[]>([]);
+  const [mcpKeyOnce, setMcpKeyOnce] = useState("");
+  const loadMcpKeys = () => { void fetch("/api/mcp-server?action=keys").then(r=>r.json()).then(j=>setMcpKeys(j.keys??[])).catch(()=>{}); };
+  const [chatgptPaste, setChatgptPaste] = useState("");
+  const [chatgptStarted, setChatgptStarted] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(()=>{ if(route.page==="settings"&&route.section==="mcp") loadMcpKeys(); },[route.page,(route as {section?:string}).section]);
   useEffect(() => () => {
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
   }, []);
@@ -896,22 +935,9 @@ export default function App() {
       invalidateConnectionAttempt(id);
       void disconnectMcp(id);
     }
-    const nextPatch = identityChanged && patch.status === undefined
-      ? { ...patch, status: "not-tested" as const, tools: [], note: "Link changed. Connect again." }
-      : patch;
-    updateServers((list) => patchServer(list, id, nextPatch));
-    const metaChanged = patch.paused !== undefined || patch.scopes !== undefined || patch.tools !== undefined || patch.name !== undefined;
-    if (metaChanged && !identityChanged && current.serverSide && current.id !== "upsy-mcp" && sessionRef.current?.user) {
-      const updated = { ...current, ...nextPatch };
-      void fetch("/api/connector?action=save", {
-        method: "POST", credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: updated.id, name: updated.name, url: updated.url,
-          scopes: updated.scopes, paused: updated.paused, tools: updated.tools,
-        }),
-      }).catch(() => undefined);
-    }
+    updateServers((list) => patchServer(list, id, identityChanged && patch.status === undefined
+      ? { ...patch, status: "not-tested", tools: [], note: "Link changed. Connect again." }
+      : patch));
   }, [invalidateConnectionAttempt, updateServers]);
 
   // Backend is server cloud: signed-in connectors are stored encrypted
@@ -919,7 +945,7 @@ export default function App() {
   const serverizeConnector = useCallback(async (
     server: McpServerConfig,
   ): Promise<McpServerConfig> => {
-    if (server.id === "upsy-mcp" || !sessionRef.current?.user) return server;
+    if (server.id === "upsy-mcp" || !githubRef.current?.user) return server;
     // Bottleneck destroyed: every reconnect used to re-POST save and
     // rewrite the whole Blob profile before connecting. Already
     // saved + no fresh secret in the browser = nothing to save.
@@ -945,7 +971,7 @@ export default function App() {
   }, [updateServers]);
 
   const removeConnectorFromServer = useCallback((id: string) => {
-    if (!sessionRef.current?.user) return;
+    if (!githubRef.current?.user) return;
     void fetch("/api/connector?action=remove", {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
@@ -955,7 +981,7 @@ export default function App() {
 
   const clearConnectorAuth = useCallback(async (id: string) => {
     const server = serversRef.current.find((x) => x.id === id);
-    if (!server || !sessionRef.current?.user) return;
+    if (!server || !githubRef.current?.user) return;
     await fetch("/api/connector?action=save", {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
@@ -1022,16 +1048,6 @@ export default function App() {
           ? `Ready — ${tools.length} action${tools.length === 1 ? "" : "s"} found, safe ones on.`
           : "Connected, but no actions found.",
       }));
-      if (current.serverSide && current.id !== "upsy-mcp" && sessionRef.current?.user) {
-        void fetch("/api/connector?action=save", {
-          method: "POST", credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: live.id, name: live.name, url: live.url,
-            scopes: live.scopes, paused: live.paused, tools: merged,
-          }),
-        }).catch(() => undefined);
-      }
       log(`${current.name} connected with ${tools.length} action${tools.length === 1 ? "" : "s"}.`, "mcp",
         { key: "connectors-connected", text: "Connectors connected.", tone: "success" });
       if (!options.quiet) {
@@ -1089,7 +1105,7 @@ export default function App() {
       log(`${current.name}: ${msg}`, "mcp",
         options.quiet && !/sign-in expired/i.test(msg) ? null : undefined);
       if (!options.quiet) playUiSound("error");
-      if (/auth|token|oauth|401|403|unauthorized|sign-in/i.test(msg) && current.url && current.id !== "upsy-mcp") {
+      if (/auth|token|oauth|401|403|unauthorized|sign-in/i.test(msg) && current.url) {
         void discoverOAuth(current.url).then((d) => {
           if (d) setOauthReadyIds((ids) => (ids.includes(current.id) ? ids : [...ids, current.id]));
         }).catch(() => {});
@@ -1111,8 +1127,13 @@ export default function App() {
       const data = await fetch(UPSY_STATUS_PATH, { credentials: "same-origin" })
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null) as { connected?: boolean } | null;
-      connected = Boolean(data?.connected);
-      upsyStatusCacheRef.current = { at: Date.now(), connected };
+      // Transient status failure must never read as disconnected:
+      // keep the last known state (or the saved server entry).
+      connected = data
+        ? Boolean(data.connected)
+        : Boolean(cached?.connected
+          || serversRef.current.some((x) => x.id === "upsy-mcp"));
+      if (data) upsyStatusCacheRef.current = { at: Date.now(), connected };
     }
     setUpsyConnected(connected);
     if (!connected) return null;
@@ -1192,14 +1213,29 @@ export default function App() {
   }, [liveState, demoListening]);
   useEffect(() => () => setVoiceListening(false), []);
 
-  const pushMessage = useCallback((role: "user" | "assistant", raw: string, msgAttachments?: AttachmentMeta[]) => {
+  const pushMessage = useCallback((
+    role: "user" | "assistant", raw: string,
+    msgAttachments?: AttachmentMeta[], rawOutputs?: unknown,
+  ) => {
     const text = raw.trim();
-    if (!text && (!msgAttachments || msgAttachments.length === 0)) return;
+    const outputs = sanitizeOutputs(rawOutputs);
+    if (!text && (!msgAttachments || msgAttachments.length === 0) && !outputs.length) return;
     const nowMs = Date.now();
+    // Sync/persistence keeps meta only (bytes stay this session,
+    // like attachment previews): past chats show what was shown.
+    const meta: AttachmentMeta[] | undefined = msgAttachments ?? (outputs.length
+      ? outputs.map((o) => ({
+        name: o.name ?? (o.kind === "image" ? "Screenshot" : o.kind),
+        size: o.src.startsWith("data:") ? Math.floor(o.src.length * 0.75) : 0,
+        kind: o.kind === "file" ? "doc" as const : o.kind,
+        note: "Shown in chat",
+      }))
+      : undefined);
     const msg: ChatMsg = {
       id: msgIdRef.current++, uid: newThreadMessageId(),
       chatId: activeChatRef.current, role, text,
-      attachments: msgAttachments, createdAt: nowMs, updatedAt: nowMs, deviceId: deviceId(),
+      attachments: meta, outputs: outputs.length ? outputs : undefined,
+      createdAt: nowMs, updatedAt: nowMs, deviceId: deviceId(),
     };
     threadDirtyRef.current = true;
     setMessages((prev) => [...prev, msg]);
@@ -1299,16 +1335,16 @@ export default function App() {
               note: "Your Upsy apps, connected automatically." };
         list = upsertUpsyServer(list, candidate);
         setUpsyConnected(true);
-      } else {
+      } else if (upsyStatus) {
         list = list.filter((x) => x.id !== "upsy-mcp");
         setUpsyConnected(false);
-      }
+      } // status unreachable: keep saved Upsy entry, never wipe on a blip
       replaceServers(unifyServers(list, (preset) => newMcpServer(preset)));
       serversHydratedRef.current = true;
       // Bounded fanout: Upsy first, then 3 at a time — a weak phone
       // must not stampede every connector + SDK connect at once.
       const reconnectList = list
-        .filter((server) => server.url && !server.paused && server.status !== "connected")
+        .filter((server) => server.url && !server.paused && server.status !== "connected" && !needsKeyBeforeConnect(server))
         .sort((a, b) => Number(b.id === "upsy-mcp") - Number(a.id === "upsy-mcp"));
       void mapPool(reconnectList, 3,
         async (server) => { await testMcp(server, { quiet: true }); });
@@ -1409,9 +1445,9 @@ export default function App() {
       setPending(null);
     }
     try {
-      const result = await callMcpTool(server, toolName, cleanArgs);
+      const { text: result, outputs } = await callMcpToolWithOutputs(server, toolName, cleanArgs);
       log(`${server.name} · ${toolName.replaceAll("_", " ")}: ${result.slice(0, 300)}`, "mcp");
-      return { result: result.slice(0, 2000) };
+      return { result: result.slice(0, 2000), ...(outputs.length ? { outputs } : {}) };
     } catch (err) {
       // Never leak raw connector wording to speech, popups or activity.
       const plain = plainToolError(err);
@@ -1453,28 +1489,21 @@ export default function App() {
       chooseOnly?: boolean;
     } = {},
   ): Promise<Record<string, unknown>> => {
-    try {
-      const res = await fetch(
-        `/api/connector?action=${opts.chooseOnly ? "choose" : "dispatch"}`, {
-          method: "POST", credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            text, suggestedTool: opts.suggestedTool,
-            args: opts.args, confirmed: opts.confirmed,
-          }),
-        });
-      const data = await res.json().catch(() => null) as
-        Record<string, unknown> | null;
-      if (!res.ok || !data) {
-        const msg = typeof data?.error === "string" && data.error
-          ? data.error
-          : "Starfall's server could not run that right now. Nothing ran.";
-        return { error: msg };
-      }
-      return data;
-    } catch {
-      return { error: "Starfall's server could not be reached right now. Nothing ran." };
+    const res = await fetch(
+      `/api/connector?action=${opts.chooseOnly ? "choose" : "dispatch"}`, {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text, suggestedTool: opts.suggestedTool,
+          args: opts.args, confirmed: opts.confirmed,
+        }),
+      });
+    const data = await res.json().catch(() => null) as
+      Record<string, unknown> | null;
+    if (!res.ok || !data) {
+      return { error: "Starfall's server could not run that right now. Nothing ran." };
     }
+    return data;
   }, []);
 
   const getDispatcher = useCallback((): Dispatcher => {
@@ -1501,6 +1530,17 @@ export default function App() {
    * native core call) with typed arguments, and the executor validates
    * schema/permissions/spoken-yes before MCP execution.
    */
+  const shownOutputsRef = useRef(new Set<string>());
+  /** Tool media lands in chat once; Live only hears words about it. */
+  const showOutputs = useCallback((raw: unknown) => {
+    const outputs = sanitizeOutputs(raw);
+    if (!outputs.length) return;
+    const key = outputs.map((o) => `${o.kind}:${o.src.length}:${o.src.slice(0, 64)}`).join("|");
+    if (shownOutputsRef.current.has(key)) return;
+    shownOutputsRef.current.add(key);
+    pushMessage("assistant", "Here it is.", undefined, outputs);
+  }, [pushMessage]);
+
   const handleLiveToolCall = useCallback(async (call: LiveToolCall): Promise<Record<string, unknown>> => {
     const heard = userTextRef.current.trim();
     if (call.name === "execute_chosen") {
@@ -1513,7 +1553,7 @@ export default function App() {
         catch { chosenArgs = {}; }
       }
       if (!tool) return { error: "No tool was chosen. Nothing ran." };
-      if (sessionRef.current?.user && !tool.startsWith("internal_")) {
+      if (githubRef.current?.user && !tool.startsWith("internal_")) {
         // Signed-in execution is server-side, full stop.
         const confirmed = chosenArgs._starfall_confirmed === true;
         const cleanArgs = { ...chosenArgs };
@@ -1521,29 +1561,35 @@ export default function App() {
         const out = await serverDispatch(heard || tool.replaceAll("_", " "), {
           suggestedTool: tool, args: cleanArgs, confirmed,
         });
-        if (out.kind === "done") return { status: "done", result: out.result };
+        if (out.kind === "done") { showOutputs(out.outputs); return { status: "done", result: out.result }; }
         if (out.kind === "needs_confirmation") {
           return { status: "needs_confirmation", question: out.question,
             instruction: "Ask for a spoken yes. If yes, call execute_chosen again with _starfall_confirmed true in arguments." };
         }
         return { error: out.question ?? out.error ?? "That did not run." };
       }
-      return getDispatcher().runLiveToolCall(tool, chosenArgs, heard || tool.replaceAll("_", " "));
+      const local = await getDispatcher().runLiveToolCall(tool, chosenArgs, heard || tool.replaceAll("_", " "));
+      showOutputs(local.outputs);
+      const { outputs: _shown, ...forLive } = local;
+      return forLive;
     }
     if (call.name !== "propose_action") {
       if (/^(stop|cancel|never mind)\b/i.test(heard)) getDispatcher().cancelAll();
-      if (sessionRef.current?.user && !call.name.startsWith("internal_")) {
+      if (githubRef.current?.user && !call.name.startsWith("internal_")) {
         const out = await serverDispatch(heard || call.name.replaceAll("_", " "), {
           suggestedTool: call.name, args: call.args ?? {},
         });
-        if (out.kind === "done") return { status: "done", result: out.result };
+        if (out.kind === "done") { showOutputs(out.outputs); return { status: "done", result: out.result }; }
         if (out.kind === "needs_confirmation") {
           return { status: "needs_confirmation", question: out.question };
         }
         return { error: out.question ?? out.error ?? "That did not run." };
       }
-      return getDispatcher().runLiveToolCall(
+      const local = await getDispatcher().runLiveToolCall(
         call.name, call.args ?? {}, heard || call.name.replaceAll("_", " "));
+      showOutputs(local.outputs);
+      const { outputs: _shown, ...forLive } = local;
+      return forLive;
     }
     const args = call.args as Record<string, string>;
     const text = String(args.intent ?? "").trim();
@@ -1554,43 +1600,42 @@ export default function App() {
       try { toolArgs = JSON.parse(args.args_json) as Record<string, unknown>; }
       catch { toolArgs = {}; }
     }
-    // Signed-in choice is made by the server router; guest demo
-    // keeps the local dispatcher, honestly.
-    const choice = sessionRef.current?.user
-      ? await (async () => {
-        const out = await serverDispatch(text, {
-          suggestedTool: args.suggested_tool, chooseOnly: true,
-        });
-        return out.kind === "chosen"
-          ? {
-            id: String(out.id), tool: String(out.tool),
-            serverName: String(out.serverName), schema: String(out.schema),
-            destructive: Boolean(out.destructive),
-          }
-          : { clarify: String(out.question
-            ?? "Could you tell me a little more about what you would like me to do?") };
-      })()
-      : await getDispatcher().chooseTool({
-        text, suggestedTool: args.suggested_tool, args: toolArgs,
-        kind: args.kind, source: "live", heardAt: Date.now(),
+    // one-shot (latency, 2026-12-22): signed-in propose executes in
+    // ONE server trip — router + planner + MCP — instead of choose ->
+    // second Live turn -> execute_chosen -> dispatch again. Destructive
+    // still parks for spoken yes; Live re-proposes with confirmed.
+    if (githubRef.current?.user && !String(args.suggested_tool ?? "").startsWith("internal_")) {
+      const out = await serverDispatch(text, {
+        suggestedTool: args.suggested_tool, args: toolArgs,
+        confirmed: (args as Record<string, unknown>).confirmed === true || args.confirmed === "true",
       });
-    if ("clarify" in choice) {
-      return { status: "needs_detail", question: choice.clarify,
+      if (out.kind === "done") {
+        showOutputs(out.outputs);
+        return { status: "done", result: out.result };
+      }
+      if (out.kind === "needs_confirmation") {
+        return { status: "needs_confirmation", question: out.question,
+          instruction: "Ask for a spoken yes. If yes, call propose_action again with the same intent and confirmed true." };
+      }
+      if (out.kind !== "none") {
+        return { status: "needs_detail",
+          question: String(out.question ?? "Could you tell me a little more?"),
+          instruction: "Ask that one short question warmly, then keep listening. Nothing ran." };
+      }
+      // No connector tool routed: Starfall's own controls run locally.
+    }
+    const local = await getDispatcher().run({
+      text, suggestedTool: args.suggested_tool, args: toolArgs,
+      kind: args.kind, source: "live", heardAt: Date.now(),
+    });
+    showOutputs((local as Record<string, unknown>).outputs);
+    const { outputs: _shown2, ...forLive2 } = local as Record<string, unknown>;
+    if (forLive2.needs_clarification) {
+      return { status: "needs_detail", question: forLive2.question,
         instruction: "Ask that one short question warmly, then keep listening. Nothing ran." };
     }
-    return {
-      status: "chosen",
-      chosen_tool: choice.id,
-      tool_name: choice.tool,
-      server: choice.serverName,
-      schema: choice.schema,
-      destructive: choice.destructive,
-      instruction:
-        `Router chose ${choice.tool}. Its argument schema is: ${choice.schema}. ` +
-        `Now call execute_chosen with tool="${choice.id}" and typed arguments ` +
-        `from what the person said. Do not claim done until the result returns.`,
-    };
-  }, [getDispatcher, serverDispatch]);
+    return forLive2;
+  }, [getDispatcher, serverDispatch, showOutputs]);
 
   /* ---- Memory + schedules ---- */
   const applyMemory = useCallback((state: MemoryState) => {
@@ -1616,7 +1661,7 @@ export default function App() {
   }, []);
 
   // Thread persists locally on every change and auto-syncs to the
-  // account's Vercel vault through the same engine — no Sync tap.
+  // account's Durable Object SQLite vault through the same engine — no Sync tap.
   useEffect(() => {
     saveThreadLocal(threadAccountRef.current, currentThreadAll());
     if (threadDirtyRef.current) {
@@ -1810,8 +1855,6 @@ export default function App() {
     const text = intent.text;
     if (action === "internal_cancel") {
       setPending(null);
-      pendingServerConfirmRef.current = "";
-      setPendingServerConfirm(null);
       pendingInternalRef.current = null;
       getDispatcher().cancelAll();
       return { result: "Okay, cancelled." };
@@ -1905,15 +1948,14 @@ export default function App() {
     // Signed-in typed intents route/execute on the server; only
     // render-local app actions (theme/settings) stay in the shell.
     const runTyped = async (intentText: string): Promise<Record<string, unknown>> => {
-      const signedIn = Boolean(sessionRef.current?.user);
+      const signedIn = Boolean(githubRef.current?.user);
       const appCommand = parseAppCommand(intentText);
       if (signedIn && pendingServerConfirmRef.current
         && /^(yes|yeah|confirm|go ahead|do it)\b/i.test(intentText)) {
         const pendingText = pendingServerConfirmRef.current;
         pendingServerConfirmRef.current = "";
-        setPendingServerConfirm(null);
         const out = await serverDispatch(pendingText, { confirmed: true });
-        return out.kind === "done" ? { result: out.result }
+        return out.kind === "done" ? { result: out.result, outputs: out.outputs }
           : { error: out.question ?? out.error ?? "That did not run." };
       }
       if (!signedIn || appCommand) {
@@ -1922,12 +1964,10 @@ export default function App() {
       }
       const out = await serverDispatch(intentText);
       if (out.kind === "none") return { waiting: true };
-      if (out.kind === "done") return { result: out.result };
+      if (out.kind === "done") return { result: out.result, outputs: out.outputs };
       if (out.kind === "needs_confirmation") {
-        const question = typeof out.question === "string" && out.question ? out.question : "Just to be safe, should I go ahead?";
         pendingServerConfirmRef.current = intentText;
-        setPendingServerConfirm({ text: intentText, question });
-        return { result: question };
+        return { result: out.question };
       }
       if (out.kind === "clarify") return { result: out.question };
       return { error: out.question ?? out.error ?? "That did not run." };
@@ -1950,7 +1990,7 @@ export default function App() {
           });
           pushMessage("assistant", "reply" in answer ? answer.reply : answer.error);
         } else if (outcome.result) {
-          pushMessage("assistant", String(outcome.result));
+          pushMessage("assistant", String(outcome.result), undefined, outcome.outputs);
         } else if (outcome.error) {
           pushMessage("assistant", String(outcome.error));
         }
@@ -1983,7 +2023,9 @@ export default function App() {
           )
         : payload.threadMeta;
       pushMessage("user", text, meta);
-      liveRef.current?.sendText(payload.combinedText);
+      liveRef.current?.sendText(payload.media.length
+        ? `${payload.combinedText}\n[Audio/video/PDF attachments ride the typed lane; voice cannot hear them in this session.]`
+        : payload.combinedText);
       // Privacy: log names/count only, never file contents or base64.
       log(text ? `You: “${text}” (${fileSummary})` : `You sent ${fileSummary}.`, "you");
       if (failedCount > 0) {
@@ -2005,10 +2047,11 @@ export default function App() {
         const answer = await textReply(payload.combinedText, keyRef.current, {
           context: memoryFirstContext(payload.combinedText, "text").combined,
           images: payload.images,
+          media: payload.media,
         });
         pushMessage("assistant", "reply" in answer ? answer.reply : answer.error);
       } else if (outcome.result) {
-        pushMessage("assistant", String(outcome.result));
+        pushMessage("assistant", String(outcome.result), undefined, outcome.outputs);
       } else if (outcome.error) {
         pushMessage("assistant", String(outcome.error));
       }
@@ -2082,7 +2125,8 @@ export default function App() {
     // fetch must never leave the button looking dead (2026-12-22).
     setLiveState("connecting");
     setStatus("Connecting voice chat…");
-    const tokenResult = key === SERVER_KEY ? await fetchLiveToken() : null;
+    const taken = key === SERVER_KEY ? await liveTokenPrewarmRef.current!.take() : null;
+    const tokenResult = taken === null ? null : typeof taken === "string" ? { token: taken } : taken;
     if (tokenResult && "error" in tokenResult) {
       liveStartingRef.current = false;
       setLiveState("off");
@@ -2093,6 +2137,7 @@ export default function App() {
     }
     const serverToken = tokenResult?.token;
     preloadMcpSdk();
+    if (githubRef.current?.user) void fetch("/api/connector?action=warm", { method: "POST", credentials: "same-origin" }).catch(() => undefined);
     setUserText(""); setAgentText("");
     userTextRef.current = ""; agentTextRef.current = "";
     // Live calls tools directly: propose_action for the long tail plus
@@ -2171,6 +2216,14 @@ export default function App() {
         voice, thinking, declarations,
         memorySummary: summary,
         capabilitySummary,
+        // Resumption reconnect mints a fresh server token; the key
+        // itself never reaches the browser.
+        refreshToken: key === SERVER_KEY
+          ? async () => {
+              const result = await fetchLiveToken();
+              return "token" in result ? result.token : null;
+            }
+          : undefined,
       }, serverToken ?? undefined);
       if (liveRef.current !== session) { session.close(); return; }
       setStatus("Allow the microphone so Starfall can hear you…");
@@ -2299,6 +2352,7 @@ export default function App() {
     busyRef.current = true;
     setBusy(true);
     preloadMcpSdk();
+    if (githubRef.current?.user) void fetch("/api/connector?action=warm", { method: "POST", credentials: "same-origin" }).catch(() => undefined);
     try {
       const tools = toolCandidates();
       if (!tools.length) {
@@ -2414,9 +2468,21 @@ export default function App() {
   };
 
   const sendTyped = () => {
-    const text = typed.trim();
+    const rawText = typed.trim();
+    const text = expandMacro(rawText, memoryRef.current?.records ?? []);
     const items = attachmentsRef.current;
     if (!text && items.length === 0) return;
+    if (!navigator.onLine && items.length === 0) {
+      // Offline reliability: queue once on this device, drain on reconnect.
+      try {
+        const q = JSON.parse(localStorage.getItem("starfall.outbox.v1") ?? "[]") as OutboxItem[];
+        localStorage.setItem("starfall.outbox.v1", JSON.stringify(
+          enqueueOutbox(q, { id: `${Date.now()}-${text.length}`, text, at: Date.now() })));
+      } catch { /* storage full: composer keeps the words below */ return; }
+      setTyped("");
+      setStatus("Offline. Saved here — Starfall will send it when you reconnect.");
+      return;
+    }
     unlockUiSounds();
     playUiSound("send");
     setTyped("");
@@ -2436,10 +2502,48 @@ export default function App() {
     });
   };
 
+  // Generative UI action tap: the person's own tap sends the prompt
+  // through the same typed/live routing as typing it. Nothing auto-runs.
+  const sendPrompt = (prompt: string) => {
+    const text = prompt.trim();
+    if (!text) return;
+    unlockUiSounds();
+    playUiSound("send");
+    void ensureKeyLoaded().then((key) => {
+      const route = textSendRoute({
+        liveOpen: liveState === "live",
+        keyReady: Boolean(key),
+      });
+      void sendAttachmentsAndText(
+        text, [], route === "typed-pipeline" ? "not-live" : route,
+      );
+    });
+  };
+
+  // Drain the offline outbox once, in order, when connection returns.
+  useEffect(() => {
+    const drain = () => {
+      let q: OutboxItem[] = [];
+      try { q = JSON.parse(localStorage.getItem("starfall.outbox.v1") ?? "[]") as OutboxItem[]; } catch { return; }
+      const items = drainableOutbox(q, navigator.onLine);
+      if (!items.length) return;
+      try { localStorage.removeItem("starfall.outbox.v1"); } catch { /* ignore */ }
+      void ensureKeyLoaded().then((key) => {
+        for (const item of items) {
+          void sendAttachmentsAndText(item.text, [], key ? "not-live" : "demo");
+        }
+        setStatus("Back online. Sent what you saved offline.");
+      });
+    };
+    window.addEventListener("online", drain);
+    drain();
+    return () => window.removeEventListener("online", drain);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /**
    * 24/7 scheduling is ON by default. This uploads the executor profile
-   * (schedules + paired connectors) so Vercel runs it even when closed.
+   * (schedules + paired connectors) so Cloudflare runs it even when closed.
    * Silent auto-upload never prompts for push permission; manual toggle
    * may. Turning off disables the profile (data kept for re-enable);
    * deleting account data is a separate explicit action.
@@ -2451,11 +2555,11 @@ export default function App() {
     setCloud24Busy(true);
     try {
       const secret = (await loadSyncSecret()) || syncCodeInput.trim();
-      if (!secret && !sessionRef.current?.user) {
+      if (!secret && !githubRef.current?.user) {
         if (!opts.silent) setCloud24Msg("Sign in under Account, or create a code in Memory to keep schedules running when closed.");
         return;
       }
-      const identity = await automationIdentity(secret || "account-session", Boolean(sessionRef.current?.user));
+      const identity = await automationIdentity(secret || "github-session", Boolean(githubRef.current?.user));
       if (!enable) {
         const res = await fetch(identity.endpoint, {
           method: "PUT", credentials: "same-origin",
@@ -2468,7 +2572,7 @@ export default function App() {
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         // Account settings follow the explicit opt-out too.
-        if (sessionRef.current?.user) {
+        if (githubRef.current?.user) {
           const cur = memoryRef.current;
           if (cur) applyMemory(await saveMemorySettings({
             ...cur.settings, cloud24: false, scheduling24ExplicitOff: true,
@@ -2544,79 +2648,44 @@ export default function App() {
     } finally { setCloud24Busy(false); }
   };
 
-  // Default-on: when a GitHub account is signed in and memory is loaded,
+  // Default-on: when a Cloudflare account is signed in and memory is loaded,
   // sync the account vault and executor profile automatically. Explicit
   // opt-outs are respected; push permission is never prompted here.
   const autoProvisionedForRef = useRef<string>("");
   useEffect(() => {
-    const login = accountSession?.user?.login;
+    const login = github?.user?.login;
     if (!login || !memory) return;
     if (autoProvisionedForRef.current === login) return;
     autoProvisionedForRef.current = login;
     log(`Signed in as ${login}. Memory and always-on schedules sync automatically.`, "account");
     queueCloudSync();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accountSession?.user?.login, Boolean(memory)]);
+  }, [github?.user?.login, Boolean(memory)]);
 
   // Keep the 24/7 executor profile fresh when connectors/schedules change.
   const automationTimerRef = useRef<number | null>(null);
   useEffect(() => {
     if (!memory?.settings.cloud24 || memory.settings.scheduling24ExplicitOff) return;
-    if (!accountSession?.user && !hasSyncCode) return;
+    if (!github?.user && !hasSyncCode) return;
     if (automationTimerRef.current) window.clearTimeout(automationTimerRef.current);
     automationTimerRef.current = window.setTimeout(() => {
       queueCloudSync(["automation", "memory"]);
     }, 2500);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [memory?.schedules, servers, accountSession?.user?.login, hasSyncCode]);
+  }, [memory?.schedules, servers, github?.user?.login, hasSyncCode]);
 
   const confirmPending = async () => {
     const call = pendingRef.current;
-    if (!call || confirmBusy) return;
-    setConfirmBusy(true);
-    try {
-      const outcome = await gateAndRun(call.server.id, call.tool,
-        { ...call.args, _starfall_confirmed: true }, call.why);
-      const note = outcome.error ? String(outcome.error) : `Done: ${call.tool.replaceAll("_", " ")} finished.`;
-      if (liveState === "live") {
-        liveRef.current?.sendText(`(The person tapped confirm. ${note} Tell them briefly.)`);
-      } else speakDemoRef.current(note);
-    } finally {
-      setConfirmBusy(false);
-    }
+    if (!call) return;
+    const outcome = await gateAndRun(call.server.id, call.tool,
+      { ...call.args, _starfall_confirmed: true }, call.why);
+    const note = outcome.error ? String(outcome.error) : `Done: ${call.tool} finished.`;
+    if (liveState === "live") {
+      liveRef.current?.sendText(`(The person tapped confirm. ${note} Tell them briefly.)`);
+    } else speakDemoRef.current(note);
   };
   const cancelPending = () => {
-    if (confirmBusy) return;
     setPending(null);
-    if (liveState === "live") {
-      liveRef.current?.sendText("(The person cancelled that action. Acknowledge briefly, do not run it.)");
-    } else speakDemoRef.current("Okay, cancelled.");
-  };
-  const confirmServerPending = async () => {
-    const item = pendingServerConfirm;
-    if (!item || confirmBusy) return;
-    setConfirmBusy(true);
-    pendingServerConfirmRef.current = "";
-    setPendingServerConfirm(null);
-    try {
-      const out = await serverDispatch(item.text, { confirmed: true });
-      const note = String(
-        out.kind === "done"
-          ? (out.result || "Done.")
-          : (out.question ?? out.error ?? "That did not run."),
-      );
-      pushMessage("assistant", note);
-      if (liveState === "live") {
-        liveRef.current?.sendText(`(The person tapped confirm. ${note} Tell them briefly.)`);
-      } else speakDemoRef.current(note);
-    } finally {
-      setConfirmBusy(false);
-    }
-  };
-  const cancelServerPending = () => {
-    if (confirmBusy) return;
-    pendingServerConfirmRef.current = "";
-    setPendingServerConfirm(null);
     if (liveState === "live") {
       liveRef.current?.sendText("(The person cancelled that action. Acknowledge briefly, do not run it.)");
     } else speakDemoRef.current("Okay, cancelled.");
@@ -2630,7 +2699,7 @@ export default function App() {
       return;
     }
     setKeyBusy(true);
-    if (sessionRef.current?.user) {
+    if (githubRef.current?.user) {
       // Server cloud: tested + stored encrypted on the server only.
       const saved = await saveServerKey(key);
       setKeyBusy(false);
@@ -2670,11 +2739,21 @@ export default function App() {
     setKeyReady(true);
     setKeyMask(maskKey(key));
     setKeyInput("");
-    setKeyMsg("Key saved on this device. Connect your Cloudflare home to store it server-side.");
+    setKeyMsg("Key saved on this device. Sign in with Cloudflare and it moves to the server.");
     setKeyBusy(false);
     setStatus("Key saved. Tap the voice button when you want to talk, or just type.");
     playUiSound("success");
   };
+
+  useEffect(() => {
+    if (!github?.user) return;
+    void fetch("/api/chatgpt").then((r) => r.ok ? r.json() : null)
+      .then((d) => { if (d) setChatgpt(d); }).catch(() => undefined);
+    const note = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("chatgpt");
+    if (note === "connected") setKeyMsg("ChatGPT connected. Typed replies now use your ChatGPT plan.");
+    else if (note === "no-plan") setKeyMsg("ChatGPT plan usage needs Plus or Pro. Free cannot share usage yet.");
+    else if (note) setKeyMsg("ChatGPT was not connected. Nothing changed; Gemini stays your lane.");
+  }, [github?.user]);
 
   const removeKey = async () => {
     stopTalking();
@@ -2764,7 +2843,7 @@ export default function App() {
     try {
       await saveSyncSecret(code);
       setHasSyncCode(true);
-      const result = await syncCloudMemory(code, { account: Boolean(accountSession?.user) });
+      const result = await syncCloudMemory(code, { github: Boolean(github?.user) });
       applyMemory(result.state);
       setSyncCodeInput("");
       setSyncMsg(`Synced. Got ${result.pulled} saved item${result.pulled === 1 ? "" : "s"} from your other devices.`);
@@ -2912,6 +2991,31 @@ export default function App() {
       async (server) => { await testMcp(server, { quiet: true }); });
   }, [invalidateConnectionAttempt, replaceServers, testMcp]);
 
+  const prefsSigRef = useRef("");
+  const applyCloudPrefs = useCallback((prefs: CloudPrefs) => {
+    prefsSigRef.current = JSON.stringify([prefs.preferredName,prefs.themeMode,prefs.voice,prefs.thinking,prefs.sounds,prefs.avatarUrl,prefs.ai]);
+    setPreferredName(prefs.preferredName); setThemeMode(prefs.themeMode);
+    setVoice(prefs.voice); setThinking(prefs.thinking as ThinkingLevel);
+    setSoundsOn(prefs.sounds); setSoundsEnabled(prefs.sounds); if (prefs.avatarUrl) setCloudAvatar(prefs.avatarUrl); setAi(prefs.ai);
+  }, []);
+  useEffect(() => {
+    const sig = JSON.stringify([preferredName,themeMode,voice,thinking,soundsOn,cloudAvatar,ai]);
+    if (!prefsSigRef.current) { prefsSigRef.current = sig; return; }
+    if (sig === prefsSigRef.current) return;
+    prefsSigRef.current = sig;
+    stampLocalPrefs({ preferredName, themeMode, voice, thinking, sounds: soundsOn, avatarUrl: cloudAvatar, ai });
+    if (githubRef.current?.user) queueCloudSync(["memory"]);
+  }, [preferredName, themeMode, voice, thinking, soundsOn, cloudAvatar, ai, queueCloudSync]);
+
+  useEffect(() => { if (github?.user?.avatar) setCloudAvatar(github.user.avatar); }, [github?.user?.avatar]);
+  // Name prefill: signed-in name fills empty preferred name once, then
+  // cloud prefs sync carries it to every device (never empty for owner).
+  useEffect(() => {
+    if (preferredName.trim()) return;
+    const first = deriveFirstName({ name: github?.user?.name, login: github?.user?.login });
+    if (first) setPreferredName(first);
+  }, [github?.user?.name, preferredName]);
+
   queueCloudSyncRef.current = queueCloudSync;
   const runAutoSync = useCallback(async (reason: string) => {
     if (syncRunningRef.current) { syncRerunRef.current = true; return; }
@@ -2936,13 +3040,14 @@ export default function App() {
             if (!state.settings.cloudEnabled || state.settings.cloudMemoryExplicitOff) {
               completeSyncJob(kind); continue;
             }
-            if (sessionRef.current?.user) {
+            if (githubRef.current?.user) {
               const result = await syncAccountMemory(
                 buildSyncedConnectors(), currentThreadAll(),
                 buildCloudToolIndex(toolCandidates()),
                 { id: activeChatRef.current, updatedAt: activeChatStampRef.current },
               );
               applyMemory(result.state);
+              applyCloudPrefs(result.prefs);
               applySyncedConnectors(result.connectors);
               const mergedThread = mergeThreadMessages(currentThreadAll(), result.thread);
               const activeChanged = result.activeChat.id
@@ -2952,20 +3057,20 @@ export default function App() {
               if (threadSignature(mergedThread) !== threadSignature(currentThreadAll()) || activeChanged) {
                 applyThread(
                   mergedThread,
-                  sessionRef.current?.user?.login ?? threadAccountRef.current,
+                  githubRef.current?.user?.login ?? threadAccountRef.current,
                   activeChanged ? result.activeChat.id : activeChatRef.current,
                 );
               }
             } else {
               const secret = await loadSyncSecret();
               if (!secret) { completeSyncJob(kind); continue; }
-              const result = await syncCloudMemory(secret, { account: false });
+              const result = await syncCloudMemory(secret, { github: false });
               applyMemory(result.state);
             }
           } else if (kind === "automation") {
             const mem = memoryRef.current;
             if (!mem?.settings.cloud24 || mem.settings.scheduling24ExplicitOff
-              || (!sessionRef.current?.user && !(await loadSyncSecret()))) {
+              || (!githubRef.current?.user && !(await loadSyncSecret()))) {
               completeSyncJob(kind); continue;
             }
             await uploadAutomation(true, { silent: true });
@@ -3009,7 +3114,7 @@ export default function App() {
      service-worker background-sync wakeups. Nobody taps Sync. */
   useEffect(() => {
     const kick = (reason: string) => void runAutoSyncRef.current(reason);
-    const interval = window.setInterval(() => kick("interval"), AUTO_SYNC_INTERVAL_MS);
+    const interval = window.setInterval(() => { if (document.visibilityState === "visible") kick("interval"); }, AUTO_SYNC_INTERVAL_MS); // hidden tab: no sync churn, visible/focus catches up
     const onVisible = () => { if (document.visibilityState === "visible") kick("visible"); };
     const onFocus = () => kick("focus");
     const onOnline = () => { queueCloudSync(); };
@@ -3318,14 +3423,16 @@ export default function App() {
     setStatus("Chat deleted.");
   };
 
+  // Cloudflare/Google avatar, cloud-saved; initials fallback.
   const avatarUrl = (() => {
     try {
-      const u = new URL(accountSession?.user?.avatar || "");
-      if (u.protocol !== "https:") return "";
+      const u = new URL(github?.user?.avatar || cloudAvatar || "");
+      if (u.protocol !== "https:" || !["lh3.googleusercontent.com","avatars.githubusercontent.com","www.gravatar.com","secure.gravatar.com"].includes(u.hostname)) return "";
+      if (u.hostname === "avatars.githubusercontent.com") u.searchParams.set("s", "64");
       return u.toString();
     } catch { return ""; }
   })();
-  const activityItems = feed.slice(0, 20);
+  const avatarInitials = (github?.user?.name || github?.user?.login || "S").trim().split(/\s+/).slice(0,2).map((w) => w[0]?.toUpperCase()).join("") || "✦";
   const showInstallNav = !installed && (Boolean(installEvent) || isIos());
   const isSettings = route.page === "settings";
   const connectedCount = servers.filter((s) => s.status === "connected" && !s.paused).length;
@@ -3387,6 +3494,7 @@ export default function App() {
 
   const renderAttachmentIcon = (kind: AttachmentKind, name: string) => {
     if (kind === "audio") return <FileAudio size={18} weight="regular" aria-hidden="true" />;
+    if (kind === "video") return <FileVideo size={18} weight="regular" aria-hidden="true" />;
     if (kind === "text") return <FileText size={18} weight="regular" aria-hidden="true" />;
     if (name.toLowerCase().endsWith(".pdf")) return <FilePdf size={18} weight="regular" aria-hidden="true" />;
     return <FileIcon size={18} weight="regular" aria-hidden="true" />;
@@ -3424,7 +3532,7 @@ export default function App() {
   appStateRef.current =
     `screen=${route.page === "main" ? "home" : `settings/${route.section ?? "list"}`}; ` +
     `theme=${themeMode}/${resolvedTheme}; sounds=${soundsOn ? "on" : "off"}; voice=${voice}; ` +
-    `account=${accountSession?.user ? `signed in as ${accountSession.user.login}` : "not signed in"}; ` +
+    `account=${github?.user ? `signed in as ${github.user.login}` : "not signed in"}; ` +
     `aiKey=${keyReady ? "ready" : "missing"}; upsy=${upsyConnected ? "connected" : "not connected"}; ` +
     `connectors=${servers.map((x) => `${x.name}:${x.paused ? "paused" : x.status}:${x.tools.length} actions`).join(", ") || "none"}; ` +
     `memory=${memory ? `${memory.settings.enabled ? "on" : "off"}, cloud ${memory.settings.cloudEnabled ? "on" : "off"}, ${savedMemoryCount} saved` : "loading"}; ` +
@@ -3468,7 +3576,7 @@ export default function App() {
     const statusText = () => {
       const connected = serversRef.current.filter((x) => x.status === "connected" && !x.paused);
       return [
-        accountSession?.user ? `Signed in as ${accountSession.user.login}.` : "Not signed in (this device only).",
+        github?.user ? `Signed in as ${github.user.login}.` : "Not signed in (this device only).",
         keyReady ? "AI key ready." : "AI key missing — say get my key and I will open it.",
         connected.length
           ? `Connectors ready: ${connected.map((x) => `${x.name} (${x.tools.length} actions)`).join(", ")}.`
@@ -3482,6 +3590,86 @@ export default function App() {
     };
 
     switch (action) {
+
+      case "internal_ai_settings": {
+        const setting = argString(args, "setting", "field").toLowerCase();
+        const value = argString(args, "value", "model", "voice", "level");
+        if (!setting && !value) return { result: `Gemini ${ai.geminiModel}, voice ${voice}, thinking ${thinking.toLowerCase()}, creativity ${ai.geminiCreativity}, replies ${ai.geminiLength}. ChatGPT model ${ai.chatgptModel || "plan default"}, reasoning ${ai.chatgptReasoning}, replies ${ai.chatgptLength}.` };
+        if (/voice/.test(setting)) {
+          const v = LIVE_VOICES.find((x) => x.toLowerCase() === value.toLowerCase());
+          if (!v) return { error: `Pick a voice like ${LIVE_VOICES.slice(0, 6).join(", ")}.` };
+          setVoice(v); try { localStorage.setItem(STORAGE_KEYS.voice, v); } catch { /* private mode */ }
+          return { result: `Voice set to ${v}.` };
+        }
+        if (/thinking/.test(setting)) {
+          const level = value.toUpperCase();
+          if (!["MINIMAL", "LOW", "MEDIUM", "HIGH"].includes(level)) return { error: "Thinking: minimal, low, medium, or high." };
+          setThinking(level as ThinkingLevel);
+          return { result: `Thinking ${level.toLowerCase()}.` };
+        }
+        const next = sanitizeAiSettings({ ...ai,
+          ...(setting.includes("gemini") && setting.includes("model") ? { geminiModel: GEMINI_MODELS.find((m) => value.toLowerCase().includes("lite") ? m.id.includes("lite") : m.id === value)?.id ?? value } : {}),
+          ...(setting.includes("creativ") ? { geminiCreativity: value.toLowerCase() } : {}),
+          ...(setting.includes("gemini") && setting.includes("length") ? { geminiLength: value.toLowerCase() } : {}),
+          ...(setting.includes("chatgpt") && setting.includes("model") ? { chatgptModel: value === "default" ? "" : value } : {}),
+          ...(setting.includes("reason") ? { chatgptReasoning: value.toLowerCase() } : {}),
+          ...(setting.includes("chatgpt") && setting.includes("length") ? { chatgptLength: value.toLowerCase() } : {}),
+        });
+        setAi(next);
+        return { result: `Saved. Gemini ${next.geminiModel}, creativity ${next.geminiCreativity}, replies ${next.geminiLength}. ChatGPT ${next.chatgptModel || "plan default"}, reasoning ${next.chatgptReasoning}, replies ${next.chatgptLength}.` };
+      }
+      case "internal_chatgpt": {
+        const change = argString(args, "change", "action").toLowerCase() || t;
+        if (/disconnect|remove/.test(change)) {
+          if (!confirmed) return park("disconnect ChatGPT");
+          await fetch("/api/chatgpt", { method: "DELETE" }).catch(() => undefined);
+          setChatgpt({ connected: false });
+          return { result: "ChatGPT disconnected. Gemini is your lane again." };
+        }
+        if (/connect|sign/.test(change)) { navigate({ page: "settings", section: "key" }); return { result: "Open AI key, then Continue with ChatGPT. Plus or Pro can share usage." }; }
+        const d = await fetch("/api/chatgpt").then((r) => r.ok ? r.json() : null).catch(() => null);
+        if (d) setChatgpt(d);
+        return { result: d?.connected ? `ChatGPT connected, ${d.modelName ?? "GPT"} answering typed replies.` : "ChatGPT not connected. Plus or Pro can connect; Free cannot share usage yet." };
+      }
+      case "internal_chats": {
+        const change = argString(args, "change", "action").toLowerCase() || t;
+        const match = argString(args, "match", "title", "query").toLowerCase();
+        const sessions = chatSessions(currentThreadAll());
+        const found = match ? sessions.find((c) => c.title.toLowerCase().includes(match)) : sessions[0];
+        if (/delete|remove/.test(change)) {
+          if (!found) return { error: "Which chat should I delete?" };
+          if (!confirmed) return park(`delete chat "${found.title}"`);
+          deleteChat(found.id);
+          return { result: `Deleted chat "${found.title}".` };
+        }
+        if (/open|continue/.test(change)) {
+          if (!found) return { error: "Which chat should I open?" };
+          openChat(found.id); navigate({ page: "main" });
+          return { result: `Opened "${found.title}".` };
+        }
+        const list = (match ? sessions.filter((c) => c.title.toLowerCase().includes(match)) : sessions).slice(0, 10);
+        return { result: list.length ? `Chats: ${list.map((c) => c.title).join("; ")}.` : "No saved chats yet." };
+      }
+      case "internal_api_catalog":
+        return { result: API_CATALOG.map((e) => `${e.methods} ${e.route} — ${e.does}`).join("\n") };
+      case "internal_api_call": {
+        const route = argString(args, "route", "path", "url");
+        const method = (argString(args, "method") || "GET").toUpperCase();
+        let body: unknown = null;
+        const rawBody = argString(args, "body", "json", "data");
+        if (rawBody) { try { body = JSON.parse(rawBody); } catch { return { error: "Body must be JSON." }; } }
+        const gate = apiCallGate(route, method, body);
+        if (gate.risk === "refuse") return { error: `Refused: ${gate.why}.` };
+        if (gate.risk === "confirm" && !confirmed) return park(`${method} ${route} (${gate.why})`);
+        const res = await fetch(apiCallUrl(route), {
+          method, credentials: "same-origin",
+          headers: body ? { "Content-Type": "application/json" } : undefined,
+          body: body ? JSON.stringify(body) : undefined,
+        }).catch(() => null);
+        if (!res) return { error: "Could not reach that API." };
+        const textOut = (await res.text().catch(() => "")).slice(0, 4000);
+        return res.ok ? { result: textOut || "Done." } : { error: `API answered ${res.status}: ${textOut.slice(0, 300)}` };
+      }
       case "internal_navigate": {
         const section = sectionFrom(text, args);
         if (!section) return { error: "Which screen? Home, settings, connectors, memory, schedules, account…" };
@@ -3518,14 +3706,14 @@ export default function App() {
         for (const server of targets) await testMcp(server);
         if (targets.length) done.push(`reconnected ${targets.map((x) => x.name).join(", ")}`);
         if (!upsy) left.push("Upsy sign-in (say connect Upsy)");
-        if (accountSession?.user) {
+        if (github?.user) {
           try {
             const r = await syncAccountMemory();
             applyMemory(r.state);
             await uploadAutomation(true, { silent: true });
             done.push("account memory synced");
           } catch { left.push("account sync when back online"); }
-        } else left.push("Cloudflare home for cloud memory");
+        } else left.push("Cloudflare sign-in for cloud memory (say sign me in)");
         if (!keyReady) left.push("free AI key paste (say get my key)");
         if (notifPerm === "default") left.push("notification permission (say turn on notifications)");
         log(`Auto-setup: ${done.join("; ")}${left.length ? `. Left: ${left.join("; ")}` : ""}.`, "starfall");
@@ -3817,18 +4005,21 @@ export default function App() {
         return { result: "Upsy disconnected." };
       }
       case "internal_account_status":
-        return { result: accountSession?.user && accountSession.owner
-          ? "Your Cloudflare home is ready. Memory, connectors and 24/7 jobs are on."
-          : "Your Starfall home runs on Cloudflare." };
+        return { result: github?.user && github.owner
+          ? "Your cloud is ready. Computer, memory and 24/7 jobs are on."
+          : "Your cloud is not set up yet. Tap Cloudflare Free home in Settings — free, about a minute." };
       case "internal_account_sign_in":
-        if (accountSession?.user) return { result: `Already signed in as ${accountSession.user.login}.` };
-        if (!accountSession?.configured) return { error: "Cloudflare sign-in is not configured on this deployment." };
+        if (github?.user) return { result: `Already signed in as ${github.user.login}.` };
+        if (!github?.configured) return { error: "Sign-in is off on this deployment. Everything stays on this device." };
         window.location.assign("/api/auth/cloudflare");
-        return { result: "Opening Cloudflare sign-in." };
+        return { result: "Opening Cloudflare sign-in. Approve there and I will finish setup automatically." };
       case "internal_account_sign_out": {
-        if (!accountSession?.user) return { result: "Already signed out." };
+        if (!github?.user) return { result: "Already signed out." };
         if (!confirmed) return park("sign out of your account");
-        await signOutAccount();
+        await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+        setCachedGreeting(null);
+        try { localStorage.removeItem(STORAGE_KEYS.greetingName); } catch { /* private mode */ }
+        setGithub({ configured: true, user: null });
         return { result: "Signed out. This device keeps its local memory." };
       }
       case "internal_account_delete": {
@@ -3996,11 +4187,17 @@ export default function App() {
           }
           if (action.startsWith("browser_")) {
             const page = String(data.page ?? "").trim();
-            const shot = String(data.screenshotPath ?? "");
-            return { result: [
-              shot ? `Screenshot saved on my computer at ${shot}.` : "",
-              page ? page.slice(0, 4000) : "Done in the cloud browser.",
-            ].filter(Boolean).join("\n") };
+            const shotB64 = String(data.screenshotBase64 ?? "");
+            const outputs = shotB64
+              ? sanitizeOutputs([{ kind: "image", name: "Screenshot",
+                  src: `data:image/png;base64,${shotB64}` }])
+              : [];
+            return {
+              result: outputs.length
+                ? "Here is the screenshot."
+                : page ? page.slice(0, 4000) : "Done in the cloud browser.",
+              ...(outputs.length ? { outputs } : {}),
+            };
           }
           const status = data.status as { files?: number; snapshots?: unknown[] } | undefined;
           return { result: `Done. My computer has ${status?.files ?? 0} files and ${status?.snapshots?.length ?? 0} snapshots.` };
@@ -4052,15 +4249,15 @@ export default function App() {
           <div className="logo">
             <svg
               className="brand-star"
-              width="23"
-              height="23"
+              width="21"
+              height="21"
               viewBox="0 0 100 100"
               fill="currentColor"
               aria-hidden="true"
             >
               <path d="M50 8 L60 40 L92 50 L60 60 L50 92 L40 60 L8 50 L40 40 Z" />
             </svg>
-            <span className="brand-name">Starfall Agent</span>
+            <span className="brand-name">Starfall</span>
           </div>
           <Button transition={gentleSpring} 
             ref={panelCloseRef}
@@ -4115,12 +4312,12 @@ export default function App() {
           <p className="rail-chats-label">Recents</p>
           {visibleChatSessions.length === 0 ? (
             <p className="rail-chats-empty">
-              {chatSearch ? "No chats match." : accountSession?.user
+              {chatSearch ? "No chats match." : github?.user
                 ? "Past chats will appear here."
                 : "Past chats stay on this device. Sign in to sync them."}
             </p>
           ) : (
-            <div className="rail-chat-list" role="list" aria-label="Past chats">
+            <HoverPillRows className="rail-chat-list" role="list" aria-label="Past chats" pillRadius={`${shadeTokens.Radius.M}px`}>
               {visibleChatSessions.map((chat, i) => {
                 const group = chatGroupLabel(chat.updatedAt);
                 const showGroup = i === 0 || chatGroupLabel(visibleChatSessions[i - 1].updatedAt) !== group;
@@ -4131,11 +4328,11 @@ export default function App() {
                     {confirmDeleteChatId === chat.id ? (
                       <div className="rail-chat-confirm">
                         <span>Delete this chat?</span>
-                        <button type="button" className="rail-chat-confirm-yes" onClick={() => deleteChat(chat.id)}>Delete</button>
-                        <button type="button" onClick={() => setConfirmDeleteChatId(null)}>Keep</button>
+                        <Button transition={gentleSpring} type="button" variant="tertiary" size="S" customRadius={shadeTokens.Radius.L} className="btn-auto btn-tap" onClick={() => setConfirmDeleteChatId(null)}>Keep</Button>
+                        <Button transition={gentleSpring} type="button" variant="destructive" size="S" customRadius={shadeTokens.Radius.L} className="btn-auto btn-tap" onClick={() => deleteChat(chat.id)}>Delete</Button>
                       </div>
                     ) : (
-                      <div className={`rail-chat-row ${isActive ? "is-active" : ""}`}>
+                      <div data-hover-row className={`rail-chat-row ${isActive ? "is-active" : ""}`}>
                         <button
                           type="button"
                           className="rail-chat-open"
@@ -4159,13 +4356,13 @@ export default function App() {
                   </div>
                 );
               })}
-            </div>
+            </HoverPillRows>
           )}
         </div>
 
-        <nav className="rail-nav" aria-label="Sections">
+        <HoverPillRows as="nav" scrubBlocksScroll className="rail-nav" aria-label="Sections" pillRadius={`${shadeTokens.Radius.M}px`}>
           <a
-            className={`rail-item ${route.page === "settings" && (route.section === "connectors" || route.section === "upsy") ? "active" : ""}`}
+            data-hover-row className={`rail-item ${route.page === "settings" && (route.section === "connectors" || route.section === "upsy") ? "active" : ""}`}
             href="#/settings/connectors"
             aria-current={route.page === "settings" && (route.section === "connectors" || route.section === "upsy") ? "page" : undefined}
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "connectors" }); }}
@@ -4177,39 +4374,17 @@ export default function App() {
               <MorphIcon
                 iconKey={`connectors-${route.page === "settings" && (route.section === "connectors" || route.section === "upsy") ? "active" : "idle"}`}
                 size={20}
-               
                 rotate={8}
               >
-                <McpIcon className="rail-icon" size={20} weight={route.page === "settings" && (route.section === "connectors" || route.section === "upsy") ? "fill" : "regular"} aria-hidden="true" />
+                <span className="rail-icon plug-icon" aria-hidden="true">🔌</span>
               </MorphIcon>
             </span>
             <span className="rail-label">Connectors</span>
           </a>
           <a
-            className={`rail-item ${route.page === "settings" && route.section === "appearance" ? "active" : ""}`}
-            href="#/settings/appearance"
-            aria-current={route.page === "settings" && route.section === "appearance" ? "page" : undefined}
-            onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "appearance" }); }}
-          >
-            {railSection === "appearance" && (
-              <motion.span layout="position" layoutId="rail-active-bg" className="rail-active-bg" data-layout="position" data-layout-id="rail-active-bg" aria-hidden="true" />
-            )}
-            <span className="rail-icon-box">
-              <MorphIcon
-                iconKey={`appearance-${route.page === "settings" && route.section === "appearance" ? "active" : "idle"}`}
-                size={20}
-               
-                rotate={8}
-              >
-                <SunDim className="rail-icon" size={20} weight={route.page === "settings" && route.section === "appearance" ? "fill" : "regular"} aria-hidden="true" />
-              </MorphIcon>
-            </span>
-            <span className="rail-label">Appearance</span>
-          </a>
-          <a
-            className={`rail-item ${route.page === "settings" && route.section === "memory" ? "active" : ""}`}
+            data-hover-row className={`rail-item ${route.page === "settings" && (route.section === "memory") ? "active" : ""}`}
             href="#/settings/memory"
-            aria-current={route.page === "settings" && route.section === "memory" ? "page" : undefined}
+            aria-current={route.page === "settings" && (route.section === "memory") ? "page" : undefined}
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "memory" }); }}
           >
             {railSection === "memory" && (
@@ -4217,20 +4392,19 @@ export default function App() {
             )}
             <span className="rail-icon-box">
               <MorphIcon
-                iconKey={`memory-${route.page === "settings" && route.section === "memory" ? "active" : "idle"}`}
+                iconKey={`memory-${route.page === "settings" && (route.section === "memory") ? "active" : "idle"}`}
                 size={20}
-               
                 rotate={8}
               >
-                <Brain className="rail-icon" size={20} weight={route.page === "settings" && route.section === "memory" ? "fill" : "regular"} aria-hidden="true" />
+                <Brain className="rail-icon" size={20} weight={route.page === "settings" && (route.section === "memory") ? "fill" : "regular"} aria-hidden="true" />
               </MorphIcon>
             </span>
             <span className="rail-label">Memory</span>
           </a>
           <a
-            className={`rail-item ${route.page === "settings" && route.section === "schedules" ? "active" : ""}`}
+            data-hover-row className={`rail-item ${route.page === "settings" && (route.section === "schedules") ? "active" : ""}`}
             href="#/settings/schedules"
-            aria-current={route.page === "settings" && route.section === "schedules" ? "page" : undefined}
+            aria-current={route.page === "settings" && (route.section === "schedules") ? "page" : undefined}
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "schedules" }); }}
           >
             {railSection === "schedules" && (
@@ -4238,20 +4412,19 @@ export default function App() {
             )}
             <span className="rail-icon-box">
               <MorphIcon
-                iconKey={`schedules-${route.page === "settings" && route.section === "schedules" ? "active" : "idle"}`}
+                iconKey={`schedules-${route.page === "settings" && (route.section === "schedules") ? "active" : "idle"}`}
                 size={20}
-               
                 rotate={8}
               >
-                <Clock className="rail-icon" size={20} weight={route.page === "settings" && route.section === "schedules" ? "fill" : "regular"} aria-hidden="true" />
+                <Clock className="rail-icon" size={20} weight={route.page === "settings" && (route.section === "schedules") ? "fill" : "regular"} aria-hidden="true" />
               </MorphIcon>
             </span>
             <span className="rail-label">Schedules</span>
           </a>
           <a
-            className={`rail-item ${route.page === "settings" && route.section === "key" ? "active" : ""}`}
+            data-hover-row className={`rail-item ${route.page === "settings" && (route.section === "key") ? "active" : ""}`}
             href="#/settings/key"
-            aria-current={route.page === "settings" && route.section === "key" ? "page" : undefined}
+            aria-current={route.page === "settings" && (route.section === "key") ? "page" : undefined}
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "key" }); }}
           >
             {railSection === "key" && (
@@ -4259,40 +4432,18 @@ export default function App() {
             )}
             <span className="rail-icon-box">
               <MorphIcon
-                iconKey={`key-${route.page === "settings" && route.section === "key" ? "active" : "idle"}`}
+                iconKey={`key-${route.page === "settings" && (route.section === "key") ? "active" : "idle"}`}
                 size={20}
-               
                 rotate={8}
               >
-                <Key className="rail-icon" size={20} weight={route.page === "settings" && route.section === "key" ? "fill" : "regular"} aria-hidden="true" />
+                <Key className="rail-icon" size={20} weight={route.page === "settings" && (route.section === "key") ? "fill" : "regular"} aria-hidden="true" />
               </MorphIcon>
             </span>
             <span className="rail-label">AI key</span>
           </a>
-          <a
-            className={`rail-item ${route.page === "settings" && route.section === "activity" ? "active" : ""}`}
-            href="#/settings/activity"
-            aria-current={route.page === "settings" && route.section === "activity" ? "page" : undefined}
-            onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "activity" }); }}
-          >
-            {railSection === "activity" && (
-              <motion.span layout="position" layoutId="rail-active-bg" className="rail-active-bg" data-layout="position" data-layout-id="rail-active-bg" aria-hidden="true" />
-            )}
-            <span className="rail-icon-box">
-              <MorphIcon
-                iconKey={`activity-${route.page === "settings" && route.section === "activity" ? "active" : "idle"}`}
-                size={20}
-               
-                rotate={8}
-              >
-                <ClockCounterClockwise className="rail-icon" size={20} weight={route.page === "settings" && route.section === "activity" ? "fill" : "regular"} aria-hidden="true" />
-              </MorphIcon>
-            </span>
-            <span className="rail-label">Activity</span>
-          </a>
           {showInstallNav && (
             <a
-              className={`rail-item ${route.page === "settings" && route.section === "install" ? "active" : ""}`}
+              data-hover-row className={`rail-item ${route.page === "settings" && route.section === "install" ? "active" : ""}`}
               href="#/settings/install"
               aria-current={route.page === "settings" && route.section === "install" ? "page" : undefined}
               onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "install" }); }}
@@ -4313,11 +4464,11 @@ export default function App() {
               <span className="rail-label">Install</span>
             </a>
           )}
-        </nav>
+        </HoverPillRows>
 
         <div className="rail-bottom">
           <a
-            className={`rail-item rail-account ${accountSession?.user ? "" : accountSession?.configured ? "" : "rail-local"} ${route.page === "settings" && route.section === "account" ? "active" : ""}`}
+            data-hover-row className={`rail-item rail-account ${github?.user ? "" : github?.configured ? "" : "rail-local"} ${route.page === "settings" && route.section === "account" ? "active" : ""}`}
             href="#/settings/account"
             aria-current={route.page === "settings" && route.section === "account" ? "page" : undefined}
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "account" }); }}
@@ -4325,14 +4476,12 @@ export default function App() {
             {railSection === "account" && (
               <motion.span layout="position" layoutId="rail-active-bg" className="rail-active-bg" data-layout="position" data-layout-id="rail-active-bg" aria-hidden="true" />
             )}
-            {accountSession?.user ? (
+            {github?.user ? (
               <>
-                {avatarUrl && (
-                  <span className="account-avatar">
-                    <img src={avatarUrl} alt={`${accountSession.user.login} avatar`} width={24} height={24} referrerPolicy="no-referrer" />
-                  </span>
-                )}
-                <span className="rail-account-label">{accountSession.user.name || accountSession.user.login}</span>
+                <span className="account-avatar" aria-hidden="true">
+                  {avatarUrl ? <img src={avatarUrl} alt="" width={24} height={24} referrerPolicy="no-referrer" /> : <span className="avatar-initials">{avatarInitials}</span>}
+                </span>
+                <span className="rail-account-label">{github.user.name || github.user.login}</span>
               </>
             ) : (
               <>
@@ -4346,7 +4495,7 @@ export default function App() {
                     <UserCircle className="rail-icon" size={20} weight={route.page === "settings" && route.section === "account" ? "fill" : "regular"} aria-hidden="true" />
                   </MorphIcon>
                 </span>
-                <span className="rail-label">{accountSession?.configured ? "Sign in" : "Account"}</span>
+                <span className="rail-label">{github?.configured ? "Sign in" : "Account"}</span>
               </>
             )}
           </a>
@@ -4354,7 +4503,7 @@ export default function App() {
       </aside>
 
       <div className={`app ${isSettings ? "is-settings" : ""}`}>
-        <h1 className="sr-only">Starfall Agent</h1>
+        <h1 className="sr-only">Starfall</h1>
         <header className="topbar">
           <div className="topbar-left">
             <Button transition={gentleSpring} 
@@ -4383,12 +4532,12 @@ export default function App() {
           <motion.div layout="position" className={`stage-canvas ${hasThread ? "has-thread" : "is-empty"}`}>
             <motion.section layout="position" className={`thread-area ${hasThread ? "has-thread" : "is-empty"}`} aria-label="Conversation">
               {!hasThread ? (
-                <HomeGreeting user={{ name: preferredName.trim() || accountSession?.user?.name || cachedGreeting?.firstName, login: accountSession?.user?.login }} />
+                <HomeGreeting user={{ name: preferredName.trim() || github?.user?.name || cachedGreeting?.firstName, login: github?.user?.login }} />
               ) : (
                 <motion.div layout="position" className="thread" role="log" aria-live="polite">
                   {messages.map((m) => (
                     <motion.div layout="position" key={m.id} className={`msg ${m.role}`} initial={reducedMotion ? false : { scale: 0.98, y: 8 }} animate={{ scale: 1, y: 0, transition: appearTransition }} exit={{ scale: 0.98, y: 8, transition: departTransition }}>
-                      {m.attachments && m.attachments.length > 0 && (
+                      {!m.outputs?.length && m.attachments && m.attachments.length > 0 && (
                         <div className="msg-attachments">
                           {m.attachments.map((a, idx) => (
                             <div key={`${m.id}-att-${idx}`} className="msg-attach-chip">
@@ -4409,7 +4558,20 @@ export default function App() {
                           ))}
                         </div>
                       )}
-                      {m.text && <div className="msg-text">{m.text}</div>}
+                      {(m.text || m.outputs?.length) && (() => {
+                        const parsed = m.role === "assistant"
+                          ? parseGenUi(m.text)
+                          : { text: m.text, card: null };
+                        return (
+                          <>
+                            {parsed.text && <div className="msg-text">{parsed.text}</div>}
+                            {m.outputs && <OutputView outputs={m.outputs} />}
+                            {parsed.card && (
+                              <GenUiCard card={parsed.card} onAction={sendPrompt} />
+                            )}
+                          </>
+                        );
+                      })()}
                       {m.role === "assistant" && m.text && (
                         <div className="msg-actions">
                           <Button transition={gentleSpring} 
@@ -4423,11 +4585,7 @@ export default function App() {
                             aria-label={copiedMsgId === m.id ? "Copied" : "Copy"}
                             title={copiedMsgId === m.id ? "Copied" : "Copy"}
                           >
-                            <MorphIcon iconKey={copiedMsgId === m.id ? "check" : "copy"} size={16}>
-                              {copiedMsgId === m.id
-                                ? <Check size={16} weight="regular" aria-hidden="true" />
-                                : <Copy size={16} weight="regular" aria-hidden="true" />}
-                            </MorphIcon>
+                            <AnimatedCopyIcon isCopied={copiedMsgId === m.id} />
                           </Button>
                           <span className="sr-only" role="status" aria-live="polite">
                             {copiedMsgId === m.id ? "Copied." : ""}
@@ -4445,47 +4603,12 @@ export default function App() {
                 </motion.div>
               )}
 
-              {pending && (() => {
-                const nestedTool = pending.tool === "app_call" && typeof pending.args.tool === "string" ? pending.args.tool : "";
-                const scope = inferScope(nestedTool || pending.tool);
-                const argPreview = summarizeConsentArgs(pending.args);
-                return (
-                  <motion.div layout="position" className="confirm-bar" role="alert" initial={reducedMotion ? false : { scale: 0.96, y: 8 }} animate={{ scale: 1, y: 0, transition: appearTransition }} exit={{ scale: 0.96, y: 8, transition: departTransition }}>
-                    <div className="confirm-bar-head">
-                      <div className="confirm-bar-title">
-                        <span className={`confirm-bar-scope ${scope === "delete" ? "is-delete" : ""}`}>{scope}</span>
-                        <span>Allow <strong>{(nestedTool || pending.tool).replaceAll("_", " ")}</strong> on {pending.server.name}?</span>
-                      </div>
-                    </div>
-                    {pending.why && <p className="confirm-bar-why">{pending.why}</p>}
-                    {argPreview.length > 0 && (
-                      <div className="confirm-bar-args">
-                        {argPreview.map((item) => (
-                          <span key={item.key} className="confirm-bar-arg">
-                            <strong>{item.key}:</strong> {item.value}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    <div className="confirm-bar-actions">
-                      <Button transition={gentleSpring} variant="outline" size="M" customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M} className="btn-auto btn-tap" style={BTN_M_STYLE} disabled={confirmBusy} onClick={cancelPending}>Cancel</Button>
-                      <Button transition={gentleSpring} variant={scope === "delete" ? "destructive" : "primary"} size="M" customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M} className="btn-auto btn-tap" style={BTN_M_STYLE} disabled={confirmBusy} onClick={() => void confirmPending()}>{confirmBusy ? "Allowing…" : "Allow"}</Button>
-                    </div>
-                  </motion.div>
-                );
-              })()}
-              {!pending && pendingServerConfirm && (
+              {pending && (
                 <motion.div layout="position" className="confirm-bar" role="alert" initial={reducedMotion ? false : { scale: 0.96, y: 8 }} animate={{ scale: 1, y: 0, transition: appearTransition }} exit={{ scale: 0.96, y: 8, transition: departTransition }}>
-                  <div className="confirm-bar-head">
-                    <div className="confirm-bar-title">
-                      <span className="confirm-bar-scope">Confirm</span>
-                      <strong>Confirm cloud action</strong>
-                    </div>
-                  </div>
-                  <p className="confirm-bar-why">{pendingServerConfirm.question}</p>
-                  <div className="confirm-bar-actions">
-                    <Button transition={gentleSpring} variant="outline" size="M" customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M} className="btn-auto btn-tap" style={BTN_M_STYLE} disabled={confirmBusy} onClick={cancelServerPending}>Cancel</Button>
-                    <Button transition={gentleSpring} variant="primary" size="M" customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M} className="btn-auto btn-tap" style={BTN_M_STYLE} disabled={confirmBusy} onClick={() => void confirmServerPending()}>{confirmBusy ? "Allowing…" : "Allow"}</Button>
+                  <span>Allow <strong>{pending.tool.replaceAll("_", " ")}</strong> on {pending.server.name}?</span>
+                  <div className="row">
+                    <Button transition={gentleSpring}  variant="primary" size="M" customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M} className="btn-auto btn-tap" style={BTN_M_STYLE} onClick={() => void confirmPending()}>Allow</Button>
+                    <Button transition={gentleSpring}  variant="tertiary" size="M" customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M} className="btn-auto btn-tap" style={BTN_M_STYLE} onClick={cancelPending}>Cancel</Button>
                   </div>
                 </motion.div>
               )}
@@ -4580,17 +4703,22 @@ export default function App() {
                       }
                     }}
                     aria-label="Speak or type"
+                    onPaste={(e) => {
+                      const files = Array.from(e.clipboardData.files);
+                      if (files.length) { e.preventDefault(); onPickFiles(e.clipboardData.files); }
+                    }}
+                    onDrop={(e) => {
+                      const files = Array.from(e.dataTransfer.files);
+                      if (files.length) { e.preventDefault(); onPickFiles(e.dataTransfer.files); }
+                    }}
+                    onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
                   />
                 </div>
                 <div className="composer-action-slot">
-                  {!activeWorking && typed.trim() && (
-                    <Button transition={gentleSpring}  type="button" variant="tertiary" size="M" customRadius="full" customColor="var(--shade-base-content-2)" className="composer-btn-mic" onClick={startTalking} aria-label="Talk" title="Talk">
-                      <Microphone size={18} weight="fill" aria-hidden="true" />
-                    </Button>
-                  )}
                   <MagneticGlowButton
                     type="button"
                     className="composer-btn"
+                    onPointerDown={() => { if (!typed.trim() && liveState === "off") void liveTokenPrewarmRef.current?.warm(); }}
                     onClick={activeWorking ? stopActive : typed.trim() ? sendTyped : startTalking}
                     aria-label={activeWorking ? "Stop" : typed.trim() ? "Send" : "Talk"}
                     title={activeWorking ? "Stop" : typed.trim() ? "Send" : "Talk"}
@@ -4603,6 +4731,11 @@ export default function App() {
                           : <Microphone size={20} weight="fill" aria-hidden="true" />}
                     </MorphIcon>
                   </MagneticGlowButton>
+                  {!activeWorking && typed.trim() && (
+                    <Button transition={gentleSpring} type="button" variant="tertiary" size="M" customRadius="full" customColor="var(--shade-base-content-2)" className="composer-btn-mic" onClick={startTalking} aria-label="Talk" title="Talk">
+                      <Microphone size={18} weight="fill" aria-hidden="true" />
+                    </Button>
+                  )}
                 </div>
               </motion.div>
             </motion.div>
@@ -4611,9 +4744,6 @@ export default function App() {
           <Suspense fallback={null}>
           <SettingsView
             initialDetail={route.section}
-            themeMode={themeMode}
-            resolvedTheme={resolvedTheme}
-            onChangeThemeMode={setThemeMode}
             onCloseSettings={() => navigate({ page: "main" })}
             onSelectDetail={(next) => navigate({ page: "settings", section: next })}
             onUpsyConnectionChange={handleUpsyConnectionChange}
@@ -4633,12 +4763,11 @@ export default function App() {
                   ? "Paused"
                   : `${activeScheduleCount} active`,
               key: keyReady ? "Saved" : "Not set",
-              account: accountSession?.user
-                ? (accountSession.user.name || accountSession.user.login)
-                : accountSession?.configured
+              account: github?.user
+                ? (github.user.name || github.user.login)
+                : github?.configured
                   ? "Signed out"
                   : "This device",
-              activity: `${activityItems.length} recent`,
               showInstall: showInstallNav,
             }}
             renderSectionContent={(section) => {
@@ -4657,7 +4786,36 @@ export default function App() {
                     : "";
               // Upsy has its canonical row/detail above; do not render a second
               // upsy-mcp row whose pill can disagree with it.
-
+              const startConnectVercel = () => {
+                window.location.assign("/api/auth/cloudflare");
+              };
+              const connectVercelButton = (
+                <Button transition={gentleSpring}
+                  type="button"
+                  variant="primary"
+                  size="M"
+                  customRadius={btnRadius}
+                  className="btn-tap"
+                  style={{ width: "100%", ...BTN_M_STYLE }}
+                  onClick={startConnectVercel}
+                >
+                  Sign in with Cloudflare
+                </Button>
+              );
+              const cloudSetupCard = (
+                <section className="settings-card" aria-label="Your Starfall cloud">
+                  <div className="settings-card-head">
+                    <h3 className="settings-card-title">Your Starfall cloud</h3>
+                    <span className="settings-status-pill" role="status">
+                      Private · Free
+                    </span>
+                  </div>
+                  <p className="settings-card-helper">
+Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, only you.
+                  </p>
+                  {connectVercelButton}
+                </section>
+              );
               const primaryServers = servers.filter((s) => s.id !== "upsy-mcp" && !isBuilderPreset(s));
               const builderServers = servers.filter((s) => s.id !== "upsy-mcp" && isBuilderPreset(s));
 
@@ -4682,7 +4840,7 @@ export default function App() {
                   <li className="settings-row-item" key={server.id}>
                     <button
                       type="button"
-                      className="settings-row-btn"
+                      data-hover-row className="settings-row-btn"
                       aria-expanded={isExpanded}
                       onClick={() => setExpandedServerId((cur) => (cur === server.id ? null : server.id))}
                     >
@@ -4762,29 +4920,17 @@ export default function App() {
                         <p className="settings-card-helper">
                           Header is filled for you — paste your key only, no OAuth needed.
                           Or sign in with OAuth below if this server offers it.
-                          {accountSession?.user
+                          {github?.user
                             ? " Saved encrypted on your server, never shown again."
-                            : " Saved locally until connected to your Cloudflare home."}
+                            : " Sign in with Cloudflare to save it encrypted on your server."}
                         </p>
                         <div className="settings-card-actions connector-actions">
                           {!isConnected ? (
                             <>
-                              <Button transition={gentleSpring} 
-                                type="button"
-                                variant="primary"
-                                size="M"
-                                customRadius={btnRadius}
-                                className="btn-auto btn-tap"
-                                style={BTN_M_STYLE}
-                                disabled={isPairing}
-                                onClick={() => void testMcp(server)}
-                              >
-                                <LabelSlot active={isPairing ? "Connecting…" : "Connect"} candidates={["Connect", "Connecting…"]} />
-                              </Button>
                               {showOAuth && (
                                 <Button transition={gentleSpring} 
                                   type="button"
-                                  variant="outline"
+                                  variant="secondary"
                                   size="M"
                                   customRadius={btnRadius}
                                   className="btn-auto btn-tap"
@@ -4798,26 +4944,6 @@ export default function App() {
                                   }}
                                 >
                                   Sign in with OAuth
-                                </Button>
-                              )}
-                              {!catalogForServer(server) && server.id !== "upsy-mcp" && (
-                                <Button transition={gentleSpring}
-                                  type="button"
-                                  variant="destructive"
-                                  size="M"
-                                  customRadius={btnRadius}
-                                  className="btn-auto btn-tap"
-                                  style={BTN_M_STYLE}
-                                  onClick={() => {
-                                    invalidateConnectionAttempt(server.id);
-                                    void disconnectMcp(server.id);
-                                    updateServers((list) => list.filter((x) => x.id !== server.id));
-                                    removeConnectorFromServer(server.id);
-                                    setExpandedServerId((cur) => (cur === server.id ? null : cur));
-                                    log(`${server.name} removed.`, "mcp");
-                                  }}
-                                >
-                                  Remove
                                 </Button>
                               )}
                             </>
@@ -4849,21 +4975,7 @@ export default function App() {
                                 onClick={() => {
                                   invalidateConnectionAttempt(server.id);
                                   void disconnectMcp(server.id);
-                                  const preset = catalogForServer(server);
-                                  if (preset) {
-                                    updateServers((list) => patchServer(list, server.id, {
-                                      status: "not-tested",
-                                      tools: [],
-                                      token: "",
-                                      headers: "",
-                                      serverSide: false,
-                                      paused: false,
-                                      route: undefined,
-                                      note: preset.helper,
-                                    }));
-                                  } else {
-                                    updateServers((list) => list.filter((x) => x.id !== server.id));
-                                  }
+                                  updateServers((list) => list.filter((x) => x.id !== server.id));
                                   if (server.id !== "upsy-mcp") removeConnectorFromServer(server.id);
                                   if (server.id === "upsy-mcp") {
                                     void fetch(UPSY_DISCONNECT_PATH,
@@ -4888,13 +5000,13 @@ export default function App() {
                                 : ""}
                             </p>
                             <div className="settings-input-row">
-                              <textarea
-                                className="settings-input mono"
+                              <ShadeTextArea
                                 value={server.headers}
                                 placeholder={"x-api-key: your-key\nX-Workspace: my-workspace"}
-                                aria-label={`${server.name} custom headers`}
+                                ariaLabel={`${server.name} custom headers`}
                                 autoComplete="off"
                                 rows={3}
+                                style={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px`, minHeight: shadeTokens.Space["9XL"] }}
                                 onChange={(e) => updateServer(server.id, { headers: e.target.value })}
                               />
                             </div>
@@ -4902,7 +5014,7 @@ export default function App() {
                               <div className="settings-card-actions" style={{ marginTop: shadeTokens.Space.S }}>
                                 <Button transition={gentleSpring}
                                   type="button"
-                                  variant="outline"
+                                  variant="destructive"
                                   size="M"
                                   customRadius={btnRadius}
                                   className="btn-auto btn-tap"
@@ -4930,7 +5042,7 @@ export default function App() {
                                   <Button transition={gentleSpring} 
                                     type="button"
                                     key={scope}
-                                    variant={server.scopes.includes(scope) ? "secondary" : "outline"}
+                                    variant={server.scopes.includes(scope) ? "secondary" : "tertiary"}
                                     size="M"
                                     customRadius={btnRadius}
                                     className="btn-auto btn-tap"
@@ -4976,13 +5088,13 @@ export default function App() {
                     <section className="settings-section" id="connectors" aria-labelledby="connectors-heading">
                       <h2 id="connectors-heading" className="sr-only">Connectors</h2>
                       <div className="settings-detail-stack">
-                        <p className="settings-card-helper">Remote MCP servers only — no local connectors. Upsy and your pods by default, plus any remote MCP server by link, with a Bearer key, custom headers, or OAuth. Everything runs on your server, even when your machine is off. Starfall asks before anything risky.</p>
+                        <p className="settings-card-helper">Remote MCP servers only — no local connectors. Upsy, InstaBox and your pods by default, plus any remote MCP server by link, with a Bearer key, custom headers, or OAuth. Everything runs on your server, even when your machine is off. Starfall asks before anything risky.</p>
                         <div className="settings-group">
-                          <ul className="settings-row-list">
+                          <HoverPillRows as="ul" className="settings-row-list" pillRadius={`${shadeTokens.Radius.L}px`}>
                             <li className="settings-row-item">
                               <button
                                 type="button"
-                                className="settings-row-btn"
+                                data-hover-row className="settings-row-btn"
                                 onClick={() => navigate({ page: "settings", section: "upsy" })}
                               >
                                 <span className="settings-row-lead">
@@ -5000,27 +5112,30 @@ export default function App() {
                               </button>
                             </li>
                             {primaryServers.map(renderConnectorItem)}
-                          </ul>
+                          </HoverPillRows>
                         </div>
 
                         <motion.section layout="position" className="settings-card" data-layout="position" aria-label="Starfall Computer">
                           <div className="settings-card-head">
                             <h3 className="settings-card-title">Computer</h3>
                             <span className="settings-status-pill" role="status">
-                              {accountSession?.owner ? "Ready" : "Local"}
+                              {github?.owner ? "Ready" : "Not set up"}
                             </span>
                           </div>
                           <p className="settings-card-helper">
-                            {accountSession?.owner
-                              ? `Your Cloudflare workspace. ${computerStatus ? `${computerStatus.files} files, ${computerStatus.snapshots.length} snapshots.` : "Files stay between sessions."} Just ask.`
-                              : "Persistent encrypted workspace on your Cloudflare home."}
+                            {github?.owner
+                              ? `Your cloud computer and browser. ${computerStatus ? `${computerStatus.files} files, ${computerStatus.snapshots.length} snapshots.` : "Files stay between sessions."} Just ask.`
+                              : connectStarted
+                                ? "Private Cloudflare Free home. Sign in to continue."
+                                : "Free on Cloudflare, with private storage included. Nothing to copy."}
                           </p>
+                          {!github?.owner && github?.deployOwn ? connectVercelButton : null}
                         </motion.section>
 
                         <motion.section layout="position" className="settings-card settings-disclosure" data-layout="position">
                           <button
                             type="button"
-                            className="settings-disclosure-trigger"
+                            data-hover-row className="settings-disclosure-trigger"
                             aria-expanded={moreConnectorsOpen}
                             onClick={() => setMoreConnectorsOpen((prev) => !prev)}
                           >
@@ -5036,14 +5151,14 @@ export default function App() {
                           </button>
                           <AccordionBody open={moreConnectorsOpen}>
                               {builderServers.length > 0 && (
-                                <ul className="settings-row-list">
+                                <HoverPillRows as="ul" className="settings-row-list" pillRadius={`${shadeTokens.Radius.L}px`}>
                                   {builderServers.map(renderConnectorItem)}
-                                </ul>
+                                </HoverPillRows>
                               )}
                               <div className="settings-card-actions">
                                 <Button transition={gentleSpring} 
                                   type="button"
-                                  variant="outline"
+                                  variant="secondary"
                                   size="M"
                                   customRadius={btnRadius}
                                   className="btn-auto btn-tap"
@@ -5070,47 +5185,82 @@ export default function App() {
                     </section>
                   )}
 
+                  {section === "mcp" && (
+                    <section className="settings-section" id="mcp" aria-labelledby="mcp-heading">
+                      <h2 id="mcp-heading" className="sr-only">MCP</h2>
+                      <div className="settings-detail-stack">
+                        <p className="settings-card-helper">
+                          Starfall is also a remote MCP server with full platform
+                          access: memory, chats, schedules, connectors, Starfall's
+                          agent and models, computer, and every API — more than
+                          this UI shows. Auth is OAuth or an API key, sent as
+                          Authorization: Bearer. Nothing else works.
+                        </p>
+                        <div className="settings-group">
+                          <h3 className="settings-group-heading">Your MCP link</h3>
+                          <div className="settings-input-row">
+                            <span className="mono mcp-guide-url">{`${window.location.origin}/api/mcp-server`}</span>
+                            <Button transition={gentleSpring} type="button" variant="secondary" size="M" customRadius={btnRadius} className="btn-auto btn-tap" style={BTN_M_STYLE} enableSuccess successLabel="Copied"
+                              onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/api/mcp-server`); setCopiedMcp(true); }}>
+                              <AnimatedCopyIcon isCopied={copiedMcp} /><span>Copy link</span>
+                            </Button>
+                          </div>
+                        </div>
+                        <div className="settings-group">
+                          <h3 className="settings-group-heading">Connect with OAuth</h3>
+                          <ol className="cloud-steps">
+                            <li><span>1</span> Add the link as a remote MCP server in your agent.</li>
+                            <li><span>2</span> It discovers OAuth automatically and opens Starfall sign-in.</li>
+                            <li><span>3</span> Approve once — the agent gets a Bearer token.</li>
+                          </ol>
+                        </div>
+                        <div className="settings-group">
+                          <h3 className="settings-group-heading">Or use an API key</h3>
+                          <p className="settings-card-helper">Create a key, copy it once, send it as Authorization: Bearer. Revoke anytime.</p>
+                          {mcpKeyOnce && <pre className="mcp-guide-code">{JSON.stringify({mcpServers:{starfall:{url:`${window.location.origin}/api/mcp-server`,headers:{Authorization:`Bearer ${mcpKeyOnce}`}}}},null,2)}</pre>}
+                          <div className="settings-card-actions">
+                            <Button transition={gentleSpring} type="button" variant="primary" size="M" customRadius={btnRadius} className="btn-auto btn-tap" style={BTN_M_STYLE}
+                              onClick={() => { void fetch("/api/mcp-server?action=keys",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"API key"})}).then(r=>r.json()).then(j=>{setMcpKeyOnce(j.key??"");loadMcpKeys();}); }}>
+                              <span>Create API key</span>
+                            </Button>
+                          </div>
+                          {mcpKeys.map(k=>(
+                            <div className="settings-input-row" key={k.id}>
+                              <span className="mono mcp-guide-url">{k.name} · {k.prefix}…</span>
+                              <Button transition={gentleSpring} type="button" variant="destructive" size="M" customRadius={btnRadius} className="btn-auto btn-tap" style={BTN_M_STYLE}
+                                onClick={() => { void fetch("/api/mcp-server?action=keys/revoke",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:k.id})}).then(()=>loadMcpKeys()); }}>
+                                <span>Revoke</span>
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="settings-group">
+                          <h3 className="settings-group-heading">Tools it gets</h3>
+                          <p className="settings-card-helper">
+                            Memory recall/remember/forget, past chats, schedules,
+                            speak/confirm, connectors, run Starfall's agent, ask its
+                            models, computer files/browser, account controls, and
+                            the full API catalog + call. Secrets are never returned;
+                            destructive calls need confirmation.
+                          </p>
+                        </div>
+                      </div>
+                    </section>
+                  )}
+
                   {section === "memory" && (
                     <section className="settings-section" id="memory" aria-labelledby="memory-heading">
                       <h2 id="memory-heading" className="sr-only">Memory</h2>
                       <div className="settings-detail-stack">
-                        <p className="settings-card-helper">Saved facts stay private. Your chats sync to your account and stay in Recents; passwords and secrets are never saved.</p>
-                        {!memory ? <p className="hint">Loading memory…</p> : (
-                          <>
-                            <div className="settings-row-list" role="group" aria-label="Memory switches">
-                              <SwitchRow
-                                label="Memory"
-                                description="Save helpful facts across conversations."
-                                checked={memory.settings.enabled}
-                                onToggle={() => void saveMemorySettings({ ...memory.settings, enabled: !memory.settings.enabled }).then(touchMemory)}
-                              />
-                              <SwitchRow
-                                label="Cloud sync"
-                                description="Keep an encrypted backup across your devices."
-                                checked={memory.settings.cloudEnabled && !memory.settings.cloudMemoryExplicitOff}
-                                onToggle={() => {
-                                  const on = !(memory.settings.cloudEnabled && !memory.settings.cloudMemoryExplicitOff);
-                                  void saveMemorySettings({
-                                    ...memory.settings, cloudEnabled: on, cloudMemoryExplicitOff: !on,
-                                  }).then((state) => { applyMemory(state); if (on) queueCloudSync(); });
-                                }}
-                              />
-                              <SwitchRow
-                                label="Auto-remember"
-                                description="Save key preferences automatically as you chat."
-                                checked={memory.settings.autoSave}
-                                onToggle={() => void saveMemorySettings({ ...memory.settings, autoSave: !memory.settings.autoSave }).then(touchMemory)}
-                              />
-                            </div>
-
-
-                            <motion.section layout="position" className="settings-card settings-disclosure" data-layout="position">
+                                                {!memory ? <p className="hint">Loading memory…</p> : (
+                          <><motion.section layout="position" className="settings-card settings-disclosure" data-layout="position">
                               <button
                                 type="button"
-                                className="settings-disclosure-trigger"
+                                data-hover-row className="settings-disclosure-trigger"
                                 aria-expanded={addMemoryOpen}
                                 onClick={() => setAddMemoryOpen((prev) => !prev)}
                               >
+                                <HoverState />
                                 <span className="settings-row-text">
                                   <span className="settings-row-label">Add a memory</span>
                                   <span className="settings-row-helper">Save a preference, person, or note.</span>
@@ -5123,19 +5273,16 @@ export default function App() {
                               </button>
                               <AccordionBody open={addMemoryOpen}>
                                   <div className="field-row">
-                                    <select
-                                      value={newMemKind}
-                                      aria-label="Memory kind"
-                                      onChange={(e) => setNewMemKind(e.target.value as MemoryKind)}
-                                    >
-                                      {MEMORY_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
-                                    </select>
-                                    <input
+                                    <ShadeSelect className="shade-select" ariaLabel="Memory kind" value={newMemKind} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
+                                      options={MEMORY_KINDS.map((k) => ({ value: k.id, label: k.label }))}
+                                      onChange={(e) => setNewMemKind(e.target.value as MemoryKind)} />
+                                    <ShadeInput
                                       type="text"
-                                      className="settings-input"
                                       value={newMemText}
                                       placeholder="Remember that…"
-                                      aria-label="New memory"
+                                      ariaLabel="New memory"
+                                      wrapperStyle={{ flex: 1, minWidth: 0 }}
+                                style={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
                                       onChange={(e) => setNewMemText(e.target.value)}
                                       onKeyDown={(e) => {
                                         if (e.key === "Enter" && newMemText.trim()) {
@@ -5153,6 +5300,7 @@ export default function App() {
                                       customRadius={btnRadius}
                                       className="btn-auto btn-tap btn-row-action"
                                       style={BTN_M_STYLE}
+                                      disabled={!newMemText.trim()}
                                       enableSuccess={Boolean(newMemText.trim())}
                                       successLabel="Saved"
                                       onClick={() => {
@@ -5164,7 +5312,7 @@ export default function App() {
                                         }
                                       }}
                                     >
-                                      <Check size={16} weight="regular" aria-hidden="true" />
+                                      <Brain size={18} weight="regular" aria-hidden="true" />
                                       <span>Save</span>
                                     </Button>
                                   </div>
@@ -5173,9 +5321,7 @@ export default function App() {
 
                             <div className="settings-group">
                               <h3 className="settings-group-heading">Saved memories</h3>
-                              <p className="settings-card-helper">
-                                Starfall reads these first, then your chat thread, before answering or acting.
-                              </p>
+                              <p className="settings-card-helper">Read first, before your chat. Secrets are never saved.</p>
                               {visibleRecords(memory.records).length === 0 ? (
                                 <div className="settings-card">
                                   <p className="settings-card-helper">
@@ -5183,12 +5329,11 @@ export default function App() {
                                   </p>
                                 </div>
                               ) : (
-                                <ul className="settings-row-list">
+                                <HoverPillRows as="ul" className="settings-row-list" pillRadius={`${shadeTokens.Radius.L}px`}>
                                   {visibleRecords(memory.records).map((r) => (
                                     <li className="settings-row-item settings-record-item" key={r.id}>
                                       <div className="settings-record-head">
                                         <span className="pill">{MEMORY_KINDS.find((k) => k.id === r.kind)?.label ?? r.kind}</span>
-                                        <span className="hint">{r.source}</span>
                                       </div>
                                       {editMemId === r.id ? (
                                         <div className="field-row">
@@ -5207,6 +5352,8 @@ export default function App() {
                                               customRadius={btnRadius}
                                               className="btn-auto btn-tap"
                                               style={BTN_M_STYLE}
+                                              enableSuccess={Boolean(editMemText.trim() && editMemText.trim() !== r.text.trim())}
+                                              successLabel="Saved"
                                               onClick={() => {
                                                 void updateMemory(r.id, editMemText).then(touchMemory);
                                                 setEditMemId(null);
@@ -5235,13 +5382,14 @@ export default function App() {
                                             <Button transition={gentleSpring} 
                                               type="button"
                                               variant="secondary"
+                                              customFill="var(--shade-base-surface-3)"
                                               size="M"
                                               customRadius={btnRadius}
                                               className="btn-auto btn-tap"
                                               style={BTN_M_STYLE}
                                               onClick={() => { setEditMemId(r.id); setEditMemText(r.text); }}
                                             >
-                                              <PencilSimple size={16} weight="regular" aria-hidden="true" />
+                                              <PencilSimple size={18} weight="regular" aria-hidden="true" />
                                               <span>Edit</span>
                                             </Button>
                                             <Button transition={gentleSpring} 
@@ -5253,7 +5401,7 @@ export default function App() {
                                               style={BTN_M_STYLE}
                                               onClick={() => void deleteMemory(r.id).then(touchMemory)}
                                             >
-                                              <Trash size={16} weight="regular" aria-hidden="true" />
+                                              <Trash size={18} weight="regular" aria-hidden="true" />
                                               <span>Forget</span>
                                             </Button>
                                           </div>
@@ -5261,191 +5409,13 @@ export default function App() {
                                       )}
                                     </li>
                                   ))}
-                                </ul>
+                                </HoverPillRows>
                               )}
                             </div>
 
-                            <motion.section layout="position" className="settings-card settings-disclosure" data-layout="position">
-                              <button
-                                type="button"
-                                className="settings-disclosure-trigger"
-                                aria-expanded={otherDeviceOpen}
-                                onClick={() => setOtherDeviceOpen((prev) => !prev)}
-                              >
-                                <span className="settings-row-text">
-                                  <span className="settings-row-label">Use on another device</span>
-                                  <span className="settings-row-helper">Sync encrypted memory with a device code.</span>
-                                </span>
-                                <CaretDown
-                                  size={16}
-                                  aria-hidden="true"
-                                  className={`settings-chevron ${otherDeviceOpen ? "is-open" : ""}`}
-                                />
-                              </button>
-                              <AccordionBody open={otherDeviceOpen}>
-                                  <p className="settings-card-helper">Only your devices can read this copy.</p>
-                                  <div className="settings-input-row">
-                                    <input
-                                      type="password"
-                                      className="settings-input"
-                                      value={syncCodeInput}
-                                      placeholder="Paste code from another device…"
-                                      aria-label="Device code"
-                                      autoComplete="off"
-                                      onChange={(e) => setSyncCodeInput(e.target.value)}
-                                    />
-                                  </div>
-                                  <div className="settings-card-actions">
-                                    <Button transition={gentleSpring} 
-                                      type="button"
-                                      variant="secondary"
-                                      size="M"
-                                      customRadius={btnRadius}
-                                      className="btn-auto btn-tap"
-                                      style={BTN_M_STYLE}
-                                      disabled={syncBusy}
-                                      onClick={() => {
-                                        const code = generateSyncCode();
-                                        setSyncCodeInput(code);
-                                        setSyncMsg(`Your code: ${code} — save it somewhere safe, then tap Use code.`);
-                                      }}
-                                    >
-                                      Create code
-                                    </Button>
-                                    <Button transition={gentleSpring} 
-                                      type="button"
-                                      variant="secondary"
-                                      size="M"
-                                      customRadius={btnRadius}
-                                      className="btn-auto btn-tap"
-                                      style={BTN_M_STYLE}
-                                      disabled={syncBusy}
-                                      onClick={() => void doCloudSync()}
-                                    >
-                                      <ArrowsClockwise size={16} weight="regular" aria-hidden="true" />
-                                      <LabelSlot
-                                        active={syncBusy ? "Connecting…" : "Use code"}
-                                        candidates={["Connecting…", "Use code"]}
-                                      />
-                                    </Button>
-                                    {hasSyncCode && (
-                                      <Button transition={gentleSpring} 
-                                        type="button"
-                                        variant="destructive"
-                                        size="M"
-                                        customRadius={btnRadius}
-                                        className="btn-auto btn-tap"
-                                        style={BTN_M_STYLE}
-                                        disabled={syncBusy}
-                                        onClick={() => {
-                                          void (async () => {
-                                            const secret = await loadSyncSecret();
-                                            if (secret) await deleteCloudMemory(secret, { account: Boolean(accountSession?.user) }).catch(() => {});
-                                            await removeSyncSecret();
-                                            setHasSyncCode(false);
-                                            const cur = memoryRef.current;
-                                            if (cur) applyMemory(await saveMemorySettings({ ...cur.settings, pendingSync: false }));
-                                            setSyncMsg("Cloud copy deleted.");
-                                          })();
-                                        }}
-                                      >
-                                        Delete cloud copy
-                                      </Button>
-                                    )}
-                                  </div>
-                                  <p className="hint" role="status">
-                                    {memory.settings.pendingSync
-                                      ? "Waiting to sync — retries automatically when you are back online."
-                                      : memory.settings.lastSyncAt
-                                        ? `Syncs automatically · last synced ${new Date(memory.settings.lastSyncAt).toLocaleString()}`
-                                        : "Syncs automatically in the background."}
-                                  </p>
-                              </AccordionBody>
-                            </motion.section>
+                            
 
-                            <motion.section layout="position" className="settings-card settings-disclosure" data-layout="position">
-                              <button
-                                type="button"
-                                className="settings-disclosure-trigger"
-                                aria-expanded={otherAppsOpen}
-                                onClick={() => setOtherAppsOpen((prev) => !prev)}
-                              >
-                                <span className="settings-row-text">
-                                  <span className="settings-row-label">Other apps</span>
-                                  <span className="settings-row-helper">Download, upload, or sync with a connected app.</span>
-                                </span>
-                                <CaretDown
-                                  size={16}
-                                  aria-hidden="true"
-                                  className={`settings-chevron ${otherAppsOpen ? "is-open" : ""}`}
-                                />
-                              </button>
-                              <AccordionBody open={otherAppsOpen}>
-                                  <div className="settings-card-actions">
-                                    <Button transition={gentleSpring} 
-                                      type="button"
-                                      variant="outline"
-                                      size="M"
-                                      customRadius={btnRadius}
-                                      className="btn-auto btn-tap"
-                                      style={BTN_M_STYLE}
-                                      onClick={exportMemoryFile}
-                                    >
-                                      <Export size={16} weight="regular" aria-hidden="true" />
-                                      <span>Download copy</span>
-                                    </Button>
-                                    <input
-                                      ref={importFileRef}
-                                      type="file"
-                                      accept="application/json,.json"
-                                      style={{ display: "none" }}
-                                      aria-label="Upload memory file"
-                                      onChange={(e) => { const f = e.target.files?.[0]; if (f) void importMemoryFile(f); e.target.value = ""; }}
-                                    />
-                                    <Button transition={gentleSpring} 
-                                      type="button"
-                                      variant="outline"
-                                      size="M"
-                                      customRadius={btnRadius}
-                                      className="btn-auto btn-tap"
-                                      style={BTN_M_STYLE}
-                                      onClick={() => importFileRef.current?.click()}
-                                    >
-                                      <DownloadSimple size={16} weight="regular" aria-hidden="true" />
-                                      <span>Upload copy</span>
-                                    </Button>
-                                  </div>
-                                  <div className="settings-input-row">
-                                    <select
-                                      value={memory.settings.syncServerId}
-                                      aria-label="Other app memory"
-                                      onChange={(e) => void saveMemorySettings({ ...memory.settings, syncServerId: e.target.value }).then(touchMemory)}
-                                    >
-                                      <option value="">None</option>
-                                      {servers.filter((x) => hasMemoryTools(x)).map((x) => (
-                                        <option key={x.id} value={x.id}>{x.name}</option>
-                                      ))}
-                                    </select>
-                                  </div>
-                                  <div className="settings-row-list" role="group" aria-label="Other app memory switches">
-                                    <SwitchRow
-                                      label="Read from other app"
-                                      description="Load saved facts from the chosen app."
-                                      checked={memory.settings.syncRead}
-                                      onToggle={() => void saveMemorySettings({ ...memory.settings, syncRead: !memory.settings.syncRead }).then(touchMemory)}
-                                    />
-                                    <SwitchRow
-                                      label="Save to other app"
-                                      description="Send new facts to the chosen app."
-                                      checked={memory.settings.syncWrite}
-                                      onToggle={() => void saveMemorySettings({ ...memory.settings, syncWrite: !memory.settings.syncWrite }).then(touchMemory)}
-                                    />
-                                  </div>
-                                  <p className="hint" role="status">
-                                    Syncs automatically — no button to tap.
-                                  </p>
-                              </AccordionBody>
-                            </motion.section>
+                            
 
                             {syncMsg.startsWith("Your code:") && <p className="hint" role="status">{syncMsg}</p>}
 
@@ -5453,7 +5423,7 @@ export default function App() {
                               {!confirmForgetAll ? (
                                 <Button transition={gentleSpring} 
                                   type="button"
-                                  variant="tertiary"
+                                  variant="destructive"
                                   size="M"
                                   customRadius={btnRadius}
                                   className="btn-auto btn-tap"
@@ -5465,6 +5435,17 @@ export default function App() {
                               ) : (
                                 <div className="row">
                                   <span className="pill">Forget all memories?</span>
+                                  <Button transition={gentleSpring} 
+                                    type="button"
+                                    variant="tertiary"
+                                    size="M"
+                                    customRadius={btnRadius}
+                                    className="btn-auto btn-tap"
+                                    style={BTN_M_STYLE}
+                                    onClick={() => setConfirmForgetAll(false)}
+                                  >
+                                    Keep
+                                  </Button>
                                   <Button transition={gentleSpring} 
                                     type="button"
                                     variant="destructive"
@@ -5480,17 +5461,6 @@ export default function App() {
                                   >
                                     Yes, forget all
                                   </Button>
-                                  <Button transition={gentleSpring} 
-                                    type="button"
-                                    variant="tertiary"
-                                    size="M"
-                                    customRadius={btnRadius}
-                                    className="btn-auto btn-tap"
-                                    style={BTN_M_STYLE}
-                                    onClick={() => setConfirmForgetAll(false)}
-                                  >
-                                    Keep
-                                  </Button>
                                 </div>
                               )}
                             </div>
@@ -5504,18 +5474,19 @@ export default function App() {
                     <section className="settings-section" id="schedules" aria-labelledby="schedules-heading">
                       <h2 id="schedules-heading" className="sr-only">Schedules</h2>
                       <div className="settings-detail-stack">
-                        <p className="settings-card-helper">Quiet 9:30 PM–6:30 AM. Risky steps ask first.</p>
+                        <p className="settings-card-helper">Runs in your cloud, even with the app closed and phone off. Quiet 9:30 PM–6:30 AM. Risky steps ask first.</p>
                         {!memory ? <p className="hint">Loading schedules…</p> : (
                           <>
                             <section className="settings-card">
                               <h3 className="settings-card-title">Add a schedule</h3>
                               <div className="field-row">
-                                <input
+                                <ShadeInput
                                   type="text"
-                                  className="settings-input"
                                   value={schedWords}
                                   placeholder="Every weekday 9am open WhatsApp…"
-                                  aria-label="New schedule in plain words"
+                                  ariaLabel="New schedule in plain words"
+                                  wrapperStyle={{ flex: 1, minWidth: 0 }}
+                                style={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
                                   onChange={(e) => setSchedWords(e.target.value)}
                                   onKeyDown={(e) => {
                                     if (e.key === "Enter" && schedWords.trim()) {
@@ -5530,6 +5501,8 @@ export default function App() {
                                   customRadius={btnRadius}
                                   className="btn-auto btn-tap btn-row-action"
                                   style={BTN_M_STYLE}
+                                  enableSuccess={Boolean(schedWords.trim())}
+                                  successLabel="Added"
                                   onClick={() => {
                                     if (schedWords.trim()) void createScheduleFromWords(schedWords).then((msg) => { log(msg, "schedule"); setSchedWords(""); });
                                   }}
@@ -5560,7 +5533,7 @@ export default function App() {
                                   </Button>
                                   <Button transition={gentleSpring} 
                                     type="button"
-                                    variant="outline"
+                                    variant="tertiary"
                                     size="M"
                                     customRadius={btnRadius}
                                     className="btn-auto btn-tap"
@@ -5573,6 +5546,62 @@ export default function App() {
                               </motion.div>
                             )}
 
+                            {cloudQueue.length > 0 && (
+                              <div className="settings-group">
+                                <h3 className="settings-group-heading">Needs your yes</h3>
+                                <HoverPillRows as="ul" className="settings-row-list" pillRadius={`${shadeTokens.Radius.L}px`}>
+                                  {cloudQueue.map((item) => (
+                                    <li className="settings-row-item settings-record-item" key={item.id}>
+                                      <p className="settings-record-text">{item.actionText}</p>
+                                      <p className="hint">Waited in your cloud since {new Date(item.at).toLocaleString()}. Risky steps never run silently.</p>
+                                      <div className="settings-card-actions">
+                                        <Button transition={gentleSpring}
+                                          type="button"
+                                          variant="primary"
+                                          size="M"
+                                          customRadius={btnRadius}
+                                          className="btn-auto btn-tap"
+                                          style={BTN_M_STYLE}
+                                          onClick={() => {
+                                            const schedule = memory.schedules.find((x) => x.id === item.scheduleId && !x.deleted);
+                                            clearCloudConfirm(item.id);
+                                            if (schedule) void runScheduleRef.current(schedule, true);
+                                          }}
+                                        >
+                                          Allow
+                                        </Button>
+                                        <Button transition={gentleSpring}
+                                          type="button"
+                                          variant="tertiary"
+                                          size="M"
+                                          customRadius={btnRadius}
+                                          className="btn-auto btn-tap"
+                                          style={BTN_M_STYLE}
+                                          onClick={() => clearCloudConfirm(item.id)}
+                                        >
+                                          Dismiss
+                                        </Button>
+                                      </div>
+                                    </li>
+                                  ))}
+                                </HoverPillRows>
+                              </div>
+                            )}
+
+                            {cloudHistory.length > 0 && (
+                              <div className="settings-group">
+                                <h3 className="settings-group-heading">Ran in your cloud</h3>
+                                <HoverPillRows as="ul" className="settings-row-list" pillRadius={`${shadeTokens.Radius.L}px`}>
+                                  {cloudHistory.map((h, i) => (
+                                    <li className="settings-row-item settings-record-item" key={`${h.at}-${i}`}>
+                                      <p className="settings-record-text">{h.note}</p>
+                                      <p className="hint">{new Date(h.at).toLocaleString()} · {h.status.startsWith("ran:") ? "done" : h.status === "reminder-pushed" ? "reminded" : h.status === "held-quiet-hours" ? "held for quiet hours" : h.status.startsWith("failed") ? "could not finish" : h.status.startsWith("queued") ? "waiting for your yes" : "done"}</p>
+                                    </li>
+                                  ))}
+                                </HoverPillRows>
+                              </div>
+                            )}
+
                             <div className="settings-group">
                               <h3 className="settings-group-heading">Scheduled</h3>
                               {memory.schedules.filter((x) => !x.deleted).length === 0 ? (
@@ -5582,7 +5611,7 @@ export default function App() {
                                   </p>
                                 </div>
                               ) : (
-                                <ul className="settings-row-list">
+                                <HoverPillRows as="ul" className="settings-row-list" pillRadius={`${shadeTokens.Radius.L}px`}>
                                   {memory.schedules.filter((x) => !x.deleted).map((schedule) => (
                                     <li className="settings-row-item settings-record-item" key={schedule.id}>
                                       <div className="settings-record-head">
@@ -5633,7 +5662,7 @@ export default function App() {
                                         </Button>
                                         <Button transition={gentleSpring} 
                                           type="button"
-                                          variant={schedule.trusted ? "secondary" : "outline"}
+                                          variant={schedule.trusted ? "secondary" : "tertiary"}
                                           size="M"
                                           customRadius={btnRadius}
                                           className="btn-auto btn-tap"
@@ -5645,7 +5674,7 @@ export default function App() {
                                         </Button>
                                         <Button transition={gentleSpring} 
                                           type="button"
-                                          variant={schedule.cloud !== false ? "secondary" : "outline"}
+                                          variant={schedule.cloud !== false ? "secondary" : "tertiary"}
                                           size="M"
                                           customRadius={btnRadius}
                                           className="btn-auto btn-tap"
@@ -5685,29 +5714,14 @@ export default function App() {
                                       </div>
                                     </li>
                                   ))}
-                                </ul>
+                                </HoverPillRows>
                               )}
                             </div>
 
 
                             <div className="settings-group">
-                              <h3 className="settings-group-heading">Always-on</h3>
-                              <div className="settings-row-list" role="group" aria-label="Always-on schedule switches">
-                                <SwitchRow
-                                  label="Always-on schedules"
-                                  description="Runs about every 5 min, even when the app is closed."
-                                  checked={memory.settings.cloud24 && !memory.settings.scheduling24ExplicitOff}
-                                  disabled={cloud24Busy}
-                                  onToggle={() => void uploadAutomation(!memory.settings.cloud24)}
-                                />
-                                <SwitchRow
-                                  label="Use your AI key overnight"
-                                  description="Run smart actions while away. Off = reminders only."
-                                  checked={memory.settings.cloudKeyVault}
-                                  onToggle={() => void saveMemorySettings({
-                                    ...memory.settings, cloudKeyVault: !memory.settings.cloudKeyVault,
-                                  }).then(touchMemory)}
-                                />
+                              <h3 className="settings-group-heading">Alerts</h3>
+                              <HoverPillRows className="settings-row-list" role="group" aria-label="Schedule alerts" pillRadius={`${shadeTokens.Radius.L}px`}>
                                 <SwitchRow
                                   label="Pause all schedules"
                                   description="Temporarily stop all scheduled runs."
@@ -5726,98 +5740,10 @@ export default function App() {
                                   disabled={notifPerm === "unsupported"}
                                   onToggle={() => void requestNotifications()}
                                 />
-                              </div>
+                              </HoverPillRows>
                             </div>
 
-                            <motion.section layout="position" className="settings-card settings-disclosure" data-layout="position">
-                              <button
-                                type="button"
-                                className="settings-disclosure-trigger"
-                                aria-expanded={automaticOpen}
-                                onClick={() => setAutomaticOpen((prev) => !prev)}
-                              >
-                                <span className="settings-row-text">
-                                  <span className="settings-row-label">Automatic (when… then…)</span>
-                                  <span className="settings-row-helper">Run a task when a connected app changes.</span>
-                                </span>
-                                <CaretDown
-                                  size={16}
-                                  aria-hidden="true"
-                                  className={`settings-chevron ${automaticOpen ? "is-open" : ""}`}
-                                />
-                              </button>
-                              <AccordionBody open={automaticOpen}>
-                                  <p className="settings-card-helper">
-                                    Choose a connector and action to watch. Starfall checks for changes and asks before anything risky.
-                                  </p>
-                                  <div className="field-row field-row-even">
-                                    <select
-                                      value={eventServerId}
-                                      aria-label="Choose connector"
-                                      onChange={(e) => { setEventServerId(e.target.value); setEventTool(""); }}
-                                    >
-                                      <option value="">Choose connector…</option>
-                                      {servers.filter((x) => x.status === "connected").map((x) => (
-                                        <option key={x.id} value={x.id}>{x.name}</option>
-                                      ))}
-                                    </select>
-                                    <select
-                                      value={eventTool}
-                                      aria-label="Choose action"
-                                      onChange={(e) => setEventTool(e.target.value)}
-                                    >
-                                      <option value="">Choose action…</option>
-                                      {(servers.find((x) => x.id === eventServerId)?.tools ?? [])
-                                        .filter((t) => t.scope === "read" && t.allowed)
-                                        .map((t) => <option key={t.name} value={t.name}>{t.name.replaceAll("_", " ")}</option>)}
-                                    </select>
-                                  </div>
-                                  <div className="settings-input-row">
-                                    <input
-                                      type="text"
-                                      className="settings-input"
-                                      value={eventCondition}
-                                      placeholder="When… new mail from my bank"
-                                      aria-label="When this happens"
-                                      onChange={(e) => setEventCondition(e.target.value)}
-                                    />
-                                  </div>
-                                  <div className="field-row">
-                                    <input
-                                      type="text"
-                                      className="settings-input"
-                                      value={eventAction}
-                                      placeholder="Then… remind me to check it"
-                                      aria-label="Then do this"
-                                      onChange={(e) => setEventAction(e.target.value)}
-                                    />
-                                    <Button transition={gentleSpring} 
-                                      type="button"
-                                      variant="secondary"
-                                      size="M"
-                                      customRadius={btnRadius}
-                                      className="btn-auto btn-tap btn-row-action"
-                                      style={BTN_M_STYLE}
-                                      onClick={() => {
-                                        if (!eventServerId || !eventTool || !eventCondition.trim() || !eventAction.trim()) {
-                                          log("Please choose a connector, an action, a when, and a then.", "schedule");
-                                          return;
-                                        }
-                                        void upsertSchedule(makeEventSchedule({
-                                          title: eventAction.trim(), actionText: eventAction.trim(),
-                                          serverId: eventServerId, tool: eventTool,
-                                          condition: eventCondition.trim(), pollMinutes: 15,
-                                        })).then(() => {
-                                          log(`Automatic schedule added: when ${eventCondition.trim()}, then ${eventAction.trim()}.`, "schedule");
-                                          setEventCondition(""); setEventAction("");
-                                        });
-                                      }}
-                                    >
-                                      Add schedule
-                                    </Button>
-                                  </div>
-                              </AccordionBody>
-                            </motion.section>
+                            
                           </>
                         )}
                       </div>
@@ -5834,11 +5760,11 @@ export default function App() {
                               <h3 className="settings-card-title">Gemini key</h3>
                               <span className="settings-status-pill is-connected mono">{keyMask}</span>
                             </div>
-                            <p className="settings-card-helper">Saved on the server for your account. This device never holds it.</p>
+                            <p className="settings-card-helper">{github?.user ? "Saved encrypted in your cloud. This device never holds it." : "Sign in with Cloudflare to save it encrypted in your cloud."}</p>
                             <div className="settings-card-actions">
-                              <Button transition={gentleSpring} 
+                              <Button transition={gentleSpring}
                                 type="button"
-                                variant="outline"
+                                variant="secondary"
                                 size="M"
                                 customRadius={btnRadius}
                                 className="btn-auto btn-tap"
@@ -5860,6 +5786,29 @@ export default function App() {
                                 <span>Remove</span>
                               </Button>
                             </div>
+
+                            <div className="ai-settings">
+                              <div className="ai-setting"><span>Gemini model</span>
+                                <ShadeSelect className="shade-select" ariaLabel="Gemini model" value={ai.geminiModel} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
+                                  options={GEMINI_MODELS.map((m) => ({ value: m.id, label: m.label }))}
+                                  onChange={(e) => setAi({ ...ai, geminiModel: e.target.value })} /></div>
+                              <div className="ai-setting"><span>Voice</span>
+                                <ShadeSelect className="shade-select" ariaLabel="Voice" value={voice} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
+                                  options={LIVE_VOICES.map((v) => ({ value: v, label: v }))}
+                                  onChange={(e) => { setVoice(e.target.value); try { localStorage.setItem(STORAGE_KEYS.voice, e.target.value); } catch { /* private mode */ } }} /></div>
+                              <div className="ai-setting ai-setting-segmented"><span>Thinking</span>
+                                <SegmentedTab ariaLabel="Thinking" layoutId="gemini-thinking" activeTab={thinking}
+                                  tabs={[{ id: "MINIMAL", title: "Fast" }, { id: "LOW", title: "Balanced" }, { id: "MEDIUM", title: "Deep" }, { id: "HIGH", title: "Deepest" }]}
+                                  onTabClick={(id) => { setThinking(id as ThinkingLevel); try { localStorage.setItem(STORAGE_KEYS.thinking, id); } catch { /* private mode */ } }} /></div>
+                              <div className="ai-setting ai-setting-segmented"><span>Creativity</span>
+                                <SegmentedTab ariaLabel="Creativity" layoutId="gemini-creativity" activeTab={ai.geminiCreativity}
+                                  tabs={[{ id: "calm", title: "Calm" }, { id: "balanced", title: "Balanced" }, { id: "creative", title: "Creative" }]}
+                                  onTabClick={(id) => setAi({ ...ai, geminiCreativity: id as AiSettings["geminiCreativity"] })} /></div>
+                              <div className="ai-setting ai-setting-segmented"><span>Reply length</span>
+                                <SegmentedTab ariaLabel="Reply length" layoutId="gemini-length" activeTab={ai.geminiLength}
+                                  tabs={[{ id: "short", title: "Short" }, { id: "normal", title: "Normal" }, { id: "long", title: "Long" }]}
+                                  onTabClick={(id) => setAi({ ...ai, geminiLength: id as AiSettings["geminiLength"] })} /></div>
+                            </div>
                             <p className="hint">
                               Free keys ($0) may be used by Google to improve its services; paid keys are not.
                             </p>
@@ -5867,24 +5816,39 @@ export default function App() {
                         ) : (
                           <section className="settings-card">
                             <p className="settings-card-helper">
-                              Free, no card. Saved on the server for your account, never on this device.
+                              {github?.user ? "Free, no card. Saved encrypted in your cloud, never on this device." : "Free, no card. Sign in with Cloudflare to save it encrypted in your cloud."}
                             </p>
                             <div className="settings-input-row">
-                              <input
+                              <ShadeInput
                                 type="password"
-                                className="settings-input"
                                 value={keyInput}
                                 placeholder="Paste your free key…"
                                 onChange={(e) => setKeyInput(e.target.value)}
                                 onKeyDown={(e) => { if (e.key === "Enter") void saveKey(); }}
-                                aria-label="AI key"
+                                ariaLabel="AI key"
                                 autoComplete="off"
+                                wrapperStyle={{ flex: 1, minWidth: 0 }}
+                                style={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
                               />
                             </div>
                             <div className="settings-card-actions">
+                              <Button transition={gentleSpring}
+                                type="button"
+                                variant="primary"
+                                size="M"
+                                customRadius={btnRadius}
+                                className="btn-auto btn-tap"
+                                style={BTN_M_STYLE}
+                                disabled={keyBusy}
+                                enableSuccess={Boolean(keyInput.trim()) && !keyBusy}
+                                successLabel="Saved"
+                                onClick={() => void saveKey()}
+                              >
+                                <LabelSlot active={keyBusy ? "Checking…" : "Save"} candidates={["Save", "Checking…"]} />
+                              </Button>
                               <Button transition={gentleSpring} 
                                 type="button"
-                                variant={keyInput.trim() ? "outline" : "primary"}
+                                variant="secondary"
                                 size="M"
                                 customRadius={btnRadius}
                                 className="btn-auto btn-tap"
@@ -5893,24 +5857,126 @@ export default function App() {
                               >
                                 Get free key
                               </Button>
-                              <Button transition={gentleSpring} 
-                                type="button"
-                                variant={keyInput.trim() ? "primary" : "secondary"}
-                                size="M"
-                                customRadius={btnRadius}
-                                className="btn-auto btn-tap"
-                                style={BTN_M_STYLE}
-                                disabled={keyBusy}
-                                onClick={() => void saveKey()}
-                              >
-                                <LabelSlot active={keyBusy ? "Checking…" : "Save"} candidates={["Save", "Checking…"]} />
-                              </Button>
+                            </div>
+
+                            <div className="ai-settings">
+                              <div className="ai-setting"><span>Gemini model</span>
+                                <ShadeSelect className="shade-select" ariaLabel="Gemini model" value={ai.geminiModel} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
+                                  options={GEMINI_MODELS.map((m) => ({ value: m.id, label: m.label }))}
+                                  onChange={(e) => setAi({ ...ai, geminiModel: e.target.value })} /></div>
+                              <div className="ai-setting"><span>Voice</span>
+                                <ShadeSelect className="shade-select" ariaLabel="Voice" value={voice} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
+                                  options={LIVE_VOICES.map((v) => ({ value: v, label: v }))}
+                                  onChange={(e) => { setVoice(e.target.value); try { localStorage.setItem(STORAGE_KEYS.voice, e.target.value); } catch { /* private mode */ } }} /></div>
+                              <div className="ai-setting ai-setting-segmented"><span>Thinking</span>
+                                <SegmentedTab ariaLabel="Thinking" layoutId="gemini-thinking-alt" activeTab={thinking}
+                                  tabs={[{ id: "MINIMAL", title: "Fast" }, { id: "LOW", title: "Balanced" }, { id: "MEDIUM", title: "Deep" }, { id: "HIGH", title: "Deepest" }]}
+                                  onTabClick={(id) => { setThinking(id as ThinkingLevel); try { localStorage.setItem(STORAGE_KEYS.thinking, id); } catch { /* private mode */ } }} /></div>
+                              <div className="ai-setting ai-setting-segmented"><span>Creativity</span>
+                                <SegmentedTab ariaLabel="Creativity" layoutId="gemini-creativity-alt" activeTab={ai.geminiCreativity}
+                                  tabs={[{ id: "calm", title: "Calm" }, { id: "balanced", title: "Balanced" }, { id: "creative", title: "Creative" }]}
+                                  onTabClick={(id) => setAi({ ...ai, geminiCreativity: id as AiSettings["geminiCreativity"] })} /></div>
+                              <div className="ai-setting ai-setting-segmented"><span>Reply length</span>
+                                <SegmentedTab ariaLabel="Reply length" layoutId="gemini-length-alt" activeTab={ai.geminiLength}
+                                  tabs={[{ id: "short", title: "Short" }, { id: "normal", title: "Normal" }, { id: "long", title: "Long" }]}
+                                  onTabClick={(id) => setAi({ ...ai, geminiLength: id as AiSettings["geminiLength"] })} /></div>
                             </div>
                             <p className="hint">
                               Free keys ($0) may be used by Google to improve its services; paid keys are not.
                             </p>
                           </section>
                         )}
+                        <section className="settings-card">
+                          <div className="settings-card-head">
+                            <h3 className="settings-card-title">ChatGPT plan</h3>
+                            <span className="settings-status-pill">{chatgpt?.connected ? "Using ChatGPT plan" : "Optional"}</span>
+                          </div>
+                          <p className="settings-card-helper">
+                            {chatgpt?.connected
+                              ? `${chatgpt.modelName ?? "GPT"} answers typed replies on your plan. Voice stays Gemini.`
+                              : "Plus or Pro can bring GPT here, no API key. Free plan cannot share usage yet."}
+                          </p>
+
+                          <div className="ai-settings">
+                            <div className="ai-setting"><span>ChatGPT model</span>
+                              <ShadeSelect className="shade-select" ariaLabel="ChatGPT model" value={ai.chatgptModel} disabled={!chatgpt?.connected} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
+                                options={[{ value: "", label: chatgpt?.connected ? `Plan default${chatgpt.modelName ? ` · ${chatgpt.modelName}` : ""}` : "Plan default" }, ...(chatgpt?.models ?? []).map((m) => ({ value: m.slug, label: m.name }))]}
+                                onChange={(e) => setAi({ ...ai, chatgptModel: e.target.value })} /></div>
+                            <div className="ai-setting"><span>Voice</span>
+                              <ShadeSelect className="shade-select" ariaLabel="Voice" value={voice} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
+                                options={LIVE_VOICES.map((v) => ({ value: v, label: `${v} · Gemini` }))}
+                                onChange={(e) => { setVoice(e.target.value); try { localStorage.setItem(STORAGE_KEYS.voice, e.target.value); } catch { /* private mode */ } }} /></div>
+                            <div className="ai-setting ai-setting-segmented"><span>Reasoning</span>
+                              <SegmentedTab ariaLabel="Reasoning" layoutId="chatgpt-reasoning" activeTab={ai.chatgptReasoning}
+                                tabs={[{ id: "low", title: "Fast" }, { id: "medium", title: "Balanced" }, { id: "high", title: "Deep" }]}
+                                onTabClick={(id) => setAi({ ...ai, chatgptReasoning: id as AiSettings["chatgptReasoning"] })} /></div>
+                            <div className="ai-setting ai-setting-segmented"><span>Reply length</span>
+                              <SegmentedTab ariaLabel="Reply length" layoutId="chatgpt-length" activeTab={ai.chatgptLength}
+                                tabs={[{ id: "short", title: "Short" }, { id: "normal", title: "Normal" }, { id: "long", title: "Long" }]}
+                                onTabClick={(id) => setAi({ ...ai, chatgptLength: id as AiSettings["chatgptLength"] })} /></div>
+                          </div>
+                          <div className="settings-card-actions">
+                            {chatgpt?.connected ? (
+                              <>
+                                <Button transition={gentleSpring} type="button" variant="secondary" size="M"
+                                  customRadius={btnRadius} className="btn-auto btn-tap" style={BTN_M_STYLE}
+                                  onClick={() => window.open("https://chatgpt.com/settings/usage", "_blank", "noopener,noreferrer")}>
+                                  Manage usage
+                                </Button>
+                                <Button transition={gentleSpring} type="button" variant="destructive" size="M"
+                                  customRadius={btnRadius} className="btn-auto btn-tap" style={BTN_M_STYLE}
+                                  onClick={() => void fetch("/api/chatgpt", { method: "DELETE" })
+                                    .then(() => { setChatgpt({ connected: false }); setKeyMsg("ChatGPT disconnected. Gemini is your lane again."); })}>
+                                  Disconnect
+                                </Button>
+                              </>
+                            ) : (
+                              <>
+                              <Button transition={gentleSpring} type="button" variant="secondary" size="M"
+                                customRadius={btnRadius} className="btn-auto btn-tap" style={BTN_M_STYLE}
+                                onClick={() => {
+                                  void fetch("/api/chatgpt/start", { method: "POST" })
+                                    .then((r) => r.json()).then((d) => {
+                                      if (d?.authorizeUrl) {
+                                        setChatgptStarted(true);
+                                        window.open(d.authorizeUrl, "_blank", "noopener,noreferrer");
+                                        setKeyMsg("Sign in to ChatGPT in the new tab. It will land on a 127.0.0.1 page that does not load — that is expected. Copy that full address and paste it below.");
+                                      } else setKeyMsg("ChatGPT sign-in could not start. Nothing changed; Gemini stays your lane.");
+                                    }).catch(() => setKeyMsg("ChatGPT sign-in could not start. Nothing changed; Gemini stays your lane."));
+                                }}>
+                                Continue with ChatGPT
+                              </Button>
+                              {chatgptStarted && (
+                                <div className="field-row">
+                                  <ShadeInput type="text" value={chatgptPaste}
+                                    placeholder="Paste the 127.0.0.1 address here…"
+                                    ariaLabel="ChatGPT callback address"
+                                    wrapperStyle={{ flex: 1, minWidth: 0 }}
+                                    style={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
+                                    onChange={(e) => setChatgptPaste(e.target.value)} />
+                                  <Button transition={gentleSpring} type="button" variant="primary" size="M"
+                                    customRadius={btnRadius} className="btn-auto btn-tap btn-row-action" style={BTN_M_STYLE}
+                                    disabled={!chatgptPaste.trim()}
+                                    onClick={() => {
+                                      void fetch("/api/chatgpt/complete", {
+                                        method: "POST", headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({ callbackUrl: chatgptPaste.trim() }),
+                                      }).then((r) => r.json()).then((d) => {
+                                        setKeyMsg(d?.message ?? "ChatGPT was not connected. Nothing changed; Gemini stays your lane.");
+                                        if (d?.ok) {
+                                          setChatgptPaste(""); setChatgptStarted(false);
+                                          void fetch("/api/chatgpt").then((r) => r.ok ? r.json() : null).then(setChatgpt).catch(() => undefined);
+                                        }
+                                      }).catch(() => setKeyMsg("ChatGPT was not connected. Nothing changed; Gemini stays your lane."));
+                                    }}>
+                                    Finish connecting
+                                  </Button>
+                                </div>
+                              )}
+                              </>
+                            )}
+                          </div>
+                        </section>
                       </div>
                     </section>
                   )}
@@ -5919,36 +5985,38 @@ export default function App() {
                     <section className="settings-section" id="account" aria-labelledby="account-heading">
                       <h2 id="account-heading" className="sr-only">Account</h2>
                       <div className="settings-detail-stack">
-                        {accountSession?.user ? (
+                        {github?.user ? (
                           <>
                             <div className="account-profile">
-                              {avatarUrl && (
-                                <span className="account-profile-avatar">
-                                  <img
-                                    src={avatarUrl}
-                                    alt={`${accountSession.user.login} avatar`}
-                                    width={44}
-                                    height={44}
-                                    referrerPolicy="no-referrer"
-                                  />
+                              <span className="account-profile-avatar" aria-hidden="true">
+                                  {avatarUrl ? <img src={avatarUrl} alt="" width={44} height={44} referrerPolicy="no-referrer" /> : <span className="avatar-initials avatar-initials-lg">{avatarInitials}</span>}
                                 </span>
-                              )}
                               <div className="account-profile-meta">
-                                <strong className="account-profile-name">{accountSession.user.name || accountSession.user.login}</strong>
-                                <span className="account-profile-handle">@{accountSession.user.login}</span>
+                                <strong className="account-profile-name">{github.user.name || github.user.login}</strong>
+                                <span className="account-profile-handle">@{github.user.login}</span>
                               </div>
                               <span className="pill account-status-pill">Signed in</span>
                             </div>
-                            <section className="settings-card" aria-label="Your Starfall cloud">
-                              <div className="settings-card-head">
-                                <h3 className="settings-card-title">Your Starfall cloud</h3>
-                                <span className="settings-status-pill" role="status">Ready</span>
-                              </div>
-                              <p className="settings-card-helper">
-                                Memory, connectors and 24/7 jobs are on.
-                              </p>
-                            </section>
+                            {github.owner ? (
+                              <section className="settings-card" aria-label="Your Starfall cloud">
+                                <div className="settings-card-head">
+                                  <h3 className="settings-card-title">Your Starfall cloud</h3>
+                                  <span className="settings-status-pill" role="status">Ready</span>
+                                </div>
+                                <p className="settings-card-helper">
+                                  Computer, memory and 24/7 jobs are on.
+                                </p>
+                              </section>
+                            ) : cloudSetupCard}
                             <div className="account-actions">
+                              {github.entryUrl ? (
+                                <Button transition={gentleSpring} type="button" variant="secondary" size="M"
+                                  customRadius={btnRadius} className="btn-tap account-action-btn"
+                                  style={{ width: "100%", ...BTN_M_STYLE }}
+                                  onClick={() => window.location.assign(`${github.entryUrl}/api/auth/cloudflare?next=provision`)}>
+                                  <span>Update Starfall</span>
+                                </Button>
+                              ) : null}
                                 <Button transition={gentleSpring}
                                   type="button"
                                   variant="secondary"
@@ -5956,7 +6024,7 @@ export default function App() {
                                   customRadius={btnRadius}
                                   className="btn-tap account-action-btn"
                                   style={{ width: "100%", ...BTN_M_STYLE }}
-                                  onClick={() => void signOutAccount()}
+                                  onClick={() => void fetch("/api/auth/logout", { method: "POST" }).then(() => { setCachedGreeting(null); try { localStorage.removeItem(STORAGE_KEYS.greetingName); } catch { /* private mode */ } setGithub({ configured: true, user: null }); window.location.hash=""; window.location.reload(); })}
                                 >
                                   <SignOut size={16} weight="regular" aria-hidden="true" />
                                   <span>Sign out</span>
@@ -5979,6 +6047,17 @@ export default function App() {
                                   <span className="pill">Delete cloud data?</span>
                                   <div className="account-actions-pair">
                                     <Button transition={gentleSpring} 
+                                      type="button"
+                                      variant="tertiary"
+                                      size="M"
+                                      customRadius={btnRadius}
+                                      className="btn-tap account-action-btn"
+                                      style={{ width: "100%", ...BTN_M_STYLE }}
+                                      onClick={() => setConfirmDeleteAccount(false)}
+                                    >
+                                      Keep
+                                    </Button>
+                                  <Button transition={gentleSpring} 
                                       type="button"
                                       variant="destructive"
                                       size="M"
@@ -6003,124 +6082,53 @@ export default function App() {
                                     >
                                       Yes, delete
                                     </Button>
-                                    <Button transition={gentleSpring} 
-                                      type="button"
-                                      variant="outline"
-                                      size="M"
-                                      customRadius={btnRadius}
-                                      className="btn-tap account-action-btn"
-                                      style={{ width: "100%", ...BTN_M_STYLE }}
-                                      onClick={() => setConfirmDeleteAccount(false)}
-                                    >
-                                      Keep
-                                    </Button>
                                   </div>
                                 </div>
                               )}
                             </div>
                           </>
+                        ) : github?.configured ? (
+                          <>
+                            {cloudSetupCard}
+                          </>
                         ) : (
                           <section className="settings-card">
-                            <h3 className="settings-card-title">{accountSession?.configured ? "Sign in" : "This device"}</h3>
+                            <h3 className="settings-card-title">This device</h3>
                             <p className="settings-card-helper">
-                              {accountSession?.configured
-                                ? "Sign in with Cloudflare to sync memory, connectors, and 24/7 schedules to your cloud home."
-                                : "Everything stays on this device until Cloudflare OAuth is configured for your home."}
+                              Sign-in is off here. Everything stays on this device.
                             </p>
-                            {accountSession?.configured && (
-                              <div className="settings-actions">
-                                <Button transition={gentleSpring}
-                                  type="button"
-                                  variant="primary"
-                                  size="M"
-                                  customRadius={btnRadius}
-                                  className="btn-tap"
-                                  style={BTN_M_STYLE}
-                                  onClick={() => window.location.assign("/api/auth/cloudflare")}
-                                >
-                                  Sign in with Cloudflare
-                                </Button>
-                              </div>
-                            )}
                           </section>
                         )}
 
                         {syncMsg.startsWith("Your code:") && <p className="hint" role="status">{syncMsg}</p>}
 
                         <div className="settings-group">
-                          <h3 className="settings-group-heading">Profile</h3>
-                          <section className="settings-card">
-                            <div className="settings-input-row">
-                              <input
-                                type="text"
-                                className="settings-input"
-                                value={preferredName}
-                                placeholder="Your name (for Hello)"
-                                aria-label="Your name"
-                                autoComplete="given-name"
-                                onChange={(e) => {
-                                  setPreferredName(e.target.value);
-                                  try { localStorage.setItem(STORAGE_KEYS.preferredName, e.target.value); } catch { /* private mode */ }
-                                }}
-                              />
-                            </div>
-                            {accountSession?.user && !accountSession.user.name && !preferredName.trim() && (
-                              <p className="settings-card-helper">
-                                Add your name above for Hello.
-                              </p>
-                            )}
-                          </section>
-                        </div>
-
-                        <div className="settings-group">
                           <h3 className="settings-group-heading">Preferences</h3>
-                          <div className="settings-row-list" role="group" aria-label="Preferences">
+                          <HoverPillRows className="settings-row-list" role="group" aria-label="Preferences" pillRadius={`${shadeTokens.Radius.L}px`}>
                             <SwitchRow
-                              label="Sounds"
-                              description={reducedMotion
-                                ? "Muted with reduced motion."
-                                : "Tones for talk and actions."}
-                              checked={soundsOn && !reducedMotion}
-                              stateText={reducedMotion ? "Muted" : undefined}
-                              disabled={reducedMotion}
-                              onToggle={() => {
-                                const next = !soundsOn;
-                                setSoundsOn(next);
-                                setSoundsEnabled(next);
-                                if (next) {
-                                  unlockUiSounds();
-                                  playUiSound("success");
-                                }
-                              }}
+                              label="Sound"
+                              description="Tones for talk and actions."
+                              checked={soundsOn}
+                              stateText={soundsOn ? "On" : "Off"}
+                              onToggle={() => { const next = !soundsOn; setSoundsOn(next); setSoundsEnabled(next); }}
                             />
-                          </div>
+                            <div className="settings-theme-row" role="group" aria-label="Theme">
+                              <span className="settings-row-text">
+                                <span className="settings-row-label">Theme</span>
+                                <span className="settings-row-helper">System, light, or dark.</span>
+                              </span>
+                              <span className="settings-theme-segmented">
+                                <SegmentedTab ariaLabel="Theme" layoutId="theme" activeTab={themeMode}
+                                  tabs={[{ id: "system", title: "System" }, { id: "light", title: "Light" }, { id: "dark", title: "Dark" }]}
+                                  onTabClick={(id) => setThemeMode(id as ShadeThemeMode)} />
+                              </span>
+                            </div>
+                          </HoverPillRows>
                         </div>
                       </div>
                     </section>
                   )}
 
-                  {section === "activity" && (
-                    <section className="settings-section" id="activity" aria-labelledby="activity-heading">
-                      <h2 id="activity-heading" className="sr-only">Activity</h2>
-                      <div className="settings-detail-stack">
-                        <p className="settings-card-helper">What Starfall did recently.</p>
-                        <section className="settings-card">
-                          {activityItems.length === 0 ? (
-                            <p className="settings-card-helper">No activity yet.</p>
-                          ) : (
-                            <ul className="activity-list">
-                              {activityItems.map((item) => (
-                                <li key={item.id} className="activity-item">
-                                  <span className="activity-text">{item.text}</span>
-                                  <span className="activity-time">{item.at}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </section>
-                      </div>
-                    </section>
-                  )}
 
                   {section === "install" && (
                     <section className="settings-section" id="install" aria-labelledby="install-heading">
@@ -6161,7 +6169,7 @@ export default function App() {
                             <div className="settings-card-actions">
                               <Button transition={gentleSpring} 
                                 type="button"
-                                variant="secondary"
+                                variant="tertiary"
                                 size="M"
                                 customRadius={btnRadius}
                                 className="btn-auto btn-tap"

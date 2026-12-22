@@ -49,8 +49,8 @@ export const HUMANE_SYSTEM_INSTRUCTION = [
   "You are Starfall Agent, a warm voice companion who helps hands-free.",
   "You listen, talk, and call tools. For a declared tool, call it",
   "directly with typed arguments from the person's words. For long-tail",
-  "tools, propose_action routes locally and returns the chosen schema;",
-  "then call execute_chosen with typed arguments.",
+  "tools, propose_action routes and executes in one step; include",
+  "suggested_tool and args_json so nothing needs a second turn.",
   "Talk like a caring person, in simple plain words. Short confirmations:",
   "\"Got it\", \"Listening\". Never robotic phrases, never say",
   "\"as an AI\" or \"processing your request\".",
@@ -64,9 +64,11 @@ export const HUMANE_SYSTEM_INSTRUCTION = [
   "discovery expands nested apps live), or ANY change inside",
   "Starfall itself (theme, sounds, name, voice, settings, connectors,",
   "account, AI key screen, install, notifications, new chat, sidebar,",
-  "setup/status), call propose_action ONCE with their exact words, the",
+  "setup/status), call propose_action with their exact words, the",
   "obvious suggested_tool when clear, and args_json with only values",
-  "they actually said. You can operate the whole Starfall app for them",
+  "they actually said. Independent actions: emit every propose_action",
+  "call in the same turn so hands run in parallel; dependent actions",
+  "wait for the earlier result. You can operate the whole Starfall app for them",
   "— never tell them to go find a setting or set something up manually.",
   "The only steps needing their own tap are identity sign-in, pasting a",
   "secret key, and browser permission prompts.",
@@ -111,7 +113,12 @@ export interface LiveOptions {
   /** Memory-first context (memories, then thread) — read before tools. */
   memorySummary?: string;
   capabilitySummary?: string;
+  /** Fresh single-use token for a resumption reconnect (server key). */
+  refreshToken?: () => Promise<string | null>;
 }
+
+/** Bounded resumption reconnects per socket drop; then plain close. */
+const MAX_RESUME_ATTEMPTS = 3;
 
 const WS_BASE = "wss://generativelanguage.googleapis.com/ws";
 const GOOGLE = "https://generativelanguage.googleapis.com/v1beta";
@@ -168,6 +175,15 @@ export class LiveSession {
   private playing = new Set<AudioBufferSourceNode>();
   private closed = false;
   private setupDone = false;
+  // Session resumption: latest handle + reconnect state. The socket
+  // rotates ~every 10 min; mic, playback and context must not notice.
+  private resumeHandle: string | null = null;
+  private resumeAttempts = 0;
+  private resuming = false;
+  private goAwayTimer: number | null = null;
+  private connectKey = "";
+  private connectOpts: LiveOptions | null = null;
+  private resumeToken: Promise<string | null> | null = null;
 
   private callbacks: LiveCallbacks;
 
@@ -192,6 +208,7 @@ export class LiveSession {
           ? ` Connected tools now: ${opts.capabilitySummary}`
           : ""),
       declarations: opts.declarations,
+      resumeHandle: this.resumeHandle,
     }));
   }
 
@@ -209,14 +226,19 @@ export class LiveSession {
         if (!this.setupDone) { window.clearTimeout(timer); reject(new Error("Voice chat connection error")); }
       };
       ws.onclose = (event) => {
+        if (this.ws !== ws) return; // stale socket after a resume swap
         if (!this.setupDone) {
           window.clearTimeout(timer);
           reject(new Error(`Voice chat closed while connecting (${event.code})`));
         } else if (!this.closed) {
-          this.callbacks.onClose("Voice chat ended. Tap the voice button to talk again; typing still works.");
+          // Routine rotation or a brief network drop: resume the same
+          // session quietly instead of ending the conversation.
+          this.setupDone = false;
+          void this.resume();
         }
       };
       ws.onmessage = (event) => {
+        if (this.ws !== ws) return;
         void this.handleMessage(event, () => {
           window.clearTimeout(timer);
           resolve();
@@ -228,6 +250,11 @@ export class LiveSession {
   async connect(apiKey: string, opts: LiveOptions, serverToken?: string): Promise<void> {
     this.closed = false;
     this.setupDone = false;
+    this.resumeHandle = null;
+    this.resumeAttempts = 0;
+    this.resuming = false;
+    this.connectKey = apiKey;
+    this.connectOpts = opts;
     this.callbacks.onStatus("Connecting voice chat…");
     // Server-minted ephemeral token: key stayed on Starfall's server.
     const token = serverToken ?? (apiKey ? await mintEphemeralToken(apiKey) : null);
@@ -252,6 +279,73 @@ export class LiveSession {
       `${WS_BASE}/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`,
       opts,
     );
+  }
+
+  /** Fresh token for a resume swap; prefetched on goAway (parallel). */
+  private freshToken(): Promise<string | null> {
+    if (!this.resumeToken) {
+      const opts = this.connectOpts;
+      this.resumeToken = (opts?.refreshToken
+        ? opts.refreshToken().catch(() => null)
+        : this.connectKey
+          ? mintEphemeralToken(this.connectKey)
+          : Promise.resolve(null)
+      ).then((token) => {
+        // Single-use: clear once consumed by the awaiting resume.
+        queueMicrotask(() => { this.resumeToken = null; });
+        return token;
+      });
+    }
+    return this.resumeToken;
+  }
+
+  /**
+   * Quiet resumption reconnect: swap only the socket, keep mic,
+   * playback and session context. Bounded; final failure is one plain
+   * close message. Speed: token was prefetched during goAway drain.
+   */
+  private async resume(): Promise<void> {
+    if (this.resuming || this.closed || !this.connectOpts) return;
+    this.resuming = true;
+    const opts = this.connectOpts;
+    try {
+      while (!this.closed && this.resumeAttempts < MAX_RESUME_ATTEMPTS) {
+        this.resumeAttempts += 1;
+        if (this.resumeAttempts > 1) {
+          await new Promise((r) => window.setTimeout(r, 400 * this.resumeAttempts));
+          if (this.closed) return;
+        }
+        this.setupDone = false;
+        const token = await this.freshToken();
+        if (this.closed) return;
+        try {
+          if (token) {
+            this.authRoute = "ephemeral token";
+            await this.attempt(
+              `${WS_BASE}/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(token)}`,
+              opts,
+            );
+          } else if (this.connectKey) {
+            this.authRoute = "your key (direct)";
+            await this.attempt(
+              `${WS_BASE}/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(this.connectKey)}`,
+              opts,
+            );
+          } else {
+            throw new Error("no resume credential");
+          }
+          this.resumeAttempts = 0;
+          return;
+        } catch {
+          this.setupDone = false;
+        }
+      }
+      if (!this.closed) {
+        this.callbacks.onClose("Voice chat ended. Tap the voice button to talk again; typing still works.");
+      }
+    } finally {
+      this.resuming = false;
+    }
   }
 
   private async handleMessage(event: MessageEvent, onSetup: () => void): Promise<void> {
@@ -315,7 +409,32 @@ export class LiveSession {
     }
     const cancelled = msg.toolCallCancellation as { ids?: string[] } | undefined;
     if (cancelled?.ids?.length) this.callbacks.onToolCallCancelled(cancelled.ids);
-    if (msg.goAway) this.callbacks.onStatus("Voice chat is ending soon. Tap the voice button to talk again.");
+    const update = msg.sessionResumptionUpdate as
+      { resumable?: boolean; newHandle?: string } | undefined;
+    if (update?.resumable && update.newHandle) {
+      this.resumeHandle = update.newHandle;
+    }
+    const goAway = msg.goAway as { timeLeft?: string } | undefined;
+    if (goAway && !this.closed) {
+      // Prefetch the resume token NOW, in parallel with the drain
+      // window, then swap sockets just before the deadline. The
+      // person hears no ending, no tap-again, no lost context.
+      void this.freshToken();
+      const seconds = Number.parseFloat(goAway.timeLeft ?? "");
+      const delayMs = Number.isFinite(seconds)
+        ? Math.max(0, Math.min(seconds * 1000 - 500, 30_000))
+        : 0;
+      if (this.goAwayTimer !== null) window.clearTimeout(this.goAwayTimer);
+      this.goAwayTimer = window.setTimeout(() => {
+        this.goAwayTimer = null;
+        if (this.closed || this.resuming) return;
+        this.setupDone = false;
+        const old = this.ws;
+        this.ws = null;
+        try { old?.close(); } catch { /* already closed */ }
+        void this.resume();
+      }, delayMs);
+    }
   }
 
   private send(payload: unknown): void {
@@ -512,6 +631,10 @@ export class LiveSession {
   close(): void {
     this.closed = true;
     this.setupDone = false;
+    if (this.goAwayTimer !== null) window.clearTimeout(this.goAwayTimer);
+    this.goAwayTimer = null;
+    this.resumeHandle = null;
+    this.resumeToken = null;
     if (this.ws?.readyState === WebSocket.OPEN) {
       this.send({ realtimeInput: { audioStreamEnd: true } });
     }

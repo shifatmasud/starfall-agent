@@ -1,4 +1,4 @@
-// Canonical shared module lives under api/ so Vercel packages it with
+// Canonical shared module lives under api/ so the Worker packages it with
 // serverless functions; src/tool-args.ts is only a re-export (no drift).
 // Typed tool-argument planner — the contract joint between a model
 // choosing a tool and the executor calling MCP.
@@ -12,6 +12,9 @@
 // from the person's exact words, validates against the MCP JSON
 // Schema, strips invented fields, and refuses to execute when a
 // required value cannot be derived. No model call, no tokens.
+
+import { outputNote, sanitizeOutputs } from "./_output.js";
+import { compactResultText } from "./_harness.js";
 
 export interface ToolArgPlan {
   ok: boolean;
@@ -450,7 +453,9 @@ export function summarizeArgs(args: Record<string, unknown>): string {
 
 /** Bounded result for Live: compact, never a raw dump. */
 export function compactToolResult(result: Record<string, unknown>): Record<string, unknown> {
-  const text = String(result.result ?? result.message ?? "").slice(0, 1200);
+  const note = outputNote(sanitizeOutputs(result.outputs));
+  const text = [compactResultText(String(result.result ?? result.message ?? ""), 1200), note]
+    .filter(Boolean).join(" ");
   return {
     status: result.needs_confirmation ? "needs_confirmation"
       : result.error ? "blocked" : "done",

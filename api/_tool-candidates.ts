@@ -1,4 +1,4 @@
-// Canonical shared module lives under api/ so Vercel packages it with
+// Canonical shared module lives under api/ so the Worker packages it with
 // serverless functions; src/tool-candidates.ts is only a re-export (no drift).
 // Stable tool identity + candidate construction.
 //

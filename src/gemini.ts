@@ -1,9 +1,11 @@
-// Gemini key lives on Starfall's server per GitHub account
+// Gemini key lives on Starfall's server per Cloudflare account
 // (api/gemini.ts): Background classification runs server-side, Live voice gets a
 // single-use ephemeral token minted server-side. The browser never
 // holds the key once signed in. Guest device key is the only fallback.
 import { decide as decideLocal, type DecideRequest, type DecideResponse } from "../server/decide.ts";
 import { fetchWithTimeout } from "./connecting.ts";
+import { GENUI_INSTRUCTION } from "./genui";
+import type { MediaPart } from "./media";
 
 export type { DecideRequest, DecideResponse };
 
@@ -31,7 +33,7 @@ export async function decide(
   return decideLocal(req, undefined);
 }
 
-/** Is a Gemini key saved on the server for this GitHub account? */
+/** Is a Gemini key saved on the server for this Cloudflare account? */
 export async function serverKeyStatus(): Promise<{ saved: boolean; signedIn: boolean }> {
   try {
     const res = await fetch("/api/gemini", { credentials: "same-origin" });
@@ -98,10 +100,10 @@ export interface TextReplyImage { data: string; mimeType: string }
 export async function textReply(
   text: string,
   apiKey: string | null,
-  opts: { context?: string; images?: TextReplyImage[] } = {},
+  opts: { context?: string; images?: TextReplyImage[]; media?: MediaPart[] } = {},
 ): Promise<{ reply: string } | { error: string }> {
   const clean = text.trim().slice(0, 12_000);
-  if (!clean && !opts.images?.length) return { error: "Type something first." };
+  if (!clean && !opts.images?.length && !opts.media?.length) return { error: "Type something first." };
   if (!apiKey || apiKey === SERVER_KEY) {
     try {
       const res = await fetchWithTimeout("/api/gemini?action=text-reply", {
@@ -112,6 +114,7 @@ export async function textReply(
           text: clean,
           context: (opts.context ?? "").slice(0, 6_000),
           images: (opts.images ?? []).slice(0, 4),
+          media: (opts.media ?? []).slice(0, 4),
         }),
       }, 30_000);
       const data = await res.json().catch(() => null) as
@@ -127,6 +130,9 @@ export async function textReply(
     const parts: Record<string, unknown>[] = [
       ...(opts.images ?? []).slice(0, 4).map((img) => ({
         inlineData: { mimeType: img.mimeType, data: img.data },
+      })),
+      ...(opts.media ?? []).slice(0, 4).map((m) => ({
+        inlineData: { mimeType: m.mimeType, data: m.data },
       })),
       { text: clean },
     ];
@@ -160,7 +166,8 @@ export function textSystemInstruction(context?: string): string {
   return "You are Starfall, a quiet, humane assistant. Answer in plain, "
     + "warm, short sentences. The person typed this; reply in text. "
     + "Actions on their apps/devices run through Starfall tools "
-    + "separately — never claim you did an action here."
+    + "separately — never claim you did an action here.\n\n"
+    + GENUI_INSTRUCTION
     + (context ? `\n\n${context.slice(0, 6_000)}` : "");
 }
 

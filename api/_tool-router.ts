@@ -1,4 +1,4 @@
-// Canonical shared module lives under api/ so Vercel packages it with
+// Canonical shared module lives under api/ so the Worker packages it with
 // serverless functions; src/tool-router.ts is only a re-export (no drift).
 // Deterministic tool router — the critical path.
 //
@@ -91,6 +91,11 @@ const WRITE_VERBS = new Set(["send", "create", "delete", "remove", "reply", "pos
 // once per route; tool metadata is cached per candidate object.
 interface IntentContext {
   lower: string;
+  phrases: string[];
+  hasUrl: boolean; hasSearch: boolean; hasWeather: boolean;
+  hasCalendarQ: boolean; hasShowList: boolean; hasPhone: boolean;
+  hasPhoneAction: boolean; hasCloudBrowser: boolean; hasBrowserOpen: boolean;
+  hasBrowserSpecial: boolean; hasWeb: boolean;
   intentWords: string[];
   intentStems: Set<string>;
   expanded: Set<string>;
@@ -104,8 +109,21 @@ function intentContext(intent: string): IntentContext {
   for (const w of intentStems) {
     for (const synonym of SYNONYMS[w] ?? []) expanded.add(stem(synonym));
   }
+  const lower = intent.toLowerCase();
   return {
-    lower: intent.toLowerCase(),
+    lower,
+    phrases: intentWords.slice(0,-1).map((w,i)=>`${w} ${intentWords[i+1]}`),
+    hasUrl: /\b(https?:|www\.|[a-z0-9-]+\.(com|org|net|io|ai|dev|app))\b/.test(lower),
+    hasSearch: /\b(search|find|look up)\b/.test(lower),
+    hasWeather: /\b(weather|forecast)\b/.test(lower),
+    hasCalendarQ: /\b(what|when|show|list)\b/.test(lower) && /\b(calendar|schedule)\b/.test(lower),
+    hasShowList: /\b(show|list|display)\b/.test(lower),
+    hasPhone: /\b(phone|android|upsy)\b/.test(lower),
+    hasPhoneAction: /\b(tap|click|screenshot|open|type|reply|send|scroll|swipe|notification)\b/.test(lower),
+    hasCloudBrowser: /\bcloud browser\b/.test(lower),
+    hasBrowserOpen: /\b(search|open|go to|visit|google|look up|https?:|www\.)\b/.test(lower),
+    hasBrowserSpecial: /\b(screenshot|read|click|type)\b/.test(lower),
+    hasWeb: /\b(google|website|web|page|https?:|www\.|[a-z0-9-]+\.(com|org|net|io|ai|dev|app))\b/.test(lower),
     intentWords,
     intentStems,
     expanded,
@@ -121,6 +139,9 @@ interface ToolMeta {
   args: string;
   toolRead: boolean;
   toolWrite: boolean;
+  phrase: string;
+  argUrl: boolean; argQuery: boolean; argCity: boolean;
+  listLike: boolean;
 }
 const toolMetaCache = new WeakMap<IndexedTool, ToolMeta>();
 function toolMeta(tool: IndexedTool): ToolMeta {
@@ -138,7 +159,13 @@ function toolMeta(tool: IndexedTool): ToolMeta {
     ).join(" ").toLowerCase(),
     toolRead: [...toolStems].some((w) => READ_VERBS.has(w)),
     toolWrite: [...toolStems].some((w) => WRITE_VERBS.has(w)),
+    phrase: tool.tool.replaceAll("_", " "),
+    argUrl: false, argQuery: false, argCity: false,
+    listLike: [...toolStems].some((w) => ["list","read","search","get"].includes(w)),
   };
+  meta.argUrl = meta.args.includes("url");
+  meta.argQuery = meta.args.includes("query");
+  meta.argCity = meta.args.includes("city");
   toolMetaCache.set(tool, meta);
   return meta;
 }
@@ -150,12 +177,12 @@ export function scoreRoutedTool(
   ctx: IntentContext = intentContext(intent),
 ): number {
   const { lower, intentWords, intentStems, expanded } = ctx;
-  const { toolStems, serverStems, descStems, desc, args } = toolMeta(tool);
+  const meta = toolMeta(tool); const { toolStems, serverStems, descStems, desc } = meta;
 
   let score = 0;
   if (suggestedTool && (tool.tool === suggestedTool
     || candidateId(tool) === suggestedTool)) score += 60;
-  if (lower.includes(tool.tool.replaceAll("_", " "))) score += 24;
+  if (lower.includes(meta.phrase)) score += 24;
 
   // Naming the server/app is decisive for custom MCP and nested apps:
   // "send hello on Slack", "weather from my custom server".
@@ -176,18 +203,16 @@ export function scoreRoutedTool(
     if (descStems.has(w) && !toolStems.has(w)) score += 2;
   }
   // Adjacent phrase in the description ("current weather", "phone screen").
-  for (let i = 0; i + 1 < intentWords.length; i += 1) {
-    if (desc.includes(`${intentWords[i]} ${intentWords[i + 1]}`)) score += 4;
-  }
+  for (const phrase of ctx.phrases) if (desc.includes(phrase)) score += 4;
   // Argument executability: supplied URL/query strongly fits.
-  if (args.includes("url") && /\b(https?:|www\.|[a-z0-9-]+\.(com|org|net|io|ai|dev|app))\b/.test(lower)) score += 9;
-  if (args.includes("query") && /\b(search|find|look up)\b/.test(lower)) score += 3;
-  if (args.includes("city") && /\b(weather|forecast)\b/.test(lower)) score += 3;
+  if (meta.argUrl && ctx.hasUrl) score += 9;
+  if (meta.argQuery && ctx.hasSearch) score += 3;
+  if (meta.argCity && ctx.hasWeather) score += 3;
 
   // Verb fit: a read request must not route to a send/delete tool and
   // a write request must not route to a search/list tool.
   const { intentRead, intentWrite } = ctx;
-  const { toolRead, toolWrite } = toolMeta(tool);
+  const { toolRead, toolWrite } = meta;
   if (intentRead && !intentWrite && toolWrite && !toolRead) score -= 8;
   if (intentWrite && !intentRead && toolRead && !toolWrite) score -= 8;
 
@@ -197,45 +222,63 @@ export function scoreRoutedTool(
     if (descStems.has(w) && ["email", "weather", "invoice", "calendar", "phone"].includes(w)) score += 5;
   }
   // "What is on my calendar" is a read/list intent even without a verb.
-  if (/\b(what|when|show|list)\b/.test(lower) && /\b(calendar|schedule)\b/.test(lower)
-    && [...toolStems].some((w) => ["list", "read", "search", "get"].includes(w))) score += 8;
-  if (/\b(show|list|display)\b/.test(lower) && toolStems.has("list")) score += 8;
+  if (ctx.hasCalendarQ && meta.listLike) score += 8;
+  if (ctx.hasShowList && toolStems.has("list")) score += 8;
   // Vague phone control is read-only status first, never a guessed tap.
-  if (tool.tool === "phone_status" && /\b(phone|android|upsy)\b/.test(lower)) {
-    score += /\b(tap|click|screenshot|open|type|reply|send|scroll|swipe|notification)\b/.test(lower)
-      ? -10 : 12;
-  }
+  if (tool.tool === "phone_status" && ctx.hasPhone) score += ctx.hasPhoneAction ? -10 : 12;
 
   // Built-in cloud browser: search/open/url is browser_open unless
   // screenshot/read/click/type was explicitly asked.
-  if (tool.tool === "browser_open" && /\bcloud browser\b/.test(lower)
-    && /\b(search|open|go to|visit|google|look up|https?:|www\.)\b/.test(lower)
-    && !/\b(screenshot|read|click|type)\b/.test(lower)) score += 14;
-  if (["browser_read", "browser_screenshot", "browser_click", "browser_type"].includes(tool.tool)
-    && /\bcloud browser\b/.test(lower)
-    && /\b(search|open|go to|visit|google|look up)\b/.test(lower)
-    && !new RegExp(`\\b${tool.tool.split("_")[1]}\\b`).test(lower)) score -= 8;
+  if (tool.tool === "browser_open" && ctx.hasCloudBrowser && ctx.hasBrowserOpen && !ctx.hasBrowserSpecial) score += 14;
+  if (["browser_read","browser_screenshot","browser_click","browser_type"].includes(tool.tool) && ctx.hasCloudBrowser && ctx.hasBrowserOpen && !lower.includes(tool.tool.split("_")[1])) score -= 8;
 
   // Web search/open is browser navigation, not generic search.
-  if (tool.tool === "browser_navigate"
-    && /\b(search|open|go to|visit|google|look up)\b/.test(lower)
-    && /\b(google|website|web|page|https?:|www\.|[a-z0-9-]+\.(com|org|net|io|ai|dev|app))\b/.test(lower)) {
-    score += 10;
-  }
+  if (tool.tool === "browser_navigate" && ctx.hasBrowserOpen && ctx.hasWeb) score += 10;
   return score;
 }
 
+// Inverted index per candidate array: Workers Free has 10ms CPU, so
+// scoring 500 tools linearly is the blocker. Only tools sharing an
+// intent/synonym stem (or a special arg/list/browser rule) can score
+// above zero; the rest keep score 0 without per-tool work.
+const indexCache = new WeakMap<IndexedTool[], Map<string, number[]>>();
+function candidateIndexes<T extends IndexedTool>(tools:T[],ctx:IntentContext,suggestedTool?:string):Set<number>|null{
+  if(tools.length<80) return null;
+  let index=indexCache.get(tools as IndexedTool[]);
+  if(!index){
+    index=new Map();
+    tools.forEach((tool,i)=>{
+      const meta=toolMeta(tool);
+      const stems=new Set([...meta.toolStems,...meta.serverStems,...meta.descStems]);
+      if(meta.argUrl)stems.add("__arg_url");
+      if(meta.listLike)stems.add("__list_like");
+      if(["phone_status","browser_open","browser_read","browser_screenshot","browser_click","browser_type","browser_navigate"].includes(tool.tool))stems.add("__special");
+      for(const s of stems){const a=index!.get(s);if(a)a.push(i);else index!.set(s,[i])}
+    });
+    indexCache.set(tools as IndexedTool[],index);
+  }
+  const out=new Set<number>();
+  const add=(key:string)=>{for(const i of index!.get(key)??[])out.add(i)};
+  for(const s of ctx.expanded)add(s);
+  add("__special");
+  if(ctx.hasUrl)add("__arg_url");
+  if(ctx.hasShowList||ctx.hasCalendarQ)add("__list_like");
+  if(suggestedTool)tools.forEach((tool,i)=>{if(tool.tool===suggestedTool||candidateId(tool)===suggestedTool)out.add(i)});
+  return out;
+}
 export function rankTools<T extends IndexedTool>(
   tools: T[],
   intent: string,
   suggestedTool?: string,
 ): RankedTool<T>[] {
   const ctx = intentContext(intent);
+  const candidates = candidateIndexes(tools, ctx, suggestedTool);
   return tools
     .map((tool, i) => ({
       tool,
       i,
-      score: scoreRoutedTool(tool, intent, suggestedTool, ctx),
+      score: !candidates || candidates.has(i)
+        ? scoreRoutedTool(tool, intent, suggestedTool, ctx) : 0,
       card: "",
     }))
     .sort((a, b) => b.score - a.score || a.i - b.i)

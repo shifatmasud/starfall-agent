@@ -13,7 +13,7 @@ import { isDeploymentOwner, ownerOnlyResponse } from "./_owner.js";
 import { clientIp, json, rateLimited } from "./_cloud.js";
 import {
   ACCOUNT_DEFAULTS, deleteAccount, ensureAccount, sanitizeAccountInput,
-  syncAutomationFromAccount, writeAccount,
+  syncAutomationFromAccount, writeAccount, accountMeta, writeAccountMeta,
 } from "./_account.js";
 import { storeConfigured } from "./_store.js";
 
@@ -22,7 +22,7 @@ async function handler(req: Request): Promise<Response> {
   const origin = req.headers.get("origin");
   if (origin && origin !== url.origin) return json({ error: "same-origin only" }, 403);
   const user = await readSession(req);
-  if (!user) return json({ error: "sign in first" }, 401);
+  if (!user) return json({ error: "sign in with GitHub first" }, 401);
   if (!storeConfigured()) {
     return json({ error: "cloud account store is not connected yet" }, 503);
   }
@@ -36,6 +36,16 @@ async function handler(req: Request): Promise<Response> {
   }
   if (!isDeploymentOwner(user)) return ownerOnlyResponse();
 
+  // Conditional pull: unchanged since client's stamp = tiny reply,
+  // no whole-vault decrypt/serialize (the every-minute sync path).
+  if (req.method === "GET") {
+    const since = Number(url.searchParams.get("since") ?? 0) || 0;
+    if (since > 0) {
+      const meta = await accountMeta(user.sub);
+      if (meta && meta.updatedAt > 0 && meta.updatedAt <= since)
+        return json({ ok: true, notModified: true, updatedAt: meta.updatedAt });
+    }
+  }
   const { account, created } = await ensureAccount(user.sub, user.login);
 
   if (req.method === "GET") {
@@ -60,6 +70,12 @@ async function handler(req: Request): Promise<Response> {
       return json({ error: "bad json" }, 400);
     }
     const next = sanitizeAccountInput(body, account);
+    // Unchanged merge = no encrypt, no vault write, no profile rewrite.
+    const canonical = (d: typeof next) => JSON.stringify({ ...d, updatedAt: 0 });
+    if (canonical(next) === canonical(account)) {
+      await writeAccountMeta(user.sub, account.updatedAt).catch(()=>undefined);
+      return json({ ok: true, unchanged: true, updatedAt: account.updatedAt });
+    }
     const saved = await writeAccount(user.sub, next);
     // Executor profile follows account settings/schedules immediately,
     // so 24/7 runs even if the PWA closes right after this sync.

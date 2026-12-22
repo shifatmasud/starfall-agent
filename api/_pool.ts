@@ -1,4 +1,4 @@
-// Canonical shared module lives under api/ so Vercel packages it with
+// Canonical shared module lives under api/ so the Worker packages it with
 // serverless functions; src/pool.ts is only a re-export (no drift).
 // Bounded concurrency pool: fanout without stampeding a weak phone,
 // Blob store, or MCP servers. Order preserved, errors propagate.

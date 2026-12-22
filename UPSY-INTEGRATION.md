@@ -1,5 +1,7 @@
 # Upsy integration — ready for Helium (quota reset ~14:54 Dhaka 2026-12-21)
 
+> Current state 2026-12-22: Upsy is a default remote MCP connector with OAuth, hardened to never disconnect (refresh-before-expiry, single-flight rotation, cloud keepalive, no-wipe merges, bounded auto-reconnect). Public endpoint only; never any private bridge URL or token in this repo.
+
 Shifat: "Add special upsy sdk integration." + "So anyone can paste api key of upsy to connect to upsy account or ooauth log in"
 Both routes. Anyone connects own Upsy account.
 
@@ -26,3 +28,23 @@ server OAuth (`api/upsy.ts`, chaining GitHub sign-in if needed), token
 encrypted on the server per account, browser speaks MCP to `/api/upsy`
 and never holds a credential. No API-key paste, no client OAuth, no
 second cloud step. Same grant for live app + 24/7 executor.
+
+## Update 2026-12-22 — never disconnect
+
+Shifat: "Ensure upsy never disconnects." Root causes: concurrent
+refreshes replayed a just-rotated refresh token; stale whole-profile
+writes could overwrite a rotated grant; connector dispatch/warm used
+the 15-minute access token stale; idle grants had no keepalive;
+persist failures after rotation were swallowed; transient status
+failures wiped the UI connector.
+
+Fixes: single-flight refresh per refresh token + recent-rotation
+adoption for stale clones; grant versioning with no-wipe merge on
+every profile write (only an explicit disconnect tombstone clears);
+connector dispatch/warm/proxy refresh first and retry once on auth
+failure; cron + status self-heal keepalive every 6h with bounded
+retry/backoff (refresh token is 30d, access 15min); failures never
+clear the grant, invalid_grant marks needsReconnect and the client
+auto-reconnects OAuth once per day loop-guarded (never for a
+never-connected account); persist-with-retry after rotation.
+Guard: scripts/test-upsy-never-disconnect.mjs.

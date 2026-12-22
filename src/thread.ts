@@ -1,10 +1,10 @@
-// Starfall persistent chats — per account, Vercel-backed.
+// Starfall persistent chats — per account, Cloudflare-backed.
 //
 // Many chats, ChatGPT-familiar: New chat starts a fresh chat and the
 // old one stays in Recents (sidebar search/open/delete). Every message
 // carries its chatId; sessions are derived, never a second store.
 //
-// The thread lives in the signed-in GitHub account's Vercel vault
+// The thread lives in the signed-in account's Durable Object SQLite vault
 // (api/_account.ts, AES-GCM encrypted at rest, same payload as memory/
 // schedules/connectors) and auto-syncs through the existing auto-sync
 // engine — nobody taps Sync. This device keeps a local cache keyed by
@@ -98,7 +98,7 @@ function sanitizeAttachment(raw: unknown): ThreadAttachment | null {
   if (!raw || typeof raw !== "object") return null;
   const a = raw as Record<string, unknown>;
   const kind = a.kind;
-  if (kind !== "image" && kind !== "text" && kind !== "audio" && kind !== "doc") return null;
+  if (kind !== "image" && kind !== "text" && kind !== "audio" && kind !== "video" && kind !== "doc") return null;
   return {
     name: String(a.name ?? "file").slice(0, 200),
     size: Math.max(0, Number(a.size ?? 0) || 0),

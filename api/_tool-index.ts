@@ -1,4 +1,4 @@
-// Canonical shared module lives under api/ so Vercel packages it with
+// Canonical shared module lives under api/ so the Worker packages it with
 // serverless functions; src/tool-index.ts is only a re-export (no drift).
 // Local compact tool index — ultra cost-efficient retrieval.
 //

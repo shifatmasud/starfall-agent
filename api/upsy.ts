@@ -2,7 +2,7 @@
 // (Shifat 2026-12-21 22:37 Dhaka).
 //
 // One Connect tap: GET ?action=start runs OAuth entirely here (chaining
-// GitHub sign-in first when needed, since the grant is stored per
+// Cloudflare sign-in first when needed, since the grant is stored per
 // Starfall account). The token never reaches the browser. The live app
 // speaks MCP to POST /api/upsy; this handler injects the server token
 // and forwards to Upsy. The 24/7 executor uses the same grant.
@@ -13,16 +13,15 @@
 // POST ?action=disconnect  -> clears the one grant
 // POST/GET/DELETE (no action) -> MCP proxy with the server token
 import {
-  writeProfile, encryptSecret, decryptSecret, json,
+  writeProfile, writeProfileRetry, encryptSecret, decryptSecret, json,
   rateLimited, clientIp,
 } from "./_cloud.js";
 import { profileFor } from "./_profile.js";
-import { cloudflareConfigured } from "./_auth.js";
 import { ownerOnlyResponse } from "./_owner.js";
 import {
   UPSY_CONNECT_URL, UPSY_AUTHORIZE, UPSY_TOKEN,
   UPSY_SERVER_ID, migrateUpsy, upsyConnected, storeUpsyGrant, freshUpsyAccess,
-  clientMetadata, upsyClientId,
+  clientMetadata, upsyClientId, upsyHealthDue,
 } from "./_upsy.js";
 import { storeConfigured } from "./_store.js";
 
@@ -82,7 +81,7 @@ async function handler(req: Request): Promise<Response> {
         access: data.access_token, refresh: data.refresh_token,
         expiresIn: data.expires_in,
       });
-      await writeProfile(ctx.vault, ctx.profile);
+      await writeProfileRetry(ctx.vault, ctx.profile);
       return back("connected");
     } catch { return back("failed"); }
   }
@@ -90,21 +89,32 @@ async function handler(req: Request): Promise<Response> {
   if (action === "status") {
     const ctx = await profileFor(req);
     if (!ctx) return json({ connected: false, signedIn: false });
-    if (migrateUpsy(ctx.profile)) await writeProfile(ctx.vault, ctx.profile);
-    return json({ connected: upsyConnected(ctx.profile), signedIn: true });
+    let changed = migrateUpsy(ctx.profile);
+    // Self-heal on app open: a due grant refreshes here, before any
+    // tool call can hit an expired token. Single-flight + backoff in
+    // freshUpsyAccess keep this from churning.
+    if (upsyConnected(ctx.profile) && upsyHealthDue(ctx.profile)) {
+      const fresh = await freshUpsyAccess(ctx.profile, true);
+      changed = changed || fresh.changed;
+    }
+    if (changed) await writeProfileRetry(ctx.vault, ctx.profile);
+    const g = ctx.profile.upsy;
+    return json({
+      connected: upsyConnected(ctx.profile), signedIn: true,
+      healthy: upsyConnected(ctx.profile) && !g?.needsReconnect,
+      needsReconnect: Boolean(g?.needsReconnect && !g?.disconnected),
+      lastOkAt: g?.lastOkAt ?? null,
+    });
   }
 
   if (action === "start") {
     const ctx = await profileFor(req);
+    // Not signed in to Starfall yet: GitHub first, then straight back
+    // here — still one Connect tap from the person's side.
     if (!ctx) {
-      if (cloudflareConfigured()) {
-        const next = encodeURIComponent("/api/upsy?action=start");
-        return new Response(null, {
-          status: 302,
-          headers: { Location: `/api/auth/cloudflare?returnTo=${next}`, "Cache-Control": "no-store" },
-        });
-      }
-      return ownerOnlyResponse();
+      return new Response(null, {
+        status: 302, headers: { Location: "/api/auth/cloudflare?next=upsy" },
+      });
     }
     migrateUpsy(ctx.profile);
     const redirectUri = `${url.origin}/api/upsy`;
@@ -121,10 +131,11 @@ async function handler(req: Request): Promise<Response> {
     ctx.profile.upsy = {
       clientId: ctx.profile.upsy?.clientId ?? clientId,
       ...ctx.profile.upsy,
+      pendingAt: Date.now(),
       pendingEnc: await encryptSecret(JSON.stringify(
         { verifier, state, exp: Date.now() + 10 * 60_000, clientId })),
     };
-    await writeProfile(ctx.vault, ctx.profile);
+    await writeProfileRetry(ctx.vault, ctx.profile);
     const authorize = new URL(UPSY_AUTHORIZE);
     authorize.search = new URLSearchParams({
       response_type: "code", client_id: clientId, redirect_uri: redirectUri,
@@ -142,9 +153,14 @@ async function handler(req: Request): Promise<Response> {
 
   if (req.method === "POST" && action === "disconnect") {
     migrateUpsy(ctx.profile);
-    ctx.profile.upsy = undefined;
+    // Tombstone, not deletion: a stale concurrent write must not
+    // resurrect the grant, and accidental wipes cannot clear it.
+    ctx.profile.upsy = {
+      clientId: ctx.profile.upsy?.clientId ?? upsyClientId(url.origin),
+      updatedAt: Date.now(), pendingAt: Date.now(), disconnected: true,
+    };
     ctx.profile.servers = ctx.profile.servers.filter((s) => s.id !== UPSY_SERVER_ID);
-    await writeProfile(ctx.vault, ctx.profile);
+    await writeProfileRetry(ctx.vault, ctx.profile);
     return json({ ok: true, connected: false });
   }
   if (action) return json({ error: "unknown action" }, 400);
@@ -178,7 +194,10 @@ async function handler(req: Request): Promise<Response> {
 
   try {
     let { token, changed } = await freshUpsyAccess(ctx.profile);
-    if (!token) return json({ error: "Upsy sign-in expired. Tap Connect Upsy once." }, 401);
+    if (!token) {
+      if (changed) await writeProfileRetry(ctx.vault, ctx.profile);
+      return json({ error: "Upsy sign-in expired. Reconnecting automatically." }, 401);
+    }
     let upstream = await forward(token);
     if (upstream.status === 401 || upstream.status === 403) {
       // Access token died early: refresh once and replay (a 401 means
@@ -190,7 +209,7 @@ async function handler(req: Request): Promise<Response> {
         upstream = await forward(token);
       }
     }
-    if (changed) await writeProfile(ctx.vault, ctx.profile).catch(() => undefined);
+    if (changed) await writeProfileRetry(ctx.vault, ctx.profile);
     const resHeaders = new Headers();
     for (const name of ["content-type", "mcp-session-id", "mcp-protocol-version", "cache-control"]) {
       const value = upstream.headers.get(name);

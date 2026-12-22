@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+process.env.STARFALL_STORE="memory"; process.env.AUTH_SECRET="test-secret-1234567890";
+process.env.STARFALL_OWNER_EMAIL="owner@example.com"; process.env.STARFALL_OWNER_CLOUDFLARE_ACCOUNT_ID="acct-owner";
+const { POST, GET } = await import("../api/mcp-server.ts");
+const oauth = await import("../api/oauth.ts");
+const { sessionCookie } = await import("../api/_auth.ts");
+const rpc=(method,params,headers={})=>POST(new Request("https://starfall.example/api/mcp-server",{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})}));
+// No auth / sync code / cookie alone -> 401 + WWW-Authenticate resource metadata
+for(const h of [{},{"x-starfall-sync-code":"abc"}]){
+ const r=await rpc("tools/list",{},h); assert.equal(r.status,401); assert.match(r.headers.get("www-authenticate")||"",/oauth-protected-resource/);
+}
+const cookie=(await sessionCookie({sub:"u1",login:"owner@example.com",name:"Owner",avatar:"",email:"owner@example.com",accountId:"acct-owner"})).split(";")[0];
+assert.equal((await rpc("tools/list",{},{cookie})).status,401,"cookie alone must not auth MCP");
+// Discovery
+let r=await oauth.GET(new Request("https://starfall.example/.well-known/oauth-protected-resource/api/mcp-server"));
+let j=await r.json(); assert.equal(j.resource,"https://starfall.example/api/mcp-server"); assert.deepEqual(j.bearer_methods_supported,["header"]);
+r=await oauth.GET(new Request("https://starfall.example/.well-known/oauth-authorization-server")); j=await r.json();
+assert.match(j.authorization_endpoint,/\/api\/oauth\/authorize$/); assert.match(j.token_endpoint,/\/api\/oauth\/token$/); assert.match(j.registration_endpoint,/\/api\/oauth\/register$/);
+// Dynamic registration + PKCE authorize (signed-in owner) + token + refresh rotation
+r=await oauth.POST(new Request("https://starfall.example/api/oauth/register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({client_name:"Test Agent",redirect_uris:["http://127.0.0.1:8765/callback"],grant_types:["authorization_code","refresh_token"],response_types:["code"],token_endpoint_auth_method:"none"})}));
+assert.equal(r.status,201); const client=await r.json(); assert.ok(client.client_id);
+const verifier="v".repeat(64); const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier));
+const challenge=Buffer.from(digest).toString("base64url");
+const authUrl=`https://starfall.example/api/oauth/authorize?response_type=code&client_id=${client.client_id}&redirect_uri=${encodeURIComponent("http://127.0.0.1:8765/callback")}&code_challenge=${challenge}&code_challenge_method=S256&state=xyz&scope=${encodeURIComponent("starfall.full")}&resource=${encodeURIComponent("https://starfall.example/api/mcp-server")}`;
+// One tap, Starfall consent only: signed-out authorize is ONE Starfall
+// page (Sign in & connect, request preserved + consent cookie), never a
+// Cloudflare OAuth detour for MCP itself.
+// Consent renders in the SPA with the exact codebase Button — the
+// server must not invent button HTML/styles (Shifat 2026-12-22).
+r=await oauth.GET(new Request(authUrl)); assert.equal(r.status,302);
+const consentLoc=new URL(r.headers.get("location"),"https://starfall.example");
+assert.equal(consentLoc.hash.startsWith("#/mcp-consent?"),true,"consent is the SPA page");
+const consentQ=new URLSearchParams(consentLoc.hash.split("?")[1]);
+assert.equal(consentQ.get("client_name"),"Test Agent"); assert.equal(consentQ.get("signed_in"),"0");
+const consentCookie=r.headers.getSetCookie().find(c=>c.startsWith("starfall_mcp_consent=")).split(";")[0];
+assert.ok(consentCookie);
+const { readFileSync }=await import("node:fs");
+const consentSrc=readFileSync(new URL("../src/components/McpConsent.tsx",import.meta.url),"utf8");
+assert.match(consentSrc,/from ".\/core\/Button"/,"exact Button component");
+assert.match(consentSrc,/variant="primary" size="M"[\s\S]*Sign in &amp; connect/);
+assert.match(consentSrc,/variant="secondary" size="M"[\s\S]*Cancel/,"Cancel is exact secondary Button");
+assert.doesNotMatch(consentSrc,/<span>Starfall<\/span>/,"logo mark only, no logo text");
+assert.doesNotMatch(readFileSync(new URL("../api/oauth.ts",import.meta.url),"utf8"),/<button|btn secondary/,"no invented server buttons");
+// Signed consent rides in the sign-in return URL, so it survives a
+// browser-context switch where the consent cookie never existed.
+const retUrl=new URL("/api/oauth/authorize?"+new URLSearchParams({response_type:"code",client_id:client.client_id,redirect_uri:"http://127.0.0.1:8765/callback",code_challenge:challenge,code_challenge_method:"S256",state:"xyz",resource:"https://starfall.example/api/mcp-server",sf_consent:consentQ.get("sf_consent")}),"https://starfall.example");
+assert.ok(retUrl.searchParams.get("sf_consent").length>20,"signed consent token in return URL");
+// After sign-in, session only (NO consent cookie): finishes, no second consent.
+r=await oauth.GET(new Request(retUrl.toString(),{headers:{cookie}}));
+assert.equal(r.status,302); assert.ok(new URL(r.headers.get("location")).searchParams.get("code"));
+// Signed-in authorize: one Connect tap (POST), no auto-consent drive-by.
+r=await oauth.GET(new Request(authUrl,{headers:{cookie}})); assert.equal(r.status,302);
+assert.equal(new URLSearchParams(new URL(r.headers.get("location"),"https://starfall.example").hash.split("?")[1]).get("signed_in"),"1");
+r=await oauth.POST(new Request("https://starfall.example/api/oauth/authorize",{method:"POST",
+ headers:{cookie,"Content-Type":"application/x-www-form-urlencoded"},
+ body:new URLSearchParams({response_type:"code",client_id:client.client_id,redirect_uri:"http://127.0.0.1:8765/callback",code_challenge:challenge,code_challenge_method:"S256",state:"xyz",resource:"https://starfall.example/api/mcp-server"})}));
+assert.equal(r.status,302);
+const loc=new URL(r.headers.get("location")); assert.equal(loc.searchParams.get("state"),"xyz"); const code=loc.searchParams.get("code"); assert.ok(code);
+// prompt=none signed out: login_required, no UI.
+r=await oauth.GET(new Request(authUrl+"&prompt=none")); assert.equal(r.status,302);
+assert.equal(new URL(r.headers.get("location")).searchParams.get("error"),"login_required");
+// Session is 180 days so connect stays one tap.
+assert.match(await sessionCookie({sub:"u1",login:"o",name:"",avatar:""}),/Max-Age=15552000/);
+r=await oauth.POST(new Request("https://starfall.example/api/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",code,client_id:client.client_id,redirect_uri:"http://127.0.0.1:8765/callback",code_verifier:verifier,resource:"https://starfall.example/api/mcp-server"})}));
+assert.equal(r.status,200); const tok=await r.json(); assert.ok(tok.access_token&&tok.refresh_token);
+const bearer={authorization:`Bearer ${tok.access_token}`};
+r=await rpc("tools/list",{},bearer); j=await r.json(); const names=j.result.tools.map(t=>t.name);
+for(const n of ["starfall_memory_recall","starfall_memory_remember","starfall_memory_forget","starfall_chats_list","starfall_schedule_create","starfall_connectors_list","starfall_agent_run","starfall_api_catalog","starfall_api_call","starfall_computer"]) assert.ok(names.includes(n),n);
+const call=async(name,args,headers=bearer)=>{const rr=await rpc("tools/call",{name,arguments:args},headers); return (await rr.json()).result.content[0].text};
+assert.match(await call("starfall_memory_remember",{kind:"preference",text:"Likes quiet tools"}),/Remembered/);
+assert.match(await call("starfall_memory_recall",{query:"quiet"}),/quiet tools/);
+assert.match(await call("starfall_api_catalog",{}),/\/api\/account/);
+assert.match(await call("starfall_api_call",{route:"/api/auth/me",method:"GET"}),/owner@example.com/);
+assert.match(await call("starfall_api_call",{route:"/api/cron",method:"POST",body:{}}),/refused|not allowed/i);
+// Vault routes: api_call must resolve the owner session vault itself —
+// no vault/auth params from the agent (automation + memory gaps).
+assert.match(await call("starfall_api_call",{route:"/api/automation",method:"GET"}),/^200 /,"automation api_call");
+assert.doesNotMatch(await call("starfall_api_call",{route:"/api/memory",method:"GET"}),/bad vault|wrong sync/i,"memory api_call vault");
+// Connectors list: Upsy + defaults always listed, connected state honest.
+let conn=await call("starfall_connectors_list",{});
+for(const n of ["Upsy","InstaBox","DroidPod","WinPod","BrowserPod"]) assert.ok(conn.includes(n),`connectors list missing ${n}: ${conn}`);
+assert.match(conn,/Upsy[^\n]*not connected/i);
+const { automationVault }=await import("../api/_account.ts");
+const { readProfile, writeProfile }=await import("../api/_cloud.ts");
+const { vault }=await automationVault("u1"); const prof=await readProfile(vault);
+prof.upsy={clientId:"c",refreshEnc:"enc",updatedAt:Date.now()};
+prof.servers=[{id:"upsy",name:"Upsy",url:"https://upsy.ai/connect",scopes:["read"],paused:false,tools:[{name:"memory_read",description:"",scope:"read",allowed:true}]},
+ {id:"custom1",name:"My MCP",url:"https://example.com/mcp",scopes:["read"],paused:false,tools:[{name:"ping",description:"",scope:"read",allowed:true}]}];
+await writeProfile(vault,prof);
+conn=await call("starfall_connectors_list",{});
+assert.match(conn,/Upsy[^\n]*connected/i); assert.ok(conn.includes("My MCP")); assert.ok(conn.includes("memory_read"));
+// API key create/list/revoke via signed-in settings endpoint; key shown once, Bearer works
+r=await POST(new Request("https://starfall.example/api/mcp-server?action=keys",{method:"POST",headers:{"Content-Type":"application/json",cookie},body:JSON.stringify({name:"My agent"})}));
+assert.equal(r.status,201); const created=await r.json(); assert.match(created.key,/^sf_/);
+assert.match(await call("starfall_memory_recall",{query:"quiet"},{authorization:`Bearer ${created.key}`}),/quiet/);
+r=await GET(new Request("https://starfall.example/api/mcp-server?action=keys",{headers:{cookie}})); j=await r.json();
+assert.equal(j.keys.length,1); assert.ok(!JSON.stringify(j).includes(created.key));
+r=await POST(new Request("https://starfall.example/api/mcp-server?action=keys/revoke",{method:"POST",headers:{"Content-Type":"application/json",cookie},body:JSON.stringify({id:created.id})}));
+assert.equal(r.status,200);
+assert.equal((await rpc("tools/list",{},{authorization:`Bearer ${created.key}`})).status,401);
+// Refresh rotates
+r=await oauth.POST(new Request("https://starfall.example/api/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"refresh_token",refresh_token:tok.refresh_token,client_id:client.client_id})}));
+assert.equal(r.status,200); const tok2=await r.json(); assert.notEqual(tok2.refresh_token,tok.refresh_token);
+console.log("mcp oauth+bearer full-access tests passed");

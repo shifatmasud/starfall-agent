@@ -10,15 +10,15 @@ export interface HomeGreetingProps {
 }
 
 /**
- * Derives the signed-in user's first name from their account profile.
+ * Derives the signed-in user's first name from Starfall's github.user profile.
  * Never hard-codes a name; returns "" when unavailable so the UI renders "Hello".
  */
 export function deriveFirstName(user: HomeGreetingUser | null | undefined): string {
   const fullName = user?.name?.trim();
   const login = user?.login?.trim().toLowerCase();
-  // First name only, from the account profile name. Never the login/username:
+  // First name only, from the GitHub profile name. Never the login/username:
   // older sessions stored name=login when the profile name was missing, and
-  // session sync refetches the real profile name for those sessions.
+  // /api/auth/me now refetches the real profile name for those sessions.
   if (!fullName || fullName.toLowerCase() === login) return "";
   return fullName.split(/\s+/)[0] || "";
 }

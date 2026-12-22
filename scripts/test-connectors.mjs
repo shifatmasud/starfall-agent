@@ -7,21 +7,39 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import {
   DEFAULT_CONNECTORS, POD_PRESETS, unifyServers, catalogForServer,
-  cloudLabel, isCloudUploadable, upsyState,
+  cloudLabel, isCloudUploadable, upsyState, needsKeyBeforeConnect,
   UPSY_MCP_URL, UPSY_CONNECT_PATH,
 } from "../src/connectors.ts";
 
 // Default list = Upsy + 3 pods, each with instructions + links. Nothing else.
 assert.deepEqual(DEFAULT_CONNECTORS.map((c) => c.id),
-  ["upsy", "droidpod", "winpod", "browserpod"]);
+  ["upsy", "instabox", "droidpod", "winpod", "browserpod"]);
 for (const c of DEFAULT_CONNECTORS) {
   assert.ok(c.instructions.length >= 2, `${c.id} instructions`);
   assert.ok(c.links.length >= 1 && c.links.every((l) => l.url.startsWith("https://")), `${c.id} links`);
 }
 assert.equal(DEFAULT_CONNECTORS[0].cloud, "cloud");
-assert.ok(DEFAULT_CONNECTORS.slice(1).every((c) => c.cloud === "device"));
+assert.equal(DEFAULT_CONNECTORS[1].cloud, "cloud");
+assert.ok(DEFAULT_CONNECTORS.slice(2).every((c) => c.cloud === "device"));
 assert.deepEqual(POD_PRESETS.map((p) => p.name),
-  ["DroidPod (phone)", "WinPod (computer)", "BrowserPod (browser)"]);
+  ["InstaBox (cloud computer)", "DroidPod (phone)", "WinPod (computer)", "BrowserPod (browser)"]);
+
+// InstaBox free plan usable now: hosted MCP prefilled, Bearer API key, honest limits.
+const instabox = DEFAULT_CONNECTORS.find((c) => c.id === "instabox");
+assert.equal(instabox.url, "https://api.instabox.sh/mcp");
+assert.equal(POD_PRESETS[0].url, "https://api.instabox.sh/mcp");
+assert.match(instabox.instructions.join(" "), /free.*1 machine|1 machine.*free/i);
+assert.match(instabox.instructions.join(" "), /API key/i);
+assert.match(instabox.instructions.join(" "), /Authorization: Bearer|Bearer field/i);
+assert.match(instabox.instructions.join(" "), /pauses after 30 minutes/i);
+assert.ok(instabox.links.some((l) => l.url === "https://instabox.sh/docs/mcp.md"));
+assert.ok(!/partnership|credits/i.test(instabox.instructions.join(" ")));
+assert.match(cloudLabel({ id: "i", name: "InstaBox (cloud computer)" }), /cloud/i);
+
+assert.equal(needsKeyBeforeConnect({ name: "InstaBox (cloud computer)", url: "https://api.instabox.sh/mcp" }), true);
+assert.equal(needsKeyBeforeConnect({ name: "InstaBox (cloud computer)", url: "https://api.instabox.sh/mcp", token: "k" }), false);
+assert.equal(needsKeyBeforeConnect({ name: "InstaBox (cloud computer)", url: "https://api.instabox.sh/mcp", serverSide: true }), false);
+assert.equal(needsKeyBeforeConnect({ name: "WinPod (computer)", url: "https://x.example/mcp" }), false);
 
 // Upsy instructions: one connect, server-side, no key paste, no cloud toggle.
 const upsyCopy = DEFAULT_CONNECTORS[0].instructions.join(" ");

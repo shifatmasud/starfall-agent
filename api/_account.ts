@@ -1,16 +1,16 @@
 // Starfall per-account cloud vault — GitHub OAuth identity, default-on.
 //
-// Every GitHub account gets, automatically on first login:
+// Every Cloudflare account gets, automatically on first login:
 //   - persistent cloud memory (ON by default, opt-out toggle)
 //   - 24/7 scheduling/automation profile (ON by default, opt-out toggle)
 // No sync code is required for OAuth users. The account payload is
-// AES-GCM encrypted at rest in the private Vercel Blob store with a key
+// AES-GCM encrypted at rest in the owner Durable Object SQLite vault with a key
 // derived from AUTH_SECRET. Honest trade-off, said plainly in the UI:
 // this is server-side encryption, NOT end-to-end — the Starfall server
 // can decrypt it to sync devices and run 24/7 schedules. The optional
 // sync code remains an extra end-to-end encrypted copy only the user's
 // devices can read. Nothing plain is logged; accounts are isolated by
-// GitHub account id (vault name is a hash of it, never the raw id).
+// Cloudflare account id (vault name is a hash of it, never the raw id).
 import { del, get, put } from "./_store.js";
 import { sha256Hex } from "./_auth.js";
 import {
@@ -18,6 +18,8 @@ import {
   type CloudProfile, type CloudSchedule,
 } from "./_cloud.js";
 import { UPSY_SERVER_ID, migrateUpsy } from "./_upsy.js";
+import { capMemoryRecords, capTombstoned, sanitizeMemoryRecord } from "./_memory-policy.js";
+import { sanitizeAiSettings, DEFAULT_AI_SETTINGS, type AiSettings } from "./_ai-settings.js";
 
 export interface AccountSettings {
   memoryEnabled: boolean;
@@ -26,6 +28,8 @@ export interface AccountSettings {
   timezone: string;
   quietStart: string; // "21:30"
   quietEnd: string; // "06:30"
+  /** Human preferences: cloud is source of truth, device is cache. */
+  prefs: { preferredName:string; themeMode:string; voice:string; thinking:string; sounds:boolean; avatarUrl:string; ai:AiSettings; updatedAt:number };
 }
 
 export interface AccountData {
@@ -44,7 +48,7 @@ export interface AccountData {
   /** Synced connector configs (incl. tokens, encrypted at rest like the rest). */
   connectors: Record<string, unknown>[];
   /**
-   * Compact cloud tool index for this GitHub account: tool/argument
+   * Compact cloud tool index for this Cloudflare account: tool/argument
    * metadata only. Never URLs, tokens, private endpoints or schemas.
    * Refreshed on connector connect/change; used for deterministic
    * routing and Live schema injection across devices.
@@ -71,12 +75,13 @@ export const ACCOUNT_DEFAULTS: AccountSettings = {
   timezone: "Asia/Dhaka",
   quietStart: "21:30",
   quietEnd: "06:30",
+  prefs: { preferredName:"", themeMode:"system", voice:"Nika", thinking:"MINIMAL", sounds:true, avatarUrl:"", ai:{...DEFAULT_AI_SETTINGS}, updatedAt:0 },
 };
 
 export async function accountVault(sub: string): Promise<string> {
   return (await sha256Hex(`starfall-account:github:${sub}`)).slice(0, 40);
 }
-/** Automation profile vault for a GitHub account (same derivation as resolveVault). */
+/** Automation profile vault for a Cloudflare account (same derivation as resolveVault). */
 export async function automationVault(sub: string): Promise<{ vault: string; authHash: string }> {
   return {
     vault: (await sha256Hex(`starfall-vault:github:${sub}`)).slice(0, 40),
@@ -106,7 +111,7 @@ export async function readAccount(sub: string): Promise<AccountData | null> {
     return {
       ...defaultAccount(parsed.provisionedAt ?? Date.now()),
       ...parsed,
-      settings: { ...ACCOUNT_DEFAULTS, ...(parsed.settings ?? {}) },
+      settings: { ...ACCOUNT_DEFAULTS, ...(parsed.settings ?? {}), prefs: sanitizePrefs((parsed.settings as any)?.prefs) },
       records: Array.isArray(parsed.records) ? parsed.records : [],
       schedules: Array.isArray(parsed.schedules) ? parsed.schedules : [],
       messages: Array.isArray(parsed.messages) ? parsed.messages : [],
@@ -120,23 +125,43 @@ export async function readAccount(sub: string): Promise<AccountData | null> {
   } catch { return null; }
 }
 
+/** Tiny sidecar so conditional sync never decrypts the whole vault. */
+export async function accountMeta(sub: string): Promise<{updatedAt:number}|null> {
+  try {
+    const vault = await accountVault(sub);
+    const result = await get(`accounts/${vault}.meta.json`);
+    if (!result?.stream) return null;
+    const meta = JSON.parse(await new Response(result.stream).text()) as {updatedAt?:unknown};
+    return { updatedAt: Number(meta.updatedAt ?? 0) || 0 };
+  } catch { return null; }
+}
+export async function writeAccountMeta(sub: string, updatedAt: number): Promise<void> {
+  const vault = await accountVault(sub);
+  await put(`accounts/${vault}.meta.json`, JSON.stringify({ updatedAt, version: 1 }));
+}
 export async function writeAccount(sub: string, data: AccountData): Promise<AccountData> {
   data.updatedAt = Date.now();
-  data.records = data.records.slice(0, 500);
-  data.schedules = data.schedules.slice(0, 200);
+  // Tombstone-safe caps everywhere: slicing newest-first dropped
+  // delete markers first and deleted things resurrected from stale
+  // devices. Records cap by value; other collections reserve markers.
+  data.records = capMemoryRecords(
+    data.records.map((r) => sanitizeMemoryRecord(r)).filter(Boolean) as never[], 500) as never[];
+  data.schedules = capTombstoned(data.schedules, 200);
   data.messages = data.messages.slice(0, 50);
-  data.thread = (data.thread ?? []).slice(0, 650);
-  data.connectors = (data.connectors ?? []).slice(0, 50);
+  data.thread = capTombstoned(data.thread ?? [], 650);
+  data.connectors = capTombstoned(data.connectors ?? [], 50);
   data.toolIndex = sanitizeToolIndex(data.toolIndex, { updatedAt: 0, cards: [] });
   const vault = await accountVault(sub);
   const enc = await encryptSecret(JSON.stringify(data));
   await put(`accounts/${vault}.json`, JSON.stringify({ enc, updatedAt: data.updatedAt, version: 1 }));
+  await put(`accounts/${vault}.meta.json`, JSON.stringify({ updatedAt: data.updatedAt, version: 1 }));
   return data;
 }
 
 export async function deleteAccount(sub: string): Promise<void> {
   const vault = await accountVault(sub);
   await del(`accounts/${vault}.json`).catch(() => undefined);
+  await del(`accounts/${vault}.meta.json`).catch(() => undefined);
   // Starfall Computer workspace + browser session state go too.
   const computerVault = (await sha256Hex(`starfall-computer:github:${sub}`)).slice(0, 40);
   await del(`computer/${computerVault}.json`).catch(() => undefined);
@@ -198,12 +223,14 @@ export async function syncAutomationFromAccount(sub: string, account: AccountDat
       ...(existing?.servers.filter((s) => s.id === UPSY_SERVER_ID) ?? []),
     ],
     nestedCache: existing?.nestedCache,
+    routeCache: existing?.routeCache,
     pushSubscription: existing?.pushSubscription ?? null,
     byokEnc: existing?.byokEnc ?? null,
     keyOvernight: existing?.keyOvernight,
     // The one server-side Upsy grant (incl. a pending OAuth start)
     // survives account sync; only Connect/Disconnect may change it.
     upsy: existing?.upsy,
+    chatgpt: existing?.chatgpt,
     history: existing?.history ?? [],
     runs: existing?.runs ?? {},
     confirmQueue: existing?.confirmQueue ?? [],
@@ -290,9 +317,20 @@ export function sanitizeToolIndex(
     }))
     .filter((c) => c.tool.length > 0)
     .slice(0, 400);
-  return { updatedAt: Number(raw.updatedAt ?? 0) || Date.now(), cards };
+  // Stable stamp when cards unchanged: a fresh timestamp every sync
+  // forced a whole-vault rewrite every minute.
+  const sameCards = JSON.stringify(cards) === JSON.stringify(base.cards ?? []);
+  return { updatedAt: sameCards ? (base.updatedAt || Number(raw.updatedAt ?? 0) || Date.now()) : (Number(raw.updatedAt ?? 0) || Date.now()), cards };
 }
 
+export function sanitizePrefs(raw: unknown) {
+  const r=(raw && typeof raw==="object" ? raw : {}) as Record<string,unknown>;
+  return { preferredName:String(r.preferredName??"").slice(0,60),
+    themeMode:r.themeMode==="light"||r.themeMode==="dark"?r.themeMode:"system",
+    voice:String(r.voice??"Nika").slice(0,40)||"Nika",
+    thinking:["MINIMAL","LOW","MEDIUM","HIGH"].includes(String(r.thinking))?String(r.thinking):"MINIMAL",
+    sounds:r.sounds!==false, ai:sanitizeAiSettings(r.ai), avatarUrl:/^https:\/\/(lh3\.googleusercontent\.com|avatars\.githubusercontent\.com|www\.gravatar\.com|secure\.gravatar\.com)\//.test(String(r.avatarUrl??""))?String(r.avatarUrl).slice(0,500):"", updatedAt:Math.max(0,Number(r.updatedAt??0)||0) };
+}
 /** Validate + cap an account payload from the client. Secrets refused. */
 export function sanitizeAccountInput(
   body: Record<string, unknown>, base: AccountData,
@@ -310,22 +348,24 @@ export function sanitizeAccountInput(
       ? String(settingsIn.quietStart) : base.settings.quietStart,
     quietEnd: /^\d{2}:\d{2}$/.test(String(settingsIn.quietEnd ?? ""))
       ? String(settingsIn.quietEnd) : base.settings.quietEnd,
+    prefs: (() => { const incoming = sanitizePrefs(settingsIn.prefs);
+      return incoming.updatedAt >= (base.settings.prefs?.updatedAt ?? 0)
+        ? incoming : sanitizePrefs(base.settings.prefs); })(),
   };
+  // Whitelist every record field: junk fields bloat the encrypted
+  // vault toward its payload cap and can silently stop all sync.
   const recordsIn = (Array.isArray(body.records) ? body.records : base.records)
-    .filter((r): r is Record<string, unknown> => Boolean(r) && typeof r === "object"
-      && typeof (r as Record<string, unknown>).id === "string"
-      && typeof (r as Record<string, unknown>).text === "string"
-      && !SECRET_RE.test(String((r as Record<string, unknown>).text)))
-    .map((r) => ({ ...r, text: String(r.text).slice(0, 500) }))
-    .slice(0, 500);
-  const records = mergeById(base.records, recordsIn, 500);
+    .map((r) => sanitizeMemoryRecord(r))
+    .filter((r) => r !== null && !SECRET_RE.test(r.text)) as unknown as Record<string, unknown>[];
+  const records = capMemoryRecords(
+    mergeById(base.records, recordsIn, 1000) as never[], 500) as unknown as Record<string, unknown>[];
   const schedulesIn = (Array.isArray(body.schedules) ? body.schedules : base.schedules)
     .filter((s): s is Record<string, unknown> => Boolean(s) && typeof s === "object"
       && typeof (s as Record<string, unknown>).id === "string"
       && typeof (s as Record<string, unknown>).title === "string")
     .map((s) => ({ ...s, cloud: (s as { cloud?: boolean }).cloud !== false }))
-    .slice(0, 200);
-  const schedules = mergeById(base.schedules, schedulesIn, 200);
+    .slice(0, 400);
+  const schedules = capTombstoned(mergeById(base.schedules, schedulesIn, 400), 200);
   const messagesIn = (Array.isArray(body.messages) ? body.messages : base.messages)
     .filter((m): m is AccountData["messages"][number] => Boolean(m)
       && typeof (m as { text?: unknown }).text === "string")
@@ -354,13 +394,13 @@ export function sanitizeAccountInput(
           .map((a) => ({
             name: String(a.name ?? "file").slice(0, 200),
             size: Math.max(0, Number(a.size ?? 0) || 0),
-            kind: ["image", "text", "audio", "doc"].includes(String(a.kind)) ? String(a.kind) : "doc",
+            kind: ["image", "text", "audio", "video", "doc"].includes(String(a.kind)) ? String(a.kind) : "doc",
             note: String(a.note ?? "").slice(0, 300),
           })).slice(0, 5),
       };
     })
-    .slice(0, 650);
-  const thread = mergeById(base.thread ?? [], threadIn, 650);
+    .slice(0, 1300);
+  const thread = capTombstoned(mergeById(base.thread ?? [], threadIn, 1300), 650);
   const connectorsIn = (Array.isArray(body.connectors) ? body.connectors : base.connectors ?? [])
     .filter((c): c is Record<string, unknown> => Boolean(c) && typeof c === "object"
       && typeof (c as Record<string, unknown>).id === "string"
@@ -377,8 +417,8 @@ export function sanitizeAccountInput(
       updatedAt: Number(c.updatedAt ?? 0), deleted: Boolean(c.deleted),
       deviceId: String(c.deviceId ?? "").slice(0, 80),
     }))
-    .slice(0, 50);
-  const connectors = mergeById(base.connectors ?? [], connectorsIn, 50);
+    .slice(0, 100);
+  const connectors = capTombstoned(mergeById(base.connectors ?? [], connectorsIn, 100), 50);
   const toolIndex = sanitizeToolIndex(body.toolIndex, base.toolIndex ?? { updatedAt: 0, cards: [] });
   const activeIn = body.activeChat as { id?: unknown; updatedAt?: unknown } | undefined;
   const activeChat = activeIn && typeof activeIn.id === "string"

@@ -1,4 +1,4 @@
-// Canonical shared module lives under api/ so Vercel packages it with
+// Canonical shared module lives under api/ so the Worker packages it with
 // serverless functions; src/upsy-apps.ts is only a re-export (no drift).
 // Upsy nested apps: most hands live INSIDE Upsy, not as top-level
 // tools. Upsy's tool list only shows app_tools/app_call — each app's

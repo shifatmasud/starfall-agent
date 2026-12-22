@@ -47,23 +47,16 @@ export type BorderEdge = "top" | "right" | "bottom" | "left";
 /** Single-edge variant of exact Shade-DS getBorder1px technique (zero corner/side bleed, zero CSS border). */
 export const getBorder1pxEdge = (color: string, edge: BorderEdge) => {
   const shadows: Record<BorderEdge, string> = {
-    top: `0 -1px 1px -1px ${color}, inset 0 1px 1px -1px ${color}`,
-    right: `1px 0 1px -1px ${color}, inset -1px 0 1px -1px ${color}`,
-    bottom: `0 1px 1px -1px ${color}, inset 0 -1px 1px -1px ${color}`,
-    left: `-1px 0 1px -1px ${color}, inset 1px 0 1px -1px ${color}`,
+    top: `0 -2px 1px -1px ${color}, inset 0 2px 1px -1px ${color}`,
+    right: `2px 0 1px -1px ${color}, inset -2px 0 1px -1px ${color}`,
+    bottom: `0 2px 1px -1px ${color}, inset 0 -2px 1px -1px ${color}`,
+    left: `-2px 0 1px -1px ${color}, inset 2px 0 1px -1px ${color}`,
   };
   return {
     border: "none" as const,
     boxShadow: shadows[edge],
   };
 };
-
-/** Custom 1px inner outline technique (zero CSS border). */
-export const getOutline1px = (color: string) => ({
-  border: "none" as const,
-  outline: `1px solid ${color}`,
-  outlineOffset: "-1px",
-});
 
 /** Exact Shade-DS Theme.tsx 2px inner focus outline helper. */
 export const getOutline2px = (color: string) => ({
@@ -309,15 +302,15 @@ export const getShadeCssVars = (resolved: ShadeResolvedTheme = "dark"): Record<s
     // Surface 1 is white (a white "scrim" would not dim), so light uses
     // exact Base Content 1 at the same Opacity.High token.
     "--shade-scrim": hexToRgba(resolved === "light" ? Base.Content[1] : Base.Surface[1], Opacity.High),
-    "--shade-base-content-muted": hexToRgba(Base.Content[2], Opacity.High),
+    "--shade-base-content-muted": Base.Content[2], /* full Content 2: @Opacity.High failed AA in light (4.48:1) */
 
     // Ultra-minimal scrollbar (Shifat 2026-12-21 20:52): Content 3 at
     // Opacity.Light idle — a whisper against the page, never attention-
     // grabbing; deepens only on hover (Opacity.Disabled) / drag
     // (Opacity.Medium). Size is exact Space.XS; track stays transparent.
-    "--shade-scrollbar-thumb": hexToRgba(Base.Content[3], Opacity.Light),
-    "--shade-scrollbar-thumb-hover": hexToRgba(Base.Content[3], Opacity.Disabled),
-    "--shade-scrollbar-thumb-active": hexToRgba(Base.Content[3], Opacity.Medium),
+    "--shade-scrollbar-thumb": hexToRgba(Base.Content[3], Opacity.Disabled),
+    "--shade-scrollbar-thumb-hover": hexToRgba(Base.Content[3], Opacity.Medium),
+    "--shade-scrollbar-thumb-active": hexToRgba(Base.Content[3], Opacity.High),
     "--shade-scrollbar-size": px(Space.XS),
 
     // Custom 1px borders via Shade-DS getBorder1px / getBorder1pxEdge.
@@ -341,8 +334,8 @@ export const getShadeCssVars = (resolved: ShadeResolvedTheme = "dark"): Record<s
     "--shade-border-1px-right-content3": getBorder1pxEdge(diffusedBorderColor(Base.Content[3]), "right").boxShadow,
 
     // Focus outlines
-    "--shade-outline-1px-focus": getOutline1px(Focus.Content[1]).outline,
-    "--shade-outline-offset": getOutline1px(Focus.Content[1]).outlineOffset,
+    "--shade-outline-2px-focus": getOutline2px(Focus.Content[1]).outline,
+    "--shade-outline-offset": getOutline2px(Focus.Content[1]).outlineOffset,
 
     "--shade-drop-1": shadeSharedTokens.Drop[1],
     "--shade-drop-2": shadeSharedTokens.Drop[2],
@@ -414,12 +407,15 @@ export const getShadeCssVars = (resolved: ShadeResolvedTheme = "dark"): Record<s
     "--shade-title-l-size": px(Type.Readable.Title.L.fontSize),
     "--shade-title-l-lh": Type.Readable.Title.L.lineHeight,
     "--shade-title-l-weight": String(Type.Readable.Title.L.fontWeight),
+    "--shade-title-l-ls": Type.Readable.Title.L.letterSpacing,
     "--shade-title-m-size": px(Type.Readable.Title.M.fontSize),
     "--shade-title-m-lh": Type.Readable.Title.M.lineHeight,
     "--shade-title-m-weight": String(Type.Readable.Title.M.fontWeight),
+    "--shade-title-m-ls": Type.Readable.Title.M.letterSpacing,
     "--shade-title-s-size": px(Type.Readable.Title.S.fontSize),
     "--shade-title-s-lh": Type.Readable.Title.S.lineHeight,
     "--shade-title-s-weight": String(Type.Readable.Title.S.fontWeight),
+    "--shade-title-s-ls": Type.Readable.Title.S.letterSpacing,
 
     "--shade-body-l-size": px(Type.Readable.Body.L.fontSize),
     "--shade-body-l-lh": Type.Readable.Body.L.lineHeight,
@@ -447,12 +443,30 @@ export const getShadeCssVars = (resolved: ShadeResolvedTheme = "dark"): Record<s
     "--shade-label-s-weight": String(Type.Readable.Label.S.fontWeight),
     "--shade-label-s-ls": Type.Readable.Label.S.letterSpacing,
 
-    "--shade-headline-s-size": px(Type.Expressive.Headline.S.fontSize),
-    "--shade-headline-s-lh": Type.Expressive.Headline.S.lineHeight,
+    "--shade-headline-l-size": px(Type.Expressive.Headline.L.fontSize),
+    "--shade-headline-l-lh": Type.Expressive.Headline.L.lineHeight,
+    "--shade-headline-l-weight": String(Type.Expressive.Headline.L.fontWeight),
+    "--shade-headline-l-ls": Type.Expressive.Headline.L.letterSpacing,
     "--shade-headline-m-size": px(Type.Expressive.Headline.M.fontSize),
     "--shade-headline-m-lh": Type.Expressive.Headline.M.lineHeight,
+    "--shade-headline-m-weight": String(Type.Expressive.Headline.M.fontWeight),
+    "--shade-headline-m-ls": Type.Expressive.Headline.M.letterSpacing,
+    "--shade-headline-s-size": px(Type.Expressive.Headline.S.fontSize),
+    "--shade-headline-s-lh": Type.Expressive.Headline.S.lineHeight,
+    "--shade-headline-s-weight": String(Type.Expressive.Headline.S.fontWeight),
+    "--shade-headline-s-ls": Type.Expressive.Headline.S.letterSpacing,
     "--shade-display-m-size": px(Type.Expressive.Display.M.fontSize),
     "--shade-display-m-lh": Type.Expressive.Display.M.lineHeight,
+    "--shade-display-m-weight": String(Type.Expressive.Display.M.fontWeight),
+    "--shade-display-m-ls": Type.Expressive.Display.M.letterSpacing,
+    "--shade-display-s-size": px(Type.Expressive.Display.S.fontSize),
+    "--shade-display-s-lh": Type.Expressive.Display.S.lineHeight,
+    "--shade-display-s-weight": String(Type.Expressive.Display.S.fontWeight),
+    "--shade-display-s-ls": Type.Expressive.Display.S.letterSpacing,
+    "--shade-quote-size": px(Type.Expressive.Quote.fontSize),
+    "--shade-quote-lh": Type.Expressive.Quote.lineHeight,
+    "--shade-quote-weight": String(Type.Expressive.Quote.fontWeight),
+    "--shade-quote-ls": Type.Expressive.Quote.letterSpacing,
     "--shade-display-l-size": px(Type.Expressive.Display.L.fontSize),
     "--shade-display-l-lh": Type.Expressive.Display.L.lineHeight,
     "--shade-display-l-weight": String(Type.Expressive.Display.L.fontWeight),

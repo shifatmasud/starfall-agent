@@ -1,0 +1,165 @@
+// Starfall on Cloudflare Free: one Worker, Static Assets PWA,
+// encrypted vault in the owner Durable Object's SQLite database,
+// Cron Triggers. No card-gated storage, no Netlify, no Vercel,
+// no GitHub login.
+import {
+  createDurableObjectVault, createSqliteVault, runWithVault,
+  serveVaultRequest, type VaultBackend,
+} from "../api/_store.js";
+import { GET as accountGet, PUT as accountPut, POST as accountPost, DELETE as accountDelete } from "../api/account.js";
+import { GET as authGet, POST as authPost } from "../api/auth.js";
+import { GET as automationGet, PUT as automationPut, POST as automationPost, DELETE as automationDelete } from "../api/automation.js";
+import computer from "../api/computer.js";
+import { GET as connectorGet, POST as connectorPost, DELETE as connectorDelete } from "../api/connector.js";
+import { GET as cronGet, POST as cronPost } from "../api/cron.js";
+import { GET as geminiGet, POST as geminiPost, DELETE as geminiDelete } from "../api/gemini.js";
+import mcp from "../api/mcp.js";
+import { GET as mcpServerGet, POST as mcpServerPost } from "../api/mcp-server.js";
+import { GET as memoryGet, PUT as memoryPut, POST as memoryPost, DELETE as memoryDelete } from "../api/memory.js";
+import { GET as pushKeyGet } from "../api/push-key.js";
+import { GET as upsyGet, POST as upsyPost, DELETE as upsyDelete } from "../api/upsy.js";
+import { GET as chatgptGet, POST as chatgptPost, DELETE as chatgptDelete } from "../api/chatgpt.js";
+import { GET as oauthGet, POST as oauthPost, OPTIONS as oauthOptions } from "../api/oauth.js";
+import { HEARTBEAT_MS, clampWake } from "../api/_run-state.js";
+
+export interface Env {
+  ASSETS: { fetch(req: Request): Promise<Response> };
+  OWNER: DurableObjectNamespace;
+  BROWSER?: { quickAction(action:string,options:Record<string,unknown>):Promise<Response> };
+  [key: string]: unknown;
+}
+type Handler=(req:Request)=>Promise<Response>|Response;
+const ROUTES:Record<string,Partial<Record<string,Handler>>>={
+  account:{GET:accountGet,PUT:accountPut,POST:accountPost,DELETE:accountDelete},
+  automation:{GET:automationGet,PUT:automationPut,POST:automationPost,DELETE:automationDelete},
+  computer:{GET:r=>computer.fetch(r),POST:r=>computer.fetch(r)},
+  connector:{GET:connectorGet,POST:connectorPost,DELETE:connectorDelete},
+  cron:{GET:cronGet,POST:cronPost},
+  gemini:{GET:geminiGet,POST:geminiPost,DELETE:geminiDelete},
+  mcp:{GET:mcp,POST:mcp,DELETE:mcp},
+  "mcp-server":{GET:mcpServerGet,POST:mcpServerPost,OPTIONS:mcpServerGet},
+  memory:{GET:memoryGet,PUT:memoryPut,POST:memoryPost,DELETE:memoryDelete},
+  "push-key":{GET:()=>pushKeyGet()},
+  upsy:{GET:upsyGet,POST:upsyPost,DELETE:upsyDelete},
+  chatgpt:{GET:chatgptGet,POST:chatgptPost,DELETE:chatgptDelete},
+};
+const SECRET_KEYS=["AUTH_SECRET","CRON_SECRET","CLOUDFLARE_OAUTH_CLIENT_ID","CLOUDFLARE_OAUTH_CLIENT_SECRET","CLOUDFLARE_OAUTH_SCOPES","CLOUDFLARE_ACCOUNT_ID","STARFALL_OWNER_CLOUDFLARE_ACCOUNT_ID","STARFALL_OWNER_EMAIL","STARFALL_OWNER_NAME","STARFALL_MODE","STARFALL_ENTRY_URL","STARFALL_RELEASE_VERSION","HANDOFF_SECRET","VAPID_PUBLIC_KEY","VAPID_PRIVATE_KEY","VAPID_SUBJECT"];
+function bindEnv(env:Env){
+  (globalThis as {__STARFALL_ASSETS?:unknown}).__STARFALL_ASSETS=env.ASSETS;
+  (globalThis as {__STARFALL_BROWSER?:unknown}).__STARFALL_BROWSER=env.BROWSER;
+  // nodejs_compat process.env is the handlers' env surface; copy only
+  // named secrets/vars, never bindings.
+  const p=(globalThis as {process?:{env:Record<string,string>}}).process;
+  if(p) for(const k of SECRET_KEYS) if(typeof env[k]==="string") p.env[k]=env[k] as string;
+  if(p) p.env.STARFALL_STORE="cloudflare";
+}
+function ownerStub(env:Env){return env.OWNER.get(env.OWNER.idFromName("owner"))}
+function json(o:unknown,s:number){return new Response(JSON.stringify(o),{status:s,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}})}
+function routed(req:Request):{name:string;req:Request}|null{
+  const url=new URL(req.url); const parts=url.pathname.replace(/^\/api\//,"").split("/").filter(Boolean);
+  const [head,sub]=parts; if(!head)return null;
+  const withRoute=(route:string)=>{url.searchParams.set("__route",route);return new Request(url.toString(),req)};
+  if(head==="auth"&&sub)return{name:"auth",req:withRoute(sub)};
+  if(head==="cron"&&sub==="run")return{name:"cron",req:withRoute("run")};
+  if(head==="decide")return{name:"gemini",req:withRoute("decide")};
+  if(head==="chatgpt"&&sub)return{name:"chatgpt",req:withRoute(sub)};
+  if(head==="sandbox")return{name:"computer",req:withRoute("sandbox")};
+  return parts.length===1?{name:head,req}:null;
+}
+async function api(req:Request,env:Env,vault?:VaultBackend):Promise<Response>{
+  bindEnv(env);
+  // Every handler runs with the owner DO vault bound: through the
+  // stub from the Worker, or direct SQLite when already inside the
+  // DO (alarm), so the DO never fetches itself.
+  return runWithVault(vault??createDurableObjectVault(ownerStub(env)),async()=>{
+    const r=routed(req); if(!r)return json({error:"not found"},404);
+    if(r.name==="auth")return req.method==="POST"?authPost(r.req):authGet(r.req);
+    const fn=ROUTES[r.name]?.[req.method];
+    return fn?fn(r.req):json({error:"method not allowed"},405);
+  });
+}
+// The single owner Durable Object: its SQLite database is the
+// canonical encrypted vault, and its alarm wakes schedules even if
+// a cron tick is missed.
+export class StarfallOwner {
+  state:DurableObjectState; env:Env; vault:VaultBackend;
+  constructor(state:DurableObjectState,env:Env){
+    this.state=state;this.env=env;
+    this.vault=createSqliteVault(state.storage);
+  }
+  async fetch(req:Request):Promise<Response>{
+    const url=new URL(req.url);
+    if(url.pathname==="/vault")return serveVaultRequest(this.vault,req);
+    if(url.pathname==="/arm"){
+      const at=Number(url.searchParams.get("at")??0);
+      const current=await this.state.storage.getAlarm();
+      // Only move the wake earlier (or set when none/stale): a later
+      // arm must never push back work already waiting sooner.
+      if(at>Date.now()&&(current==null||current<=Date.now()||at<current))
+        await this.state.storage.setAlarm(at);
+      return json({ok:true,alarm:await this.state.storage.getAlarm()},200);
+    }
+    return json({ok:true,alarm:await this.state.storage.getAlarm()},200);
+  }
+  async alarm():Promise<void>{
+    bindEnv(this.env);
+    // Self-re-arming heartbeat: background work survives even if the
+    // cron trigger config is lost. Re-arm first, then run — a crash
+    // in the run can never kill the chain.
+    await this.state.storage.setAlarm(Date.now()+HEARTBEAT_MS).catch(()=>undefined);
+    const secret=String(this.env.CRON_SECRET??"");
+    const res=await api(new Request("https://starfall.internal/api/cron/run",{method:"POST",headers:{Authorization:`Bearer ${secret}`}}),this.env,this.vault).catch(()=>null);
+    // Wake sooner when the executor knows work is due sooner
+    // (retry backoff, held reminder, next schedule).
+    const wakeAt=Number((await res?.clone().json().catch(()=>null))?.nextWakeAt??0);
+    if(wakeAt>Date.now()) await this.state.storage.setAlarm(clampWake(wakeAt,Date.now())).catch(()=>undefined);
+  }
+}
+export default {
+  async fetch(req:Request,env:Env):Promise<Response>{
+    const url=new URL(req.url);
+    bindEnv(env);
+    // Entry mode: landing + auth/provision + release only. No user
+    // data APIs, no vault use, no cron — quota split stays clean.
+    if(env.STARFALL_MODE==="entry"&&url.pathname.startsWith("/api/")&&!url.pathname.startsWith("/api/auth/"))
+      return json({error:"This is the Starfall entry. Create your own Starfall to use it on your Cloudflare quota.",code:"entry-only"},403);
+    if(url.pathname.startsWith("/.well-known/oauth-")||url.pathname==="/.well-known/openid-configuration"){
+      if(env.STARFALL_MODE==="entry")return json({error:"entry-only"},403);
+      return runWithVault(createDurableObjectVault(ownerStub(env)),()=>oauthGet(req));
+    }
+    if(url.pathname.startsWith("/api/oauth/")){
+      return runWithVault(createDurableObjectVault(ownerStub(env)),()=>
+        req.method==="OPTIONS"?oauthOptions(req):req.method==="POST"?oauthPost(req):oauthGet(req));
+    }
+    if(url.pathname.startsWith("/api/"))return api(req,env);
+    const res=await env.ASSETS.fetch(req);
+    if(res.status!==404){
+      // Hashed build assets never change: cache forever, repeat visits
+      // cost zero requests. Shell stays fresh so updates land fast.
+      if(url.pathname.startsWith("/assets/")){
+        const h=new Headers(res.headers); h.set("Cache-Control","public, max-age=31536000, immutable");
+        return new Response(res.body,{status:res.status,headers:h});
+      }
+      return res;
+    }
+    if(req.method!=="GET"&&req.method!=="HEAD")return json({error:"not found"},404);
+    // SPA shell fallback for hash/deep links.
+    return env.ASSETS.fetch(new Request(new URL("/index.html",url),req));
+  },
+  async scheduled(event:ScheduledEvent,env:Env,ctx:ExecutionContext):Promise<void>{
+    if(env.STARFALL_MODE==="entry")return; // entry runs no user cron
+    bindEnv(env);
+    const secret=String(env.CRON_SECRET??"");
+    const daily=event.cron==="0 3 * * *";
+    const path=daily?"/api/cron":"/api/cron/run";
+    const stub=ownerStub(env);
+    ctx.waitUntil((async()=>{
+      const res=await api(new Request(`https://starfall.internal${path}`,{method:"POST",headers:{Authorization:`Bearer ${secret}`}}),env).catch(()=>null);
+      // Arm DO alarm at the executor's next wake (heartbeat ceiling)
+      // as missed-tick insurance; the alarm then self-re-arms.
+      const wakeAt=Number((await res?.clone().json().catch(()=>null))?.nextWakeAt??0);
+      const at=wakeAt>Date.now()?clampWake(wakeAt,Date.now()):Date.now()+HEARTBEAT_MS;
+      await stub.fetch(`https://owner/arm?at=${at}`).catch(()=>undefined);
+    })());
+  },
+};

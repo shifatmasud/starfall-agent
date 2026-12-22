@@ -1,5 +1,5 @@
-// Unified connectors (Shifat 2026-12-21): Upsy + pods are the only
-// defaults, listed with instructions + links. No other preset connectors.
+// Unified connectors: Upsy + InstaBox free cloud computer + pods are
+// the defaults, listed with instructions + links. No other presets.
 // Anything else is a custom connector the person adds by link.
 // Remote MCP servers only (Shifat, 2026-12-22 09:38 Dhaka: "No need
 // local connectors. Only remote mcp servers. No local mcp") — every
@@ -18,17 +18,19 @@
 
 /** Same-server Upsy MCP endpoint the browser talks to (no token client-side). */
 export const UPSY_MCP_URL = "/api/upsy";
-/** One Connect tap: server OAuth start (chains GitHub sign-in if needed). */
+/** One Connect tap: server OAuth start (chains Cloudflare sign-in if needed). */
 export const UPSY_CONNECT_PATH = "/api/upsy?action=start";
 export const UPSY_STATUS_PATH = "/api/upsy?action=status";
 export const UPSY_DISCONNECT_PATH = "/api/upsy?action=disconnect";
 
 export interface ConnectorCatalogEntry {
-  id: "upsy" | "droidpod" | "winpod" | "browserpod";
+  id: "upsy" | "instabox" | "droidpod" | "winpod" | "browserpod";
   name: string;
   helper: string;
   /** "cloud" = runs with machine off; "device" = needs that machine on. */
   cloud: "cloud" | "device";
+  /** Prefilled hosted MCP link when the provider has one. */
+  url?: string;
   instructions: string[];
   links: { label: string; url: string }[];
 }
@@ -47,6 +49,22 @@ export const DEFAULT_CONNECTORS: ConnectorCatalogEntry[] = [
     links: [
       { label: "Upsy", url: "https://upsy.ai" },
       { label: "Upsy API guide", url: "https://upsy.ai/guides/upsy-api" },
+    ],
+  },
+  {
+    id: "instabox",
+    name: "InstaBox (cloud computer)",
+    helper: "Free cloud computer. 1 machine, pauses when idle.",
+    cloud: "cloud",
+    url: "https://api.instabox.sh/mcp",
+    instructions: [
+      "Free plan: 1 machine. Create an InstaBox API key, then paste it in the Authorization: Bearer field below and tap Connect.",
+      "The hosted link is filled for you. Your key is saved encrypted on your server, never shown again.",
+      "Honest limit: the machine pauses after 30 minutes idle and wakes when used. It is a cloud hand, not your 24/7 home.",
+    ],
+    links: [
+      { label: "InstaBox MCP guide", url: "https://instabox.sh/docs/mcp.md" },
+      { label: "InstaBox", url: "https://instabox.sh" },
     ],
   },
   {
@@ -92,7 +110,7 @@ export const DEFAULT_CONNECTORS: ConnectorCatalogEntry[] = [
 
 export const POD_PRESETS = DEFAULT_CONNECTORS.slice(1).map((c) => ({
   name: c.name,
-  url: "",
+  url: c.url ?? "",
   note: c.helper,
 }));
 
@@ -114,7 +132,7 @@ interface ServerLike { id: string; name: string; url: string; note?: string; tok
 export function unifyServers<T extends ServerLike>(
   servers: T[],
   makePreset: (preset: (typeof POD_PRESETS)[number]) => T = (p) =>
-    ({ id: `preset-${p.name}`, name: p.name, url: "", note: p.note }) as T,
+    ({ id: `preset-${p.name}`, name: p.name, url: p.url, note: p.note }) as T,
 ): T[] {
   const migrated = servers.map((s) =>
     s.id === "upsy-mcp" ? { ...s, url: UPSY_MCP_URL, token: "" } : s);
@@ -192,3 +210,10 @@ export function remoteMcpUrlError(raw: string): string | null {
   return null;
 }
 export const isRemoteMcpUrl = (raw: string) => remoteMcpUrlError(raw) === null;
+
+/** Prefilled hosted preset (InstaBox) needs the person's API key first:
+ * auto-reconnect without it would falsely read "Can't reach". */
+export function needsKeyBeforeConnect(server: { name: string; url?: string; token?: string; headers?: string; serverSide?: boolean }): boolean {
+  const catalog = catalogForServer(server);
+  return Boolean(catalog?.url && server.url === catalog.url && !server.token && !server.headers && !server.serverSide);
+}

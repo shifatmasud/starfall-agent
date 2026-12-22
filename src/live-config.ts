@@ -42,6 +42,8 @@ export interface LiveSetupOptions {
   thinking: string;
   systemInstruction: string;
   declarations: unknown[];
+  /** Latest SessionResumptionUpdate handle; omit/null = fresh session. */
+  resumeHandle?: string | null;
 }
 
 /** First WebSocket frame: BidiGenerateContent setup for Gemini Live 1. */
@@ -62,6 +64,17 @@ export function buildLiveSetup(opts: LiveSetupOptions) {
         : undefined,
       inputAudioTranscription: {},
       outputAudioTranscription: {},
+      // Session resumption (Google Live docs): the WebSocket dies at
+      // ~10 min and audio sessions cap at 15 min without compression.
+      // Empty config enables handle updates; a handle resumes the same
+      // session (context kept) on a fresh socket. Sliding-window
+      // compression extends the session past the token cap. Both free,
+      // no UI, voice only ever starts on the person's tap — a routine
+      // socket rotation must never ask for another tap.
+      sessionResumption: opts.resumeHandle
+        ? { handle: opts.resumeHandle }
+        : {},
+      contextWindowCompression: { slidingWindow: {} },
     },
   };
 }

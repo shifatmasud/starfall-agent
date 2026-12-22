@@ -1,4 +1,4 @@
-// Canonical shared module lives under api/ so Vercel packages it with
+// Canonical shared module lives under api/ so the Worker packages it with
 // serverless functions; src/context-assembly.ts is only a re-export (no drift).
 // Memory-first context law (Shifat, 2026-12-22 09:49 Dhaka):
 // "Any models must read memories first on chat thread. Ok?"
@@ -24,6 +24,8 @@
 // changes only when memories change; dynamic thread goes last.
 // Secrets/private endpoints are stripped here even if a record or
 // message somehow contains one — models never see them.
+import { forgottenTokenHashes, stemWord } from "./_memory-policy.js";
+
 export type ContextLane = "live" | "text" | "decision" | "background";
 
 // Memoh patterns, adapted (never AGPL code): typed fragments with
@@ -43,7 +45,7 @@ export interface ContextFragment {
   sourceIds: string[];
   text: string;
 }
-export interface ContextDrop { id: string; reason: "deleted" | "unsafe" | "superseded" | "duplicate" | "budget" | "limit" }
+export interface ContextDrop { id: string; reason: "deleted" | "unsafe" | "superseded" | "duplicate" | "budget" | "limit" | "irrelevant" }
 export interface CompactionFrontier {
   coveredThroughMessageId: string;
   sourceHash: string;
@@ -68,6 +70,10 @@ export interface ContextMemoryRecord {
   confidence?: number;
   importance?: number;
   deleted?: boolean;
+  validFrom?: number;
+  validUntil?: number;
+  supersededBy?: string;
+  forgottenTokens?: string[];
 }
 
 export interface ContextThreadMessage {
@@ -108,9 +114,37 @@ export function isSafeContextText(text: string): boolean {
   return Boolean(text.trim()) && !SECRET_RE.test(text) && !PRIVATE_URL_RE.test(text);
 }
 
+// Bounded token cache: re-tokenizing 500 records per query measured
+// ~8ms — too close to Workers Free 10ms CPU. Warm instances reuse
+// token sets keyed by id+updatedAt+text hash; cap prevents growth.
+// WASM verdict (2026-12-22, WASM-EVALUATION.md): this loop was the
+// only CPU-heavy path, and its cost was repeated JS work (per-doc
+// term scans, per-doc IDF logarithms, re-tokenized duplicate sets),
+// not arithmetic density. Caching the doc once + Set lookups beats
+// marshaling 500 string docs across a WASM boundary per query, and
+// keeps the single-module Worker that quota-split provisioning
+// uploads into each user's own account.
+interface CachedDoc { words: string[]; set: Set<string>; sig: Set<string>; safe: boolean }
+const tokenCache = new Map<string, CachedDoc>();
+function cachedDoc(r: ContextMemoryRecord): CachedDoc {
+  const key = `${r.id}|${r.updatedAt ?? 0}|${hashText(r.text)}`;
+  const hit = tokenCache.get(key);
+  if (hit) return hit;
+  const docWords = words(`${r.kind} ${r.text}`);
+  const doc: CachedDoc = {
+    words: docWords,
+    set: new Set(docWords),
+    sig: new Set(words(r.text).filter((w) => !STOP.has(w))),
+    safe: isSafeContextText(r.text),
+  };
+  if (tokenCache.size >= 2000) tokenCache.clear();
+  tokenCache.set(key, doc);
+  return doc;
+}
 function words(text: string): string[] {
   return [...new Set(text.toLowerCase()
-    .split(/[^a-z0-9\u0980-\u09FF]+/).filter((w) => w.length > 2))];
+    .split(/[^a-z0-9\u0980-\u09FF]+/).filter((w) => w.length > 2)
+    .map(stemWord))];
 }
 
 /**
@@ -121,13 +155,11 @@ function words(text: string): string[] {
  * the prefix stays cacheable across turns with the same memories.
  */
 const STOP = new Set(["the","and","for","with","that","this","from","correction","prefers","prefer","likes","like","never","always","only","when","what","your","you"]);
-function significant(text: string): Set<string> {
-  return new Set(words(text).filter((w) => !STOP.has(w)));
-}
 function overlap(a: Set<string>, b: Set<string>): number {
   if (!a.size || !b.size) return 0;
-  let hit = 0; for (const w of a) if (b.has(w)) hit += 1;
-  return hit / Math.min(a.size, b.size);
+  const [small, big] = a.size <= b.size ? [a, b] : [b, a];
+  let hit = 0; for (const w of small) if (big.has(w)) hit += 1;
+  return hit / small.size;
 }
 
 export function selectMemoriesDetailed(
@@ -144,44 +176,72 @@ export function selectMemoriesDetailed(
   for (const r of all ?? []) {
     if (!r || typeof r.text !== "string") continue;
     if (r.deleted) { dropped.push({ id: r.id, reason: "deleted" }); continue; }
-    if (!isSafeContextText(r.text)) { dropped.push({ id: r.id, reason: "unsafe" }); continue; }
+    // Temporal validity (Zep pattern): an ended fact never reaches a
+    // model again, even if its correction is later deleted.
+    if ((r.validUntil !== undefined && r.validUntil <= now)
+      || (r.validFrom !== undefined && r.validFrom > now)) {
+      dropped.push({ id: r.id, reason: "superseded" }); continue;
+    }
+    if (!cachedDoc(r).safe) { dropped.push({ id: r.id, reason: "unsafe" }); continue; }
     visible.push(r);
   }
   // BM25-ish lexical retrieval (IDF + length norm), zero model tokens.
-  const docs = visible.map((r) => words(`${r.kind} ${r.text}`));
-  const avgLen = docs.reduce((n, d) => n + d.length, 0) / Math.max(1, docs.length);
-  const df = new Map<string, number>();
-  for (const d of docs) for (const w of new Set(d)) df.set(w, (df.get(w) ?? 0) + 1);
+  const docs = visible.map((r) => cachedDoc(r));
+  const avgLen = docs.reduce((n, d) => n + d.words.length, 0) / Math.max(1, docs.length);
+  // Only query terms need df — building full term maps for 500 docs
+  // per query is the CPU bottleneck under Workers Free 10ms. Docs are
+  // deduped token sets, so tf is 0/1: Set lookup, IDF computed once
+  // per query term (never per doc).
+  const idf = new Map<string, number>();
+  for (const w of queryWords) {
+    let df = 0;
+    for (const d of docs) if (d.set.has(w)) df += 1;
+    idf.set(w, Math.log(1 + (visible.length - df + 0.5) / (df + 0.5)));
+  }
   const scored = visible.map((r, i) => {
-    const doc = docs[i]; const tf = new Map<string, number>();
-    for (const w of doc) tf.set(w, (tf.get(w) ?? 0) + 1);
+    const doc = docs[i];
     let bm25 = 0;
+    const norm = 2.2 / (1 + 1.2 * (0.25 + 0.75 * doc.words.length / Math.max(1, avgLen)));
     for (const w of queryWords) {
-      const f = tf.get(w) ?? 0; if (!f) continue;
-      const idf = Math.log(1 + (visible.length - (df.get(w) ?? 0) + 0.5) / ((df.get(w) ?? 0) + 0.5));
-      bm25 += idf * (f * 2.2) / (f + 1.2 * (0.25 + 0.75 * doc.length / Math.max(1, avgLen)));
+      if (doc.set.has(w)) bm25 += (idf.get(w) ?? 0) * norm;
     }
     const ageDays = Math.max(0, (now - (r.updatedAt ?? r.createdAt ?? now)) / 86_400_000);
     const recency = 1 / (1 + ageDays / 30);
     const score = bm25 * 2 + (KIND_WEIGHT[r.kind] ?? 0.8)
       + (r.importance ?? 0.5) * 1.2 + (r.confidence ?? 0.8) * 0.5 + recency * 0.5;
-    return { r, score, sig: significant(r.text) };
+    return { r, score, bm25, sig: null as Set<string> | null };
   }).sort((a, b) => b.score - a.score
     || (b.r.updatedAt ?? 0) - (a.r.updatedAt ?? 0) || a.r.id.localeCompare(b.r.id));
 
   const picked: typeof scored = [];
   let used = 0;
+  // Corrections only: supersede scan is O(n x corrections), never O(n^2).
+  const corrections = scored.filter((x) => x.r.kind === "correction");
+  for (const c of corrections) c.sig = cachedDoc(c.r).sig;
+  const sigOf = (item: typeof scored[number]) =>
+    (item.sig ??= cachedDoc(item.r).sig);
+  // Letta core-block pattern: profile/preference/correction are pinned
+  // durable truth; everything else must earn injection by relevance.
+  // An unrelated query must never inject 12 random episodes (wrong
+  // answers + token waste). Empty query = Live start: core + recent.
+  const CORE = new Set(["profile", "preference", "correction"]);
+  let corePicked = 0;
   for (const item of scored) {
     const { r } = item;
+    if (queryWords.length && item.bm25 <= 0 && !CORE.has(r.kind)) {
+      dropped.push({ id: r.id, reason: "irrelevant" }); continue;
+    }
+    if (queryWords.length && item.bm25 <= 0 && CORE.has(r.kind) && corePicked >= 4) {
+      dropped.push({ id: r.id, reason: "limit" }); continue;
+    }
     // Conflict gate: a newer correction supersedes an older record it
     // substantially overlaps; the older truth never reaches a model.
-    const supersededByCorrection = scored.some((other) =>
-      other.r.kind === "correction" && r.kind !== "correction"
-      && (other.r.updatedAt ?? 0) > (r.updatedAt ?? 0)
-      && overlap(item.sig, other.sig) >= 0.45
-      && [...item.sig].filter((w) => other.sig.has(w)).length >= 2);
+    const supersededByCorrection = r.kind !== "correction" && corrections.some((other) =>
+      (other.r.updatedAt ?? 0) > (r.updatedAt ?? 0)
+      && overlap(sigOf(item), other.sig!) >= 0.45
+      && [...sigOf(item)].filter((w) => other.sig!.has(w)).length >= 2);
     if (supersededByCorrection) { dropped.push({ id: r.id, reason: "superseded" }); continue; }
-    if (picked.some((p) => overlap(item.sig, p.sig) >= 0.82)) {
+    if (picked.some((p) => overlap(sigOf(item), sigOf(p)) >= 0.82)) {
       dropped.push({ id: r.id, reason: "duplicate" }); continue;
     }
     if (picked.length >= limit) { dropped.push({ id: r.id, reason: "limit" }); continue; }
@@ -190,6 +250,7 @@ export function selectMemoriesDetailed(
       dropped.push({ id: r.id, reason: "budget" }); continue;
     }
     picked.push(item); used += lineLen;
+    if (CORE.has(r.kind)) corePicked += 1;
   }
   const memories = picked.map((p) => p.r).sort((a, b) =>
     (KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind))
@@ -321,12 +382,21 @@ function hashText(text: string): string {
 /** Relevant past-chat lines (never the open chat), compact + capped. */
 export function relevantPastChatLines(
   all: ContextThreadMessage[], activeChatId: string, query: string, maxChars = 800,
+  forgotten: string[][] = [],
 ): string {
   const words = [...new Set((query ?? "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2))];
   if (!words.length) return "";
   const scored = (all ?? [])
     .filter((m) => m && !m.deleted && (m.chatId || "chat_legacy") !== activeChatId
-      && typeof m.text === "string" && m.text.trim() && isSafeContextText(m.text))
+      && typeof m.text === "string" && m.text.trim() && isSafeContextText(m.text)
+      // Forget completeness: a forgotten fact must not resurrect
+      // through a past-chat snippet (hashed-token overlap gate).
+      && !forgotten.some((hashes) => {
+        if (!hashes.length) return false;
+        const line = new Set(forgottenTokenHashes(m.text));
+        const hit = hashes.filter((h) => line.has(h)).length;
+        return hit >= 2 && hit / hashes.length >= 0.6;
+      }))
     .map((m) => ({ m, score: words.filter((w) => m.text.toLowerCase().includes(w)).length }))
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score || (b.m.updatedAt ?? 0) - (a.m.updatedAt ?? 0));
@@ -397,6 +467,8 @@ export function assembleMemoryFirstContext(opts: {
   const pastChatText = relevantPastChatLines(
     opts.thread ?? [], thread[0]?.chatId || opts.activeChatId || "chat_legacy",
     opts.query ?? "", budgets.past,
+    (opts.records ?? []).filter((r) => r.deleted && r.forgottenTokens?.length)
+      .map((r) => r.forgottenTokens as string[]),
   );
   const memoryText = memories.length
     ? memories.map((r) => `- (${r.kind}) ${r.text.trim()}`).join("\n")

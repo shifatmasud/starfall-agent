@@ -54,7 +54,7 @@
 .settings-detail-stack {
   display: flex;
   flex-direction: column;
-  gap: var(--shade-space-xl);
+  gap: var(--shade-space-2xl);
 }
 
 .settings-group {
@@ -69,12 +69,11 @@
 .settings-group-heading {
   margin: 0;
   padding-left: 0;
-  font-size: var(--shade-label-m-size);
-  line-height: var(--shade-label-m-lh);
-  font-weight: var(--shade-label-m-weight);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--shade-base-content-2);
+  font-size: var(--shade-title-s-size);
+  line-height: var(--shade-title-s-lh);
+  font-weight: var(--shade-title-s-weight);
+  letter-spacing: var(--shade-title-s-ls);
+  color: var(--shade-base-content-1);
 }
 
 .settings-row-list {
@@ -102,7 +101,7 @@
   gap: var(--shade-space-m);
   text-align: left;
   cursor: pointer;
-  transition: background-color var(--shade-time-subtle-1) ease;
+  transition: background-color var(--shade-time-subtle-2) ease;
 }
 
 .settings-row-btn,
@@ -111,16 +110,13 @@
   border-radius: var(--shade-radius-xl);
 }
 
-.settings-row-btn:hover,
-.settings-choice-row:hover,
-.settings-disclosure-trigger:hover {
-  background: var(--shade-base-surface-2);
-}
+/* Hover = exact Button StateLayer (HoverPillRows/HoverState); no static
+   :hover background anywhere on rows. */
 
 .settings-row-btn:focus-visible,
 .settings-disclosure-trigger:focus-visible,
 .settings-choice-row:has(input:focus-visible) {
-  outline: var(--shade-outline-1px-focus);
+  outline: var(--shade-outline-2px-focus);
   outline-offset: var(--shade-outline-offset);
 }
 
@@ -272,12 +268,12 @@
   background: var(--shade-base-surface-2);
   color: var(--shade-base-content-1);
   font-family: var(--shade-font-data);
-  font-size: var(--shade-body-m-size);
+  font-size: var(--shade-body-l-size);
   border: none;
 }
 
 .settings-card .settings-input:focus-visible, .settings-disclosure-body .settings-input:focus-visible {
-  outline: var(--shade-outline-1px-focus);
+  outline: var(--shade-outline-2px-focus);
   outline-offset: var(--shade-outline-offset);
 }
 
@@ -295,19 +291,30 @@
 }
 
 .settings-record-item {
-  /* Inside the negative-margin row list: inline padding brings text back
-     to the page edge instead of clipping past it. */
-  padding: var(--shade-space-m);
+  /* Card grouping (2026-12-22 visual RCA): Surface 2 fill + visible
+     Content-2 custom 1px border — flat transparent records on Surface 1
+     read as one undifferentiated column in dark and light. Inline
+     margin cancels the row list's negative margin so the card edge
+     aligns exactly with the page gutter / group heading. */
+  margin-inline: var(--shade-space-m);
+  padding: var(--shade-space-l);
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: var(--shade-space-s);
+  background: var(--shade-base-surface-2);
+  border-radius: var(--shade-radius-xl);
+  box-shadow: var(--shade-border-1px-content2);
 }
+.settings-record-item + .settings-record-item { margin-top: var(--shade-space-s); }
 
 .settings-record-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--shade-space-m);
+  flex-wrap: wrap;
+  gap: var(--shade-space-s) var(--shade-space-m);
+  min-width: 0;
 }
 
 .settings-record-text {
@@ -322,13 +329,6 @@
   padding-top: var(--shade-space-s);
 }
 
-.settings-card .activity-item:first-child {
-  padding-top: 0;
-}
-
-.settings-card .activity-item:last-child {
-  padding-bottom: 0;
-}
 
 .settings-status-pill {
   display: inline-flex;
@@ -412,7 +412,7 @@
 }
 
 /* Record actions: equal balance, neither button shouts. */
-.settings-record-actions { display: flex; }
+.settings-record-actions { display: flex; width: 100%; }
 .settings-record-actions > button { flex: 1 1 0; }
 .settings-record-head .pill { padding: 0; background: transparent; }
 
@@ -426,22 +426,64 @@
 
 .settings-input::placeholder { font-family: var(--shade-font-readable); }
 
-/* Prefilled Authorization: Bearer header label beside the key field. */
-.settings-input-row:has(> .mono) {
+/* Connect Vercel: three quiet steps, space + contrast only. */
+.cloud-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
   flex-wrap: wrap;
+  gap: var(--shade-space-s) var(--shade-space-l);
+  font-size: var(--shade-body-m-size);
+  line-height: var(--shade-body-m-lh);
+  color: var(--shade-base-content-1);
 }
-.settings-input-row:has(> .mono) .settings-input {
-  min-width: 180px;
+.cloud-steps li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--shade-space-s);
 }
+.cloud-steps li span {
+  color: var(--shade-base-content-2);
+  font-weight: var(--shade-label-m-weight);
+}
+
+/* Prefilled Authorization: Bearer header label beside the key field. */
 .settings-input-row .mono {
   align-self: center;
   flex: none;
   color: var(--shade-base-content-2);
-  font-size: var(--shade-body-s-size);
+  font-size: var(--shade-body-s-size, var(--shade-body-m-size));
   white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .settings-input-row { flex-wrap: wrap; }
+  .settings-input-row .mono { flex: 1 1 100%; }
 }
 textarea.settings-input {
   padding-top: var(--shade-space-s);
   padding-bottom: var(--shade-space-s);
   resize: vertical;
 }
+
+/* Account Preferences: Sound + Theme only (bare minimum). */
+.settings-theme-row{display:flex;align-items:center;justify-content:space-between;gap:var(--shade-space-m);min-height:var(--shade-space-6xl);padding:var(--shade-space-l) var(--shade-space-m)}
+.settings-theme-segmented{flex:1;min-width:min(320px,100%);max-width:420px}
+@media (max-width:480px){.settings-theme-row{align-items:stretch;flex-direction:column}.settings-theme-segmented{max-width:none}}
+
+/* Essential AI selectors: label left, quiet select right. Tokens only. */
+.ai-settings { display: flex; flex-direction: column; gap: var(--shade-space-m); }
+.ai-setting { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; gap: var(--shade-space-m); }
+.ai-setting > span { font-size: var(--shade-label-l-size); line-height: var(--shade-label-l-lh); font-weight: var(--shade-label-l-weight); color: var(--shade-base-content-2); }
+.ai-setting .shade-select, .ai-setting > div { min-width: 0; }
+.ai-setting-segmented { grid-template-columns: minmax(0, 1fr); gap: var(--shade-space-xs); }
+
+
+
+/* Connectors plug emoji (Shifat requested 🔌 over the monochrome mark):
+   exact 18px optical size beside 18px row icons, 20px in the rail. */
+.plug-icon { font-size: 18px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+.rail-icon.plug-icon { font-size: 20px; width: 20px; height: 20px; }
+/* MCP server guide: copyable link + config, Surface 2 + Radius L tokens. */
+.mcp-guide-url { flex: 1 1 auto !important; min-width: 0; white-space: normal; overflow-wrap: anywhere; word-break: break-all; font-size: var(--shade-body-m-size); color: var(--shade-base-content-1); }
+.mcp-guide-code { margin: 0; padding: var(--shade-space-m); background: var(--shade-base-surface-2); border-radius: var(--shade-radius-l); box-shadow: var(--shade-border-1px-content2); font-family: var(--shade-font-data); font-size: var(--shade-body-s-size); line-height: var(--shade-body-m-lh); color: var(--shade-base-content-1); white-space: pre-wrap; overflow-wrap: anywhere; }
