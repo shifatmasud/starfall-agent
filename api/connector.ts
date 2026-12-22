@@ -15,6 +15,9 @@ import {
 import { profileFor } from "./_profile.js";
 import { ownerOnlyResponse } from "./_owner.js";
 import { migrateUpsy, UPSY_SERVER_ID } from "./_upsy.js";
+import { buildMcpHeaders, validateCustomHeaders } from "../src/mcp-headers.ts";
+import { chooseServerTool, routeAndExecuteServer } from "./_dispatch.js";
+import { mcpCallServer } from "./_mcp-call.js";
 
 function isPrivateHost(host: string): boolean {
   const h = host.toLowerCase();
@@ -58,6 +61,9 @@ async function handler(req: Request): Promise<Response> {
       || parsed.username || parsed.password) {
       return json({ error: "connector link must be public https" }, 400);
     }
+    const headerError = body?.headers
+      ? validateCustomHeaders(String(body.headers)) : null;
+    if (headerError) return json({ error: headerError }, 400);
     const existing = ctx.profile.servers.find((s) => s.id === id);
     const server = {
       id,
@@ -65,14 +71,21 @@ async function handler(req: Request): Promise<Response> {
       url: target,
       // Empty token/headers on re-save keep the stored secret: the
       // browser no longer holds it after the first save.
-      tokenEnc: body?.token ? await encryptSecret(String(body.token)) : existing?.tokenEnc,
-      headersEnc: body?.headers ? await encryptSecret(String(body.headers)) : existing?.headersEnc,
+      tokenEnc: body?.clearAuth ? undefined
+        : body?.token ? await encryptSecret(String(body.token)) : existing?.tokenEnc,
+      headersEnc: body?.clearAuth || body?.clearHeaders ? undefined
+        : body?.headers ? await encryptSecret(String(body.headers)) : existing?.headersEnc,
       scopes: Array.isArray(body?.scopes) ? body.scopes.map(String) : existing?.scopes ?? ["read", "click"],
       paused: Boolean(body?.paused),
       tools: (Array.isArray(body?.tools) ? body.tools as Record<string, unknown>[] : existing?.tools ?? [])
         .slice(0, 200).map((t) => ({
           name: String(t.name ?? ""), description: String(t.description ?? "").slice(0, 300),
           scope: String(t.scope ?? "read"), allowed: t.allowed !== false,
+          // Schema kept server-side: background routing/planning
+          // needs it with the machine off.
+          inputSchema: (t.inputSchema && typeof t.inputSchema === "object"
+            && JSON.stringify(t.inputSchema).length <= 4000)
+            ? t.inputSchema as Record<string, unknown> : undefined,
         })),
     };
     ctx.profile.servers = [...ctx.profile.servers.filter((s) => s.id !== id), server];
@@ -86,6 +99,29 @@ async function handler(req: Request): Promise<Response> {
     ctx.profile.servers = ctx.profile.servers.filter((s) => s.id !== id);
     await writeProfile(ctx.vault, ctx.profile);
     return json({ ok: true });
+  }
+  if (req.method === "POST" && (action === "dispatch" || action === "choose")) {
+    // Full-server law: signed-in routing/discovery/execution here,
+    // never in the browser. Machine off changes nothing.
+    const body = await req.json().catch(() => null) as {
+      text?: string; suggestedTool?: string;
+      args?: Record<string, unknown>; confirmed?: boolean;
+    } | null;
+    const text = String(body?.text ?? "").slice(0, 2000).trim();
+    if (!text) return json({ error: "Say or type what to do first." }, 400);
+    const out = action === "choose"
+      ? await chooseServerTool(ctx.profile, text, {
+        call: mcpCallServer,
+        suggestedTool: body?.suggestedTool ? String(body.suggestedTool).slice(0, 120) : undefined,
+      })
+      : await routeAndExecuteServer(ctx.profile, text, {
+      call: mcpCallServer,
+      suggestedTool: body?.suggestedTool ? String(body.suggestedTool).slice(0, 120) : undefined,
+      args: (body?.args && typeof body.args === "object") ? body.args : undefined,
+      confirmed: body?.confirmed === true,
+    });
+    if (out.changed) await writeProfile(ctx.vault, ctx.profile);
+    return json({ ok: true, ...out, changed: undefined });
   }
   if (action) return json({ error: "unknown action" }, 400);
 
@@ -110,12 +146,8 @@ async function handler(req: Request): Promise<Response> {
   const contentType = req.headers.get("content-type");
   if (contentType) headers["Content-Type"] = contentType;
   const token = await decryptSecret(server.tokenEnc);
-  if (token) headers.Authorization = `Bearer ${token}`;
   const extra = await decryptSecret(server.headersEnc);
-  for (const line of extra.split("\n")) {
-    const i = line.indexOf(":");
-    if (i > 0) headers[line.slice(0, i).trim()] = line.slice(i + 1).trim();
-  }
+  Object.assign(headers, buildMcpHeaders(token, extra));
   for (const name of ["mcp-session-id", "mcp-protocol-version", "last-event-id"]) {
     const value = req.headers.get(name);
     if (value) headers[name] = value;

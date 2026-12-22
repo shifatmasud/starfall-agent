@@ -98,7 +98,7 @@ export async function fetchUpsyTools(accessToken: string) {
     const line = text.split("\n").find((l) => l.startsWith("data:"));
     return {
       parsed: JSON.parse(line ? line.slice(5) : text || "{}") as {
-        result?: { tools?: { name: string; description?: string }[] };
+        result?: { tools?: { name: string; description?: string; inputSchema?: Record<string, unknown> }[] };
       },
       session: res.headers.get("mcp-session-id") ?? session,
     };
@@ -114,6 +114,7 @@ export async function fetchUpsyTools(accessToken: string) {
     description: String(t.description ?? "").slice(0, 300),
     scope: inferScope(t.name),
     allowed: true,
+    inputSchema: t.inputSchema,
   }));
 }
 

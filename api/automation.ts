@@ -80,6 +80,9 @@ async function handler(req: Request): Promise<Response> {
       tools: (Array.isArray(s.tools) ? s.tools as Record<string, unknown>[] : []).slice(0, 200).map((t) => ({
         name: String(t.name ?? ""), description: String(t.description ?? "").slice(0, 300),
         scope: String(t.scope ?? "read"), allowed: t.allowed !== false,
+        inputSchema: (t.inputSchema && typeof t.inputSchema === "object"
+          && JSON.stringify(t.inputSchema).length <= 4000)
+          ? t.inputSchema as Record<string, unknown> : undefined,
         })),
       };
     }));

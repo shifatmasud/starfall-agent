@@ -170,18 +170,30 @@ export async function syncAutomationFromAccount(sub: string, account: AccountDat
     // survive every sync (dropping it made Upsy never connect).
     servers: [
       ...((account.connectors ?? []).some((c) => !c.deleted && c.url)
-        ? (account.connectors ?? [])
+        ? await Promise.all((account.connectors ?? [])
           .filter((c) => !c.deleted && c.url
             && String(c.id) !== UPSY_SERVER_ID && String(c.id) !== "upsy-mcp")
-          .map((c) => ({
-            id: String(c.id), name: String(c.name ?? "Connector"), url: String(c.url),
-            token: String(c.token ?? ""), headers: String(c.headers ?? ""),
-            scopes: (c.scopes as string[]) ?? [], paused: Boolean(c.paused),
-            tools: (c.tools as never[]) ?? [],
+          .map(async (c) => {
+            const prior = existing?.servers.find((x) => x.id === String(c.id));
+            return {
+              id: String(c.id), name: String(c.name ?? "Connector"), url: String(c.url),
+              // Root-cause fix: browser strips secrets after server
+              // save, so empty incoming token/headers must PRESERVE
+              // the stored encrypted credential, never wipe it.
+              // (Plaintext token/headers fields here also meant cron
+              // read tokenEnc=undefined and header auth silently died.)
+              tokenEnc: c.token
+                ? await encryptSecret(String(c.token)) : prior?.tokenEnc,
+              headersEnc: c.headers
+                ? await encryptSecret(String(c.headers)) : prior?.headersEnc,
+              scopes: (c.scopes as string[]) ?? [], paused: Boolean(c.paused),
+              tools: (c.tools as never[]) ?? [],
+            };
           }))
         : (existing?.servers ?? []).filter((s) => s.id !== UPSY_SERVER_ID)),
       ...(existing?.servers.filter((s) => s.id === UPSY_SERVER_ID) ?? []),
     ],
+    nestedCache: existing?.nestedCache,
     pushSubscription: existing?.pushSubscription ?? null,
     byokEnc: existing?.byokEnc ?? null,
     keyOvernight: existing?.keyOvernight,
@@ -191,9 +203,13 @@ export async function syncAutomationFromAccount(sub: string, account: AccountDat
     history: existing?.history ?? [],
     runs: existing?.runs ?? {},
     confirmQueue: existing?.confirmQueue ?? [],
-    updatedAt: Date.now(),
+    updatedAt: existing?.updatedAt ?? Date.now(),
   };
-  await writeProfile(vault, profile);
+  // Write-amplification guard: identical profile = no Blob write.
+  if (!existing || JSON.stringify({ ...profile, updatedAt: 0 })
+    !== JSON.stringify({ ...existing, updatedAt: 0 })) {
+    await writeProfile(vault, profile);
+  }
   return profile;
 }
 
@@ -351,6 +367,7 @@ export function sanitizeAccountInput(
       proxyUrl: String(c.proxyUrl ?? "").slice(0, 500),
       scopes: Array.isArray(c.scopes) ? c.scopes.slice(0, 10) : [],
       paused: Boolean(c.paused), tools: Array.isArray(c.tools) ? c.tools.slice(0, 200) : [],
+      serverSide: Boolean(c.serverSide),
       note: String(c.note ?? "").slice(0, 300),
       updatedAt: Number(c.updatedAt ?? 0), deleted: Boolean(c.deleted),
       deviceId: String(c.deviceId ?? "").slice(0, 80),

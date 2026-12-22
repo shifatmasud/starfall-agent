@@ -61,8 +61,14 @@ export default async function handler(req: Request): Promise<Response> {
     const v = req.headers.get(name);
     if (v) headers.set(name, v);
   }
+  let forwarded = 0;
   req.headers.forEach((v, name) => {
-    if (name.startsWith("x-starfall-h-")) headers.set(name.slice("x-starfall-h-".length), v);
+    if (!name.startsWith("x-starfall-h-")) return;
+    const real = name.slice("x-starfall-h-".length);
+    // Never let a guest connector set framing/host headers upstream.
+    if (/^(host|content-length|connection|transfer-encoding|cookie)$/.test(real)) return;
+    if (++forwarded > 20 || v.length > 2000) return;
+    headers.set(real, v);
   });
 
   let body: string | undefined;

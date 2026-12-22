@@ -28,7 +28,10 @@ export interface CloudServer {
   id: string; name: string; url: string;
   tokenEnc?: string; headersEnc?: string;
   scopes: string[]; paused: boolean;
-  tools: { name: string; description: string; scope: string; allowed: boolean }[];
+  tools: {
+    name: string; description: string; scope: string; allowed: boolean;
+    inputSchema?: Record<string, unknown>;
+  }[];
 }
 export interface UpsyGrant {
   clientId: string;
@@ -56,6 +59,14 @@ export interface CloudProfile {
   ownerLogin?: string;
   ownerSub?: string;
   upsy?: UpsyGrant;
+  /** Server nested-discovery cache (metadata only, no secrets). */
+  nestedCache?: {
+    at: number; catalog: string;
+    tools: {
+      app: string; appName: string; name: string;
+      description: string; inputSchema: Record<string, unknown>;
+    }[];
+  };
   /** Legacy name for the same grant; migrated to `upsy` on first read. */
   upsyCloud?: UpsyGrant;
   updatedAt: number;
@@ -80,11 +91,15 @@ export async function resolveVault(req: Request): Promise<{ vault: string; auth:
   return { vault, auth };
 }
 
-async function aesKey(): Promise<CryptoKey> {
+// Bottleneck destroyed: key derivation ran on EVERY encrypt/decrypt
+// (connector proxy decrypted token+headers per JSON-RPC request).
+let aesKeyPromise: Promise<CryptoKey> | null = null;
+const keyCache = () => (aesKeyPromise ??= (async () => {
   const secret = serverSecret() || "";
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`starfall-cloud:${secret}`));
   return crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
-}
+})());
+const aesKey = keyCache;
 const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const unb64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
@@ -105,14 +120,27 @@ export async function decryptSecret(stored: string | undefined | null): Promise<
   } catch { return ""; }
 }
 
+// Brief per-instance profile cache: one MCP session is 4 JSON-RPC
+// requests (initialize/initialized/list/call) and each used to pay a
+// whole-profile Blob read. 2s TTL, invalidated on write/delete in
+// this instance; pause/revoke lands within 2s everywhere.
+const profileCache = new Map<string, { at: number; profile: CloudProfile }>();
 export async function readProfile(vault: string): Promise<CloudProfile | null> {
+  const cached = profileCache.get(vault);
+  if (cached && Date.now() - cached.at < 2_000) {
+    return structuredClone(cached.profile);
+  }
   try {
     const result = await get(`automation/${vault}.json`, { access: "private" });
     if (!result || result.statusCode !== 200 || !result.stream) return null;
-    return JSON.parse(await new Response(result.stream).text()) as CloudProfile;
+    const profile = JSON.parse(
+      await new Response(result.stream).text()) as CloudProfile;
+    profileCache.set(vault, { at: Date.now(), profile: structuredClone(profile) });
+    return profile;
   } catch { return null; }
 }
 export async function writeProfile(vault: string, profile: CloudProfile): Promise<void> {
+  profileCache.delete(vault);
   profile.updatedAt = Date.now();
   profile.history = profile.history.slice(-100);
   await put(`automation/${vault}.json`, JSON.stringify(profile), {
@@ -121,17 +149,19 @@ export async function writeProfile(vault: string, profile: CloudProfile): Promis
   });
 }
 export async function deleteProfile(vault: string): Promise<void> {
+  profileCache.delete(vault);
   await del(`automation/${vault}.json`);
 }
 export async function listProfiles(): Promise<{ vault: string; profile: CloudProfile }[]> {
   const { blobs } = await list({ prefix: "automation/", limit: 1000 });
-  const out: { vault: string; profile: CloudProfile }[] = [];
-  for (const blob of blobs) {
+  // Parallel bounded: sequential reads made cron O(profiles x Blob RTT).
+  const { mapPool } = await import("../src/pool.ts");
+  const rows = await mapPool(blobs, 8, async (blob) => {
     const vault = blob.pathname.replace("automation/", "").replace(".json", "");
     const profile = await readProfile(vault);
-    if (profile) out.push({ vault, profile });
-  }
-  return out;
+    return profile ? { vault, profile } : null;
+  });
+  return rows.filter((r): r is { vault: string; profile: CloudProfile } => Boolean(r));
 }
 export function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

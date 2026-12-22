@@ -97,7 +97,7 @@ async function handler(req: Request): Promise<Response> {
 
   if (url.searchParams.get("action") === "live-token") {
     const key = await decryptSecret(ctx.profile.byokEnc);
-    if (!key) return json({ error: "no AI key saved on the server yet" }, 400);
+    if (!key) return json({ error: "No AI key saved on the server yet. Add it in Settings; typing still works." }, 400);
     const now = Date.now();
     try {
       const res = await fetch(`${GOOGLE}/auth_tokens`, {
@@ -112,7 +112,7 @@ async function handler(req: Request): Promise<Response> {
       });
       const data = await res.json().catch(() => null) as { name?: string } | null;
       if (!res.ok || !data?.name) {
-        return json({ error: "Google did not mint a voice token. Check the AI key." }, 502);
+        return json({ error: `Google did not mint a voice token (HTTP ${res.status}). Check the AI key in Settings; typing still works.` }, 502);
       }
       return json({ token: data.name });
     } catch {
