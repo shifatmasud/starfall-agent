@@ -15,11 +15,15 @@ import {
 import { profileFor } from "./_profile.js";
 import { ownerOnlyResponse } from "./_owner.js";
 import { decryptSecret } from "./_cloud.js";
+import { POST as decidePost } from "./_decide.js";
 
 const GOOGLE = "https://generativelanguage.googleapis.com/v1beta";
 
 async function handler(req: Request): Promise<Response> {
   const url = new URL(req.url);
+  // /api/decide rewrites here (?__route=decide): Decision 2 already reads
+  // the key stored by this endpoint, and Hobby allows 12 functions max.
+  if (url.searchParams.get("__route") === "decide") return decidePost(req);
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
     return json({ error: "server not configured" }, 503);
   }

@@ -10,8 +10,14 @@
 // during a user task, Shifat hard rule 2026-12-22 01:28 Dhaka).
 import { list } from "@vercel/blob";
 import { provisionComputerTemplate } from "./computer.js";
+import { GET as runGet, POST as runPost } from "./cron/_run.js";
 
 async function handler(req: Request): Promise<Response> {
+  // /api/cron/run rewrites here (?__route=run): one cron function total,
+  // Vercel Hobby allows at most 12 Serverless Functions per deployment.
+  if (new URL(req.url).searchParams.get("__route") === "run") {
+    return req.method === "POST" ? runPost(req) : runGet(req);
+  }
   const cronSecret = process.env.CRON_SECRET;
   if (cronSecret && req.headers.get("authorization") !== `Bearer ${cronSecret}`) {
     return new Response(JSON.stringify({ error: "unauthorized" }), {
@@ -46,4 +52,5 @@ async function handler(req: Request): Promise<Response> {
 }
 
 export const GET = handler;
+export const POST = handler;
 
