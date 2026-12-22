@@ -307,3 +307,8 @@ Ongoing-status Thinking Orb adapted from
 (Libraries.dev), MIT licensed, with Shade-DS ink/theme/reduced-motion
 adaptation. Design system:
 [Shade-DS](https://github.com/shifatmasud/Shade-DS).
+
+## Deployment
+
+Pushes to `main` auto-deploy both Cloudflare Workers via Workers Builds: `starfall` (owner home) and `starfall-entry` (entry).
+
