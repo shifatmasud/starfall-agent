@@ -304,9 +304,13 @@ explicitly turn it off.
 
 Starfall remembers what helps: profile, preferences, routines, people,
 places, approved summaries, corrections. See, edit, forget, export or
-import anytime. Secrets are refused. The chat thread persists per account in the same
-Vercel vault and auto-syncs across devices; New chat clears it
-everywhere.
+import anytime. Secrets are refused. Chats persist per account in the same
+Vercel vault and auto-sync across devices. The sidebar is familiar:
+New chat starts fresh, past chats stay in Recents grouped by time,
+search finds them by title or message, opening one continues it, and
+deleting one removes it everywhere. Guests keep chats on this device
+only until sign-in adopts them. Models read memories first, then the
+open chat, plus only relevant past-chat snippets.
 
 Honest encryption trade-off: account memory is AES-GCM encrypted at
 rest in the private Vercel Blob store with a server key
@@ -322,8 +326,18 @@ union. The optional sync code adds a separate end-to-end
 encrypted copy (`/api/memory` ciphertext) only your devices can read,
 and joins devices without an account. Optional extra sync through
 your own MCP memory server. Local IndexedDB cache keeps recall
-instant/offline. Before each Live session a compact summary joins the
-voice context; background optimization dedupes and ranks memories.
+instant/offline. Background optimization dedupes and ranks memories.
+
+**Memory-first law (2026-12-22):** every model reads saved memories
+first, then the chat thread, then the current request — Gemini Live
+voice, typed text, Decision background classification, and
+scheduled/background agents alike. One assembler
+(`src/context-assembly.ts`) retrieves relevant memories
+(corrections/profile/preferences first, capped, secrets stripped),
+then the newest thread window with exchanges kept whole. Signed-in
+assembly runs server-side from the account vault; guest/demo uses
+the same order over device-local memory. The familiar persistent
+thread stays visible and re-readable, Shade-DS styled.
 
 ## Scheduling + 24/7 cloud automation
 

@@ -20,6 +20,17 @@ prefilled `Authorization: Bearer` key, arbitrary custom headers
 Keys/headers encrypted in the profile store, never returned,
 logged or indexed.
 
+**Memory-first context law (2026-12-22):** any model must read
+memories first on the chat thread. `src/context-assembly.ts` is the
+one assembler for Live voice, flash text, Decision background and
+scheduled/background agents: relevant saved memories (corrections
+win, relevance/importance/recency, capped, secrets/private URLs
+stripped) → newest thread window (exchanges atomic, clear markers
+honoured) → current request last. Stable prefix (law + memories)
+is cacheable; dynamic thread goes last. Signed-in text/Decision/
+cron/dispatch assemble server-side from the account vault and
+ignore client-sent context; Live setup and guest demo use the same
+assembler over the device copy. No duplicate memory system.
 **Live vs planned:** this file describes the repository. Hosted live
 follows `main` only after deployment + live verification; do not call
 in-repo/planned work live before that proof.
@@ -57,9 +68,12 @@ New code goes in the module that owns the concern — never grow App.tsx.
   (dedupe/cap/classify; Activity history stays complete, progress and
   conversation never pop up) · `src/components/ToastStack.tsx` render
 - `src/storage-keys.ts` every localStorage key (values frozen forever)
-- `src/thread.ts` persistent chat thread per account (Vercel account
-  vault + per-login local cache, tombstone/clear-marker merge, secrets
-  refused) · `scripts/test-thread.mjs` mocks
+- `src/thread.ts` persistent chats per account: every message carries
+  chatId, sessions derived for sidebar Recents/search/open/delete,
+  active chat syncs last-write-wins, Vercel account vault + per-login
+  local cache, tombstone/chat-delete/legacy-clear merge, secrets
+  refused, relevant past-chat snippets for memory-first context ·
+  `scripts/test-thread.mjs` mocks
 - `src/edge.ts` edge cases: connectivity notices, stale-chunk crash
   recovery (one guarded auto-reload), plain-words errors, storage
   that never throws · `src/components/ErrorBoundary.tsx` calm crash
@@ -78,7 +92,7 @@ New code goes in the module that owns the concern — never grow App.tsx.
   tab/browser stops Live. SW reload defers while Live is active.
 - `src/mcp.ts` remote MCP client · `src/mcp-oauth.ts` OAuth + refresh · `src/mcp-headers.ts` Bearer/custom headers · `src/pool.ts` bounded fanout
 - `api/_dispatch.ts` server routing/discovery/execution core · `api/_mcp-call.ts` server MCP executor (header injection)
-- `src/memory.ts` memory/schedules/cloud · `src/memory-optimizer.ts` background dedupe/importance (Decision only ambiguous pairs) · `src/voice-ready.ts` voice tap-only/text routing · `src/upsy-apps.ts` nested Upsy app discovery · `src/schedule.ts` recurrence
+- `src/context-assembly.ts` memory-first context (all model lanes) · `src/memory.ts` memory/schedules/cloud · `src/memory-optimizer.ts` background dedupe/importance (Decision only ambiguous pairs) · `src/voice-ready.ts` voice tap-only/text routing · `src/upsy-apps.ts` nested Upsy app discovery · `src/schedule.ts` recurrence
 - `src/auto-sync.ts` 24/7 sync queue · `src/byok.ts` encrypted vault
 - `src/attachments.ts` files · `src/pwa.ts` SW/install · `src/ui-sounds.ts`
 
