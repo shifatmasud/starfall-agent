@@ -83,26 +83,72 @@ function stemSet(text: string): Set<string> {
 const READ_VERBS = new Set(["search", "find", "list", "show", "read", "check", "get", "look", "open", "screenshot"]);
 const WRITE_VERBS = new Set(["send", "create", "delete", "remove", "reply", "post", "pay", "buy", "update", "write", "type"]);
 
-export function scoreRoutedTool(
-  tool: IndexedTool,
-  intent: string,
-  suggestedTool?: string,
-): number {
-  const lower = intent.toLowerCase();
+// Bottleneck destroyed (2026-12-22): intent sets were rebuilt for
+// every tool and tool stems re-derived per route — 500 tools cost
+// ~8ms here and far more on a weak phone. Intent context is built
+// once per route; tool metadata is cached per candidate object.
+interface IntentContext {
+  lower: string;
+  intentWords: string[];
+  intentStems: Set<string>;
+  expanded: Set<string>;
+  intentRead: boolean;
+  intentWrite: boolean;
+}
+function intentContext(intent: string): IntentContext {
   const intentWords = words(intent);
   const intentStems = new Set(intentWords.map(stem));
   const expanded = new Set(intentStems);
   for (const w of intentStems) {
     for (const synonym of SYNONYMS[w] ?? []) expanded.add(stem(synonym));
   }
-  const toolWords = tool.tool.split(/[^a-zA-Z0-9]+/).filter(Boolean)
-    .map((w) => w.toLowerCase());
-  const toolStems = new Set(toolWords.map(stem));
-  const serverStems = stemSet(tool.serverName);
-  const descStems = stemSet(tool.description ?? "");
-  const argNames = Object.keys(
-    (tool.inputSchema?.properties as Record<string, unknown> | undefined) ?? {}).join(" ");
-  const args = argNames.toLowerCase();
+  return {
+    lower: intent.toLowerCase(),
+    intentWords,
+    intentStems,
+    expanded,
+    intentRead: [...intentStems].some((w) => READ_VERBS.has(w)),
+    intentWrite: [...intentStems].some((w) => WRITE_VERBS.has(w)),
+  };
+}
+interface ToolMeta {
+  toolStems: Set<string>;
+  serverStems: Set<string>;
+  descStems: Set<string>;
+  desc: string;
+  args: string;
+  toolRead: boolean;
+  toolWrite: boolean;
+}
+const toolMetaCache = new WeakMap<IndexedTool, ToolMeta>();
+function toolMeta(tool: IndexedTool): ToolMeta {
+  let meta = toolMetaCache.get(tool);
+  if (meta) return meta;
+  const toolStems = new Set(
+    tool.tool.split(/[^a-zA-Z0-9]+/).filter(Boolean).map((w) => stem(w)));
+  meta = {
+    toolStems,
+    serverStems: stemSet(tool.serverName),
+    descStems: stemSet(tool.description ?? ""),
+    desc: (tool.description ?? "").toLowerCase(),
+    args: Object.keys(
+      (tool.inputSchema?.properties as Record<string, unknown> | undefined) ?? {},
+    ).join(" ").toLowerCase(),
+    toolRead: [...toolStems].some((w) => READ_VERBS.has(w)),
+    toolWrite: [...toolStems].some((w) => WRITE_VERBS.has(w)),
+  };
+  toolMetaCache.set(tool, meta);
+  return meta;
+}
+
+export function scoreRoutedTool(
+  tool: IndexedTool,
+  intent: string,
+  suggestedTool?: string,
+  ctx: IntentContext = intentContext(intent),
+): number {
+  const { lower, intentWords, intentStems, expanded } = ctx;
+  const { toolStems, serverStems, descStems, desc, args } = toolMeta(tool);
 
   let score = 0;
   if (suggestedTool && (tool.tool === suggestedTool
@@ -128,7 +174,6 @@ export function scoreRoutedTool(
     if (descStems.has(w) && !toolStems.has(w)) score += 2;
   }
   // Adjacent phrase in the description ("current weather", "phone screen").
-  const desc = (tool.description ?? "").toLowerCase();
   for (let i = 0; i + 1 < intentWords.length; i += 1) {
     if (desc.includes(`${intentWords[i]} ${intentWords[i + 1]}`)) score += 4;
   }
@@ -139,10 +184,8 @@ export function scoreRoutedTool(
 
   // Verb fit: a read request must not route to a send/delete tool and
   // a write request must not route to a search/list tool.
-  const intentRead = [...intentStems].some((w) => READ_VERBS.has(w));
-  const intentWrite = [...intentStems].some((w) => WRITE_VERBS.has(w));
-  const toolRead = [...toolStems].some((w) => READ_VERBS.has(w));
-  const toolWrite = [...toolStems].some((w) => WRITE_VERBS.has(w));
+  const { intentRead, intentWrite } = ctx;
+  const { toolRead, toolWrite } = toolMeta(tool);
   if (intentRead && !intentWrite && toolWrite && !toolRead) score -= 8;
   if (intentWrite && !intentRead && toolRead && !toolWrite) score -= 8;
 
@@ -185,11 +228,12 @@ export function rankTools<T extends IndexedTool>(
   intent: string,
   suggestedTool?: string,
 ): RankedTool<T>[] {
+  const ctx = intentContext(intent);
   return tools
     .map((tool, i) => ({
       tool,
       i,
-      score: scoreRoutedTool(tool, intent, suggestedTool),
+      score: scoreRoutedTool(tool, intent, suggestedTool, ctx),
       card: "",
     }))
     .sort((a, b) => b.score - a.score || a.i - b.i)

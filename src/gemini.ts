@@ -62,16 +62,24 @@ export async function removeServerKey(): Promise<void> {
     .catch(() => undefined);
 }
 
-/** Single-use Live voice token minted on the server from the stored key. */
-export async function fetchLiveToken(): Promise<string | null> {
+/** Single-use Live voice token minted on the server from the stored key.
+ *  Bounded: a hung token fetch used to leave voice silently not
+ *  connecting forever (2026-12-22). Plain error, never the token/key. */
+export async function fetchLiveToken(): Promise<
+  { token: string } | { error: string }
+> {
   try {
-    const res = await fetch("/api/gemini?action=live-token", {
+    const res = await fetchWithTimeout("/api/gemini?action=live-token", {
       method: "POST", credentials: "same-origin",
-    });
-    if (!res.ok) return null;
-    const data = await res.json() as { token?: string };
-    return data.token ?? null;
-  } catch { return null; }
+    }, 8_000);
+    const data = await res.json().catch(() => null) as
+      { token?: string; error?: string } | null;
+    if (res.ok && data?.token) return { token: data.token };
+    return { error: data?.error
+      ?? "Voice could not connect. Tap the voice button to try again; typing still works." };
+  } catch {
+    return { error: "Voice could not connect. Check your connection, then tap the voice button again; typing still works." };
+  }
 }
 
 const GOOGLE = "https://generativelanguage.googleapis.com/v1beta";

@@ -3,16 +3,16 @@
 // RFC 7591 dynamic client registration + PKCE (S256) + RFC 8707 resource +
 // RFC 9207 issuer verification.
 // Tokens and client IDs are stored encrypted on-device via src/byok.ts.
-import { saveSecret, loadSecret, removeSecret } from "./byok";
+import { saveSecret, loadSecret, removeSecret } from "./byok.ts";
 import {
   browserStorages, clearPendingOAuth, loadPendingOAuth, savePendingOAuth,
-} from "./oauth-pending";
+} from "./oauth-pending.ts";
 import {
   clearOAuthRefresh, loadOAuthMeta, oauthExpiryMs,
   refreshOAuthToken as refreshWithVault, saveOAuthRefresh,
-} from "./oauth-refresh";
+} from "./oauth-refresh.ts";
 
-export { shouldRefreshOAuth } from "./oauth-refresh";
+export { shouldRefreshOAuth } from "./oauth-refresh.ts";
 
 const vaultDeps = { load: loadSecret, save: saveSecret, remove: removeSecret };
 
@@ -28,103 +28,12 @@ export const clearOAuthTokens = (serverId: string) =>
 export const oauthExpiresAt = async (serverId: string) =>
   (await loadOAuthMeta(serverId, vaultDeps))?.expiresAt ?? null;
 
-export const UPSY_CONNECT_URL = "https://upsy.ai/connect";
-export const UPSY_ISSUER = "https://upsy.ai";
-export const UPSY_AUTHORIZATION_ENDPOINT = "https://upsy.ai/oauth/authorize";
-export const UPSY_TOKEN_ENDPOINT = "https://upsy.ai/api/oauth/token";
-export const UPSY_REGISTRATION_ENDPOINT = "https://upsy.ai/api/oauth/register";
-
-export interface OAuthDiscovery {
-  authorizationEndpoint: string;
-  tokenEndpoint: string;
-  registrationEndpoint?: string;
-  issuer: string;
-  resource: string;
-  scopesSupported?: string[];
-}
-
-/** Fetch with a hard deadline: a weak phone network must fail plainly, never hang. */
-async function fetchWithDeadline(url: string, init: RequestInit, ms: number): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), ms);
-  try {
-    return await fetch(url, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function fetchJson(url: string): Promise<Record<string, unknown> | null> {
-  try {
-    const res = await fetchWithDeadline(url, { headers: { Accept: "application/json" } }, 8_000);
-    if (!res.ok) return null;
-    return (await res.json()) as Record<string, unknown>;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * MCP OAuth discovery per https://upsy.ai/guides/mcp-oauth:
- * 1) Try /.well-known/oauth-protected-resource/<path>, then root.
- * 2) Try /.well-known/oauth-authorization-server, then /.well-known/openid-configuration.
- * 3) Verify issuer matches and PKCE S256 is supported.
- */
-export async function discoverOAuth(serverUrl: string): Promise<OAuthDiscovery | null> {
-  const parsed = new URL(serverUrl);
-  const origin = parsed.origin;
-  const path = parsed.pathname.replace(/^\/+/, "");
-
-  const resourceMeta =
-    (path ? await fetchJson(`${origin}/.well-known/oauth-protected-resource/${path}`) : null) ??
-    (await fetchJson(`${origin}/.well-known/oauth-protected-resource`));
-
-  const canonicalResource =
-    typeof resourceMeta?.resource === "string" ? resourceMeta.resource : serverUrl;
-  const authServers = (resourceMeta?.authorization_servers as string[] | undefined) ?? [origin];
-
-  for (const rawIssuer of authServers) {
-    const issuer = rawIssuer.replace(/\/$/, "");
-    const meta =
-      (await fetchJson(`${issuer}/.well-known/oauth-authorization-server`)) ??
-      (await fetchJson(`${issuer}/.well-known/openid-configuration`));
-
-    if (meta?.authorization_endpoint && meta?.token_endpoint) {
-      const methods = meta.code_challenge_methods_supported as string[] | undefined;
-      if (methods && !methods.includes("S256")) {
-        throw new Error("Authorization server does not advertise PKCE S256 support.");
-      }
-      if (typeof meta.issuer === "string" && meta.issuer.replace(/\/$/, "") !== issuer) {
-        throw new Error("Authorization server metadata issuer mismatch.");
-      }
-      return {
-        authorizationEndpoint: String(meta.authorization_endpoint),
-        tokenEndpoint: String(meta.token_endpoint),
-        registrationEndpoint: meta.registration_endpoint
-          ? String(meta.registration_endpoint)
-          : undefined,
-        issuer,
-        resource: canonicalResource,
-        scopesSupported: Array.isArray(resourceMeta?.scopes_supported)
-          ? (resourceMeta.scopes_supported as string[])
-          : undefined,
-      };
-    }
-  }
-
-  // Fallback to documented public Upsy OAuth 2.1 endpoints if CORS blocks metadata discovery
-  if (serverUrl.replace(/\/$/, "") === UPSY_CONNECT_URL) {
-    return {
-      authorizationEndpoint: UPSY_AUTHORIZATION_ENDPOINT,
-      tokenEndpoint: UPSY_TOKEN_ENDPOINT,
-      registrationEndpoint: UPSY_REGISTRATION_ENDPOINT,
-      issuer: UPSY_ISSUER,
-      resource: UPSY_CONNECT_URL,
-    };
-  }
-
-  return null;
-}
+export {
+  UPSY_CONNECT_URL, UPSY_ISSUER, UPSY_AUTHORIZATION_ENDPOINT,
+  UPSY_TOKEN_ENDPOINT, UPSY_REGISTRATION_ENDPOINT,
+  discoverOAuth, type OAuthDiscovery,
+} from "./oauth-discovery.ts";
+import { discoverOAuth, fetchWithDeadline } from "./oauth-discovery.ts";
 
 const b64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes))
@@ -137,7 +46,7 @@ export async function startOAuth(serverId: string, serverUrl: string): Promise<v
   const discovery = await discoverOAuth(serverUrl);
   if (!discovery) {
     throw new Error(
-      "This connector does not support browser sign-in. Use an API key in More options instead.",
+      "This connector does not support OAuth sign-in. Paste your key in the Authorization: Bearer field instead.",
     );
   }
 

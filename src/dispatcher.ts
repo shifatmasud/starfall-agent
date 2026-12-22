@@ -17,8 +17,8 @@ import {
 import { assessRoute } from "./tool-router.ts";
 import { schemaSummary } from "./tool-args.ts";
 import {
-  nestedDestructive, parseNestedTools, parseUpsyApps, relevantUpsyApps,
-  type UpsyApp,
+  isPhoneIntent, nestedDestructive, parseNestedTools, parseUpsyApps,
+  relevantUpsyApps, type UpsyApp,
 } from "./upsy-apps.ts";
 import {
   candidateId, dedupeCandidates, withCandidateId,
@@ -430,12 +430,23 @@ export class Dispatcher {
       intent.suggestedTool = exact.action;
       intent.args = { ...exact.args, ...(intent.args ?? {}) };
     }
-    await this.discoverNested(intent);
-    const candidates = dedupeCandidates([
+    const knownCandidates = () => dedupeCandidates([
       ...this.allCandidates().filter((c) => c.tool !== "app_tools" && c.tool !== "app_call"),
       ...this.internalCandidates(),
     ]);
-    return assessRoute(candidates, intent.text, intent.suggestedTool);
+    // Bottleneck destroyed (2026-12-22): discovery used to run in
+    // series before EVERY route, so a clear custom/top-level winner
+    // waited on Upsy app expansion. Route known tools first; only
+    // discover when the route is not clear or the words point inside
+    // a Upsy app (phone, named app, unknown suggested tool).
+    const known = assessRoute(knownCandidates(), intent.text, intent.suggestedTool);
+    const nestedSignal = isPhoneIntent(intent.text, intent.suggestedTool)
+      || /\b(upsy|github|gmail|slack|telegram|linkedin|notion|vercel|supabase|neon|google drive|google calendar|custom tool|connected app)\b/i
+        .test(intent.text)
+      || Boolean(intent.suggestedTool && !this.findCandidate(intent.suggestedTool));
+    if (known.kind === "clear" && !nestedSignal) return known;
+    await this.discoverNested(intent);
+    return assessRoute(knownCandidates(), intent.text, intent.suggestedTool);
   }
 
   private clarifyFor(ranked: { tool: DispatchCandidate; score: number }[]): string {

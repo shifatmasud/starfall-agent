@@ -86,7 +86,7 @@ export function voiceStartErrorMessage(error: unknown): string {
     return "Voice could not start. No microphone was found on this device.";
   }
   if (/took too long|timed out|timeout/i.test(message) || name === "TimeoutError") {
-    return "Voice took too long to start. It will retry by itself; typing still works.";
+    return "Voice took too long to start. Tap the voice button to try again; typing still works.";
   }
   if (/connection|network|closed while connecting|websocket/i.test(message)) {
     return "Voice could not connect. Check your connection; typing still works.";

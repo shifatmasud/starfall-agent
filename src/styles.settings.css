@@ -447,3 +447,17 @@
   color: var(--shade-base-content-2);
   font-weight: var(--shade-label-m-weight);
 }
+
+/* Prefilled Authorization: Bearer header label beside the key field. */
+.settings-input-row .mono {
+  align-self: center;
+  flex: none;
+  color: var(--shade-base-content-2);
+  font-size: var(--shade-body-s-size, var(--shade-body-m-size));
+  white-space: nowrap;
+}
+textarea.settings-input {
+  padding-top: var(--shade-space-s);
+  padding-bottom: var(--shade-space-s);
+  resize: vertical;
+}

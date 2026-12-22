@@ -1,6 +1,10 @@
 // Unified connectors (Shifat 2026-12-21): Upsy + pods are the only
 // defaults, listed with instructions + links. No other preset connectors.
 // Anything else is a custom connector the person adds by link.
+// Remote MCP servers only (Shifat, 2026-12-22 09:38 Dhaka: "No need
+// local connectors. Only remote mcp servers. No local mcp") — every
+// connector is a public HTTPS MCP server reached from Starfall's
+// server: OAuth or Authorization: Bearer / custom headers.
 //
 // Upsy is ONE server-side connector, zero split (Shifat 2026-12-21
 // 22:37 Dhaka: "It should be same server. No need extra cloud. No need
@@ -52,7 +56,7 @@ export const DEFAULT_CONNECTORS: ConnectorCatalogEntry[] = [
     cloud: "device",
     instructions: [
       "Install DroidPod on your Android phone and turn it on.",
-      "Copy its connector link, paste it here, then tap Connect.",
+      "Copy its remote connector link (https://…), paste it here, then tap Connect.",
       "Starfall asks before anything risky on your phone.",
     ],
     links: [{ label: "DroidPod on GitHub", url: "https://github.com/HyunSeob/droidpod" }],
@@ -64,7 +68,7 @@ export const DEFAULT_CONNECTORS: ConnectorCatalogEntry[] = [
     cloud: "device",
     instructions: [
       "Install WinPod on your Windows computer and turn it on.",
-      "Copy its connector link, paste it here, then tap Connect.",
+      "Copy its remote connector link (https://…), paste it here, then tap Connect.",
       "You can pause or revoke it any time, here or in WinPod.",
     ],
     links: [{ label: "WinPod on GitHub", url: "https://github.com/shifatmasud/winpod" }],
@@ -76,7 +80,7 @@ export const DEFAULT_CONNECTORS: ConnectorCatalogEntry[] = [
     cloud: "device",
     instructions: [
       "Install the BrowserPod extension and turn it on.",
-      "Copy its connector link, paste it here, then tap Connect.",
+      "Copy its remote connector link (https://…), paste it here, then tap Connect.",
       "Starfall asks before sending or deleting anything.",
     ],
     links: [
@@ -168,3 +172,23 @@ export function isCloudUploadable(server: { id: string; url: string; token?: str
   if (server.id === "upsy-mcp") return false;
   return Boolean(server.url);
 }
+
+/** Remote-only law: public HTTPS MCP servers, never localhost/private. */
+export function remoteMcpUrlError(raw: string): string | null {
+  let url: URL;
+  try { url = new URL(raw.trim()); } catch {
+    return "That link does not look right. Paste the remote MCP server link (https://…).";
+  }
+  const host = url.hostname.toLowerCase();
+  const privateHost = host === "localhost" || host.endsWith(".local")
+    || host.endsWith(".internal") || host.includes(":")
+    || /^\d+\.\d+\.\d+\.\d+$/.test(host);
+  if (url.protocol !== "https:" || privateHost) {
+    return "Remote MCP servers only — use a public https:// link. Local connectors are not supported.";
+  }
+  if (url.username || url.password) {
+    return "Remove the username/password from the link; use the Authorization: Bearer field instead.";
+  }
+  return null;
+}
+export const isRemoteMcpUrl = (raw: string) => remoteMcpUrlError(raw) === null;

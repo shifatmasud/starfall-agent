@@ -55,7 +55,7 @@ import {
   textReply,
 } from "./gemini";
 import {
-  decideVoiceAutoStart, readMicPermission, textSendRoute, VOICE_READY_COPY,
+  textSendRoute,
 } from "./voice-ready";
 import {
   LiveSession, buildLiveDeclarations, LIVE_VOICES,
@@ -120,10 +120,12 @@ import {
 } from "./toasts";
 import { connectivityNotice, voiceStartErrorMessage } from "./edge";
 import {
-  catalogForServer, cloudLabel, isCloudUploadable, unifyServers,
+  catalogForServer, cloudLabel, isCloudUploadable, remoteMcpUrlError, unifyServers,
   UPSY_CONNECT_PATH, UPSY_DISCONNECT_PATH, UPSY_MCP_URL, UPSY_STATUS_PATH,
 } from "./connectors";
 import { parseRoute, routeHash, routesEqual, type Route, type SettingsSection } from "./route";
+import { mapPool } from "./pool";
+import { validateCustomHeaders } from "./mcp-headers";
 import { needsServerAuth, plainRouteLabel, plainScopeLabel, plainServerStatus } from "./labels";
 import { AccordionBody, LabelSlot, MoreDisclosure, SwitchRow } from "./components/primitives";
 import { canUseViewTransition, isReducedMotion } from "./route-motion";
@@ -172,7 +174,7 @@ function readNotifPermission(): NotificationPermission | "unsupported" {
 const DEFAULT_PRESET_NOTES = new Set([
   ...MCP_PRESETS.map((p) => p.note),
   "Paste the connector address. Pairing is automatic.",
-  "Paste the connector link to connect.",
+  "Add a remote MCP server link to connect.",
   "Paste the link from your phone app.",
   "Paste the link from your computer app.",
   "Paste the link from your browser app.",
@@ -594,11 +596,10 @@ export default function App() {
   // Risky internal (whole-PWA) action waiting for a spoken yes.
   const pendingInternalRef = useRef<{ action: string; intent: DispatchIntent; label: string } | null>(null);
   const pendingTypedRef = useRef("");
+  const pendingServerConfirmRef = useRef("");
   const startLiveRef = useRef<() => Promise<void>>(async () => {});
-  // Voice auto-ready (Shifat, 2026-12-22): voice starts by itself when
-  // permission allows; only an explicit user pause stops auto-resume.
+  const liveStartingRef = useRef(false);
   const userPausedVoiceRef = useRef(false);
-  const voiceAutoTriedRef = useRef(false);
   const appStateRef = useRef("");
 
   /* Stacked temporary popups, bottom center (Shifat 2026-12-21 18:55).
@@ -804,11 +805,12 @@ export default function App() {
     server: McpServerConfig,
   ): Promise<McpServerConfig> => {
     if (server.id === "upsy-mcp" || !githubRef.current?.user) return server;
-    let host = "";
-    try { host = new URL(server.url).hostname; } catch { return server; }
-    if (!server.url.startsWith("https://") || host === "localhost" || host === "127.0.0.1") {
-      return server; // localhost only the browser can reach — honest exception
-    }
+    // Bottleneck destroyed: every reconnect used to re-POST save and
+    // rewrite the whole Blob profile before connecting. Already
+    // saved + no fresh secret in the browser = nothing to save.
+    const alreadySaved = server.serverSide && !server.token && !server.headers;
+    if (alreadySaved) return server;
+    if (remoteMcpUrlError(server.url)) return server; // remote MCP only
     try {
       const res = await fetch("/api/connector?action=save", {
         method: "POST", credentials: "same-origin",
@@ -836,6 +838,24 @@ export default function App() {
     }).catch(() => undefined);
   }, []);
 
+  const clearConnectorAuth = useCallback(async (id: string) => {
+    const server = serversRef.current.find((x) => x.id === id);
+    if (!server || !githubRef.current?.user) return;
+    await fetch("/api/connector?action=save", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: server.id, name: server.name, url: server.url,
+        clearAuth: true, scopes: server.scopes,
+        paused: server.paused, tools: server.tools,
+      }),
+    }).catch(() => undefined);
+    updateServers((list) => patchServer(list, id,
+      { token: "", headers: "", status: "not-tested", tools: [],
+        note: "Saved key and headers removed. Connect again when ready." }));
+    log(`${server.name}: saved key and headers removed.`, "mcp");
+  }, [log, updateServers]);
+
   const testMcp = useCallback(async (
     server: McpServerConfig,
     options: { quiet?: boolean } = {},
@@ -844,6 +864,15 @@ export default function App() {
       serversRef.current.find((x) => x.id === server.id) ?? server);
     if (current.paused) {
       if (!options.quiet) log(`${current.name} is paused. Resume to connect.`, "mcp");
+      return false;
+    }
+    const urlError = current.id === "upsy-mcp" ? null : remoteMcpUrlError(current.url);
+    const headerError = validateCustomHeaders(current.headers || "");
+    if (urlError || headerError) {
+      const msg = urlError ?? headerError!;
+      updateServers((list) => patchServer(list, current.id,
+        { status: "needs-https", note: msg }));
+      if (!options.quiet) log(`${current.name}: ${msg}`, "mcp");
       return false;
     }
     const identity = connectorConfigKey(current);
@@ -1163,10 +1192,13 @@ export default function App() {
       }
       replaceServers(unifyServers(list, (preset) => newMcpServer(preset)));
       serversHydratedRef.current = true;
-      for (const server of list) {
-        if (!server.url || server.paused || server.status === "connected") continue;
-        void testMcp(server, { quiet: true });
-      }
+      // Bounded fanout: Upsy first, then 3 at a time — a weak phone
+      // must not stampede every connector + SDK connect at once.
+      const reconnectList = list
+        .filter((server) => server.url && !server.paused && server.status !== "connected")
+        .sort((a, b) => Number(b.id === "upsy-mcp") - Number(a.id === "upsy-mcp"));
+      void mapPool(reconnectList, 3,
+        async (server) => { await testMcp(server, { quiet: true }); });
     })();
     void completeOAuthIfReturning().then(async (result) => {
       if (!result) return;
@@ -1293,6 +1325,38 @@ export default function App() {
     if (["done", "blocked", "queued", "needs_confirm", "waiting", "cancelled"].includes(e.stage)) setBusy(false);
   }, [log]);
 
+  /**
+   * Full-server law: signed-in routing/discovery/execution runs on
+   * Starfall's server (api/connector?action=dispatch), never in the
+   * browser. Browser is mic/speaker/render/input/cache only. Guest
+   * demo keeps the local dispatcher, honestly labelled in docs/UI.
+   */
+  const serverDispatch = useCallback(async (
+    text: string,
+    opts: {
+      suggestedTool?: string;
+      args?: Record<string, unknown>;
+      confirmed?: boolean;
+      chooseOnly?: boolean;
+    } = {},
+  ): Promise<Record<string, unknown>> => {
+    const res = await fetch(
+      `/api/connector?action=${opts.chooseOnly ? "choose" : "dispatch"}`, {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text, suggestedTool: opts.suggestedTool,
+          args: opts.args, confirmed: opts.confirmed,
+        }),
+      });
+    const data = await res.json().catch(() => null) as
+      Record<string, unknown> | null;
+    if (!res.ok || !data) {
+      return { error: "Starfall's server could not run that right now. Nothing ran." };
+    }
+    return data;
+  }, []);
+
   const getDispatcher = useCallback((): Dispatcher => {
     if (!dispatcherRef.current) {
       dispatcherRef.current = new Dispatcher({
@@ -1329,10 +1393,35 @@ export default function App() {
         catch { chosenArgs = {}; }
       }
       if (!tool) return { error: "No tool was chosen. Nothing ran." };
+      if (githubRef.current?.user && !tool.startsWith("internal_")) {
+        // Signed-in execution is server-side, full stop.
+        const confirmed = chosenArgs._starfall_confirmed === true;
+        const cleanArgs = { ...chosenArgs };
+        delete cleanArgs._starfall_confirmed;
+        const out = await serverDispatch(heard || tool.replaceAll("_", " "), {
+          suggestedTool: tool, args: cleanArgs, confirmed,
+        });
+        if (out.kind === "done") return { status: "done", result: out.result };
+        if (out.kind === "needs_confirmation") {
+          return { status: "needs_confirmation", question: out.question,
+            instruction: "Ask for a spoken yes. If yes, call execute_chosen again with _starfall_confirmed true in arguments." };
+        }
+        return { error: out.question ?? out.error ?? "That did not run." };
+      }
       return getDispatcher().runLiveToolCall(tool, chosenArgs, heard || tool.replaceAll("_", " "));
     }
     if (call.name !== "propose_action") {
       if (/^(stop|cancel|never mind)\b/i.test(heard)) getDispatcher().cancelAll();
+      if (githubRef.current?.user && !call.name.startsWith("internal_")) {
+        const out = await serverDispatch(heard || call.name.replaceAll("_", " "), {
+          suggestedTool: call.name, args: call.args ?? {},
+        });
+        if (out.kind === "done") return { status: "done", result: out.result };
+        if (out.kind === "needs_confirmation") {
+          return { status: "needs_confirmation", question: out.question };
+        }
+        return { error: out.question ?? out.error ?? "That did not run." };
+      }
       return getDispatcher().runLiveToolCall(
         call.name, call.args ?? {}, heard || call.name.replaceAll("_", " "));
     }
@@ -1345,10 +1434,26 @@ export default function App() {
       try { toolArgs = JSON.parse(args.args_json) as Record<string, unknown>; }
       catch { toolArgs = {}; }
     }
-    const choice = await getDispatcher().chooseTool({
-      text, suggestedTool: args.suggested_tool, args: toolArgs,
-      kind: args.kind, source: "live", heardAt: Date.now(),
-    });
+    // Signed-in choice is made by the server router; guest demo
+    // keeps the local dispatcher, honestly.
+    const choice = githubRef.current?.user
+      ? await (async () => {
+        const out = await serverDispatch(text, {
+          suggestedTool: args.suggested_tool, chooseOnly: true,
+        });
+        return out.kind === "chosen"
+          ? {
+            id: String(out.id), tool: String(out.tool),
+            serverName: String(out.serverName), schema: String(out.schema),
+            destructive: Boolean(out.destructive),
+          }
+          : { clarify: String(out.question
+            ?? "Could you tell me a little more about what you would like me to do?") };
+      })()
+      : await getDispatcher().chooseTool({
+        text, suggestedTool: args.suggested_tool, args: toolArgs,
+        kind: args.kind, source: "live", heardAt: Date.now(),
+      });
     if ("clarify" in choice) {
       return { status: "needs_detail", question: choice.clarify,
         instruction: "Ask that one short question warmly, then keep listening. Nothing ran." };
@@ -1365,7 +1470,7 @@ export default function App() {
         `Now call execute_chosen with tool="${choice.id}" and typed arguments ` +
         `from what the person said. Do not claim done until the result returns.`,
     };
-  }, [getDispatcher]);
+  }, [getDispatcher, serverDispatch]);
 
   /* ---- Memory + schedules ---- */
   const applyMemory = useCallback((state: MemoryState) => {
@@ -1658,9 +1763,10 @@ export default function App() {
 
   executeInternalRef.current = executeInternal;
 
-  const stopLive = useCallback((message = "Paused. Voice restarts when you tap Talk.") => {
+  const stopLive = useCallback((message = "Paused. Tap the voice button when you want to talk.") => {
     liveRef.current?.close();
     liveRef.current = null;
+    liveStartingRef.current = false;
     setLiveState("off");
     wakeLockRef.current?.release();
     wakeLockRef.current = null;
@@ -1674,6 +1780,33 @@ export default function App() {
   ) => {
     const text = rawText.trim();
     if (!text && items.length === 0) return;
+    // Signed-in typed intents route/execute on the server; only
+    // render-local app actions (theme/settings) stay in the shell.
+    const runTyped = async (intentText: string): Promise<Record<string, unknown>> => {
+      const signedIn = Boolean(githubRef.current?.user);
+      const appCommand = parseAppCommand(intentText);
+      if (signedIn && pendingServerConfirmRef.current
+        && /^(yes|yeah|confirm|go ahead|do it)\b/i.test(intentText)) {
+        const pendingText = pendingServerConfirmRef.current;
+        pendingServerConfirmRef.current = "";
+        const out = await serverDispatch(pendingText, { confirmed: true });
+        return out.kind === "done" ? { result: out.result }
+          : { error: out.question ?? out.error ?? "That did not run." };
+      }
+      if (!signedIn || appCommand) {
+        return getDispatcher().run(
+          { text: intentText, source: "typed", heardAt: Date.now() });
+      }
+      const out = await serverDispatch(intentText);
+      if (out.kind === "none") return { waiting: true };
+      if (out.kind === "done") return { result: out.result };
+      if (out.kind === "needs_confirmation") {
+        pendingServerConfirmRef.current = intentText;
+        return { result: out.question };
+      }
+      if (out.kind === "clarify") return { result: out.question };
+      return { error: out.question ?? out.error ?? "That did not run." };
+    };
 
     if (items.length === 0) {
       pushMessage("user", text);
@@ -1685,7 +1818,7 @@ export default function App() {
         // voice button or a Live session. Dispatcher runs tools/app
         // actions; pure conversation answers in the text lane.
         log(`You: “${text}”`, "you");
-        const outcome = await getDispatcher().run({ text, source: "typed", heardAt: Date.now() });
+        const outcome = await runTyped(text);
         if (outcome.waiting) {
           const mem = memoryRef.current;
           const answer = await textReply(text, keyRef.current, {
@@ -1743,9 +1876,7 @@ export default function App() {
       // no Live session. Images go to the text lane as inline parts.
       pushMessage("user", text, payload.threadMeta);
       log(text ? `You: “${text}” (${fileSummary})` : `You sent ${fileSummary}.`, "you");
-      const outcome = text
-        ? await getDispatcher().run({ text, source: "typed", heardAt: Date.now() })
-        : { waiting: true };
+      const outcome = text ? await runTyped(text) : { waiting: true };
       if (outcome.waiting) {
         const mem = memoryRef.current;
         const answer = await textReply(payload.combinedText, keyRef.current, {
@@ -1772,7 +1903,7 @@ export default function App() {
       log(text ? `You: “${text}” (${fileSummary})` : `You shared ${fileSummary}.`, "you");
       void handleDemoGoalRef.current(payload.combinedText);
     }
-  }, [getDispatcher, log, pushMessage, setFileMessage]);
+  }, [getDispatcher, log, pushMessage, serverDispatch, setFileMessage]);
 
   const onPickFiles = (files: FileList | null) => {
     const picked = Array.from(files ?? []);
@@ -1822,14 +1953,23 @@ export default function App() {
 
   const startLive = useCallback(async () => {
     const key = keyRef.current;
-    if (!key || liveRef.current) return;
-    const serverToken = key === SERVER_KEY ? await fetchLiveToken() : undefined;
-    if (key === SERVER_KEY && !serverToken) {
-      setStatus("Voice could not connect. It will retry by itself; typing still works.");
+    if (!key || liveRef.current || liveStartingRef.current) return;
+    liveStartingRef.current = true;
+    // Connecting shows immediately on the voice-button tap; the token
+    // fetch must never leave the button looking dead (2026-12-22).
+    setLiveState("connecting");
+    setStatus("Connecting voice chat…");
+    const tokenResult = key === SERVER_KEY ? await fetchLiveToken() : null;
+    if (tokenResult && "error" in tokenResult) {
+      liveStartingRef.current = false;
+      setLiveState("off");
+      setStatus(tokenResult.error);
+      log(tokenResult.error, "live", null);
+      playUiSound("error");
       return;
     }
+    const serverToken = tokenResult?.token;
     preloadMcpSdk();
-    setLiveState("connecting");
     setUserText(""); setAgentText("");
     userTextRef.current = ""; agentTextRef.current = "";
     const memState = memoryRef.current;
@@ -1842,7 +1982,8 @@ export default function App() {
     const candidatesNow = toolCandidates();
     const capabilitySummary = buildCapabilitySummary(candidatesNow);
     const declarations = buildLiveDeclarations(candidatesNow, capabilitySummary);
-    liveDeclarationSignatureRef.current = JSON.stringify(declarations);
+    liveDeclarationSignatureRef.current = candidatesNow
+      .map((c) => `${c.serverId}:${c.tool}`).join("|");
     const handCount = candidatesNow.length;
     const summary = memState?.settings.enabled
       ? memorySummary(memState.records) : "";
@@ -1914,6 +2055,7 @@ export default function App() {
       setStatus("Allow the microphone so Starfall can hear you…");
       await session.startMic();
       if (liveRef.current !== session) { session.close(); return; }
+      liveStartingRef.current = false;
       setLiveAuth(session.authRoute);
       setLiveState("live");
       // BackgroundLiveGuard owns wake lock + Media Session from here, so
@@ -1943,6 +2085,7 @@ export default function App() {
       const msg = voiceStartErrorMessage(err);
       session.close();
       liveRef.current = null;
+      liveStartingRef.current = false;
       setLiveState("off");
       setStatus(msg);
       log(msg, "live", null); // one plain popup; activity history only
@@ -1952,61 +2095,9 @@ export default function App() {
 
   startLiveRef.current = startLive;
 
-  /* Voice ready from the start, auto (Shifat, 2026-12-22). Permission
-     already granted -> Live starts itself on load/reload/return.
-     Not asked yet -> browsers legally need one gesture for mic+audio,
-     so the first tap/keypress anywhere arms it (never specifically
-     the voice button, never a surprise prompt on load). Denied ->
-     one plain sentence; typing keeps working. An explicit user
-     pause is respected until they start voice again themselves. */
-  useEffect(() => {
-    let cancelled = false;
-    let gestureCleanup: (() => void) | null = null;
-    const tryAutoStart = async (hasGesture: boolean) => {
-      if (cancelled || liveRef.current || userPausedVoiceRef.current) return;
-      const key = await ensureKeyLoaded();
-      if (cancelled || liveRef.current) return;
-      const micPermission = await readMicPermission();
-      const decision = decideVoiceAutoStart({
-        keyReady: Boolean(key),
-        micPermission,
-        userPaused: userPausedVoiceRef.current,
-        hasGesture,
-      });
-      if (decision === "auto-start") {
-        voiceAutoTriedRef.current = true;
-        void startLiveRef.current();
-      } else if (decision === "denied" && !voiceAutoTriedRef.current) {
-        voiceAutoTriedRef.current = true;
-        setStatus(VOICE_READY_COPY.denied);
-      } else if (decision === "wait-gesture" && !gestureCleanup) {
-        setStatus(VOICE_READY_COPY.waitingGesture);
-        const arm = () => {
-          gestureCleanup?.();
-          gestureCleanup = null;
-          void tryAutoStart(true);
-        };
-        window.addEventListener("pointerdown", arm, { once: true });
-        window.addEventListener("keydown", arm, { once: true });
-        gestureCleanup = () => {
-          window.removeEventListener("pointerdown", arm);
-          window.removeEventListener("keydown", arm);
-        };
-      }
-    };
-    void tryAutoStart(false);
-    const onVisible = () => {
-      // Return from background/minimized: voice re-readies itself if
-      // the session dropped and the person never paused it.
-      if (!document.hidden) void tryAutoStart(false);
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      cancelled = true;
-      gestureCleanup?.();
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [ensureKeyLoaded]);
+  /* Voice only on voice-button tap (Shifat, 2026-12-22 09:41
+     Dhaka): no auto-ready, no listening on load/reload/return.
+     Text never needs voice. */
 
   // Connector/discovery changes refresh Live declarations mid-session:
   // a custom MCP or Upsy app tool that connects after Talk starts must
@@ -2014,14 +2105,17 @@ export default function App() {
   useEffect(() => {
     if (!liveRef.current?.isOpen) return;
     const candidatesNow = toolCandidates();
-    const declarations = buildLiveDeclarations(
-      candidatesNow, buildCapabilitySummary(candidatesNow));
-    const signature = JSON.stringify(declarations);
+    // Cheap signature first: status/note churn must not rebuild +
+    // stringify every declaration on a weak phone.
+    const signature = candidatesNow
+      .map((c) => `${c.serverId}:${c.tool}`).join("|");
     if (signature === liveDeclarationSignatureRef.current) return;
     liveDeclarationSignatureRef.current = signature;
-    liveRef.current.updateTools(declarations);
+    const capabilitySummary = buildCapabilitySummary(candidatesNow);
+    liveRef.current.updateTools(
+      buildLiveDeclarations(candidatesNow, capabilitySummary));
     liveRef.current.sendText(
-      `(Tool discovery updated: ${buildCapabilitySummary(candidatesNow)} ` +
+      `(Tool discovery updated: ${capabilitySummary} ` +
       "Do not say custom or Upsy app tools are unavailable without propose_action.)");
   }, [servers, nestedCandidates, toolCandidates]);
 
@@ -2165,7 +2259,7 @@ export default function App() {
     wakeLockRef.current?.release();
     wakeLockRef.current = null;
     window.speechSynthesis?.cancel();
-    setStatus("Paused. Voice restarts when you tap Talk.");
+    setStatus("Paused. Tap the voice button when you want to talk.");
   };
 
   const listening = liveState === "live" || demoListening;
@@ -2181,7 +2275,7 @@ export default function App() {
     });
   };
   const stopTalking = () => {
-    // Explicit pause: auto-ready stays off until voice is started again.
+    // Explicit pause: voice stays off until the button is tapped again.
     userPausedVoiceRef.current = true;
     if (liveState !== "off" || demoListening) playUiSound("talkStop");
     if (liveState !== "off") stopLive();
@@ -2229,6 +2323,7 @@ export default function App() {
    * may. Turning off disables the profile (data kept for re-enable);
    * deleting account data is a separate explicit action.
    */
+  const lastAutomationPayloadRef = useRef("");
   const uploadAutomation = async (enable: boolean, opts: { silent?: boolean } = {}) => {
     const mem = memoryRef.current;
     if (!mem) return;
@@ -2286,10 +2381,7 @@ export default function App() {
           pushSubscription = sub.toJSON();
         }
       } catch { /* push optional, executor still runs */ }
-      const res = await fetch(identity.endpoint, {
-        method: "PUT", credentials: "same-origin",
-        headers: { ...identity.headers, "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const automationPayload = JSON.stringify({
           enabled: true,
           pauseAll: mem.settings.schedulesPaused,
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Dhaka",
@@ -2300,8 +2392,18 @@ export default function App() {
           })),
           pushSubscription,
           keyOvernight: mem.settings.cloudKeyVault,
-        }),
+        });
+      // Write-amplification guard: unchanged payload = no upload,
+      // no whole-profile Blob rewrite on the server.
+      if (opts.silent && automationPayload === lastAutomationPayloadRef.current) {
+        return;
+      }
+      const res = await fetch(identity.endpoint, {
+        method: "PUT", credentials: "same-origin",
+        headers: { ...identity.headers, "Content-Type": "application/json" },
+        body: automationPayload,
       });
+      if (res.ok) lastAutomationPayloadRef.current = automationPayload;
       const data = await res.json() as { ok?: boolean; cloudSchedules?: number; error?: string };
       if (!res.ok || !data.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
       const cur = memoryRef.current;
@@ -2387,7 +2489,7 @@ export default function App() {
       setKeyMask("Saved on server");
       setKeyInput("");
       setKeyMsg(saved.message);
-      setStatus("Key saved on the server. Voice is ready — just speak or type.");
+      setStatus("Key saved on the server. Tap the voice button when you want to talk, or just type.");
       playUiSound("success");
       return;
     }
@@ -2414,7 +2516,7 @@ export default function App() {
     setKeyInput("");
     setKeyMsg("Key saved on this device. Sign in with GitHub and it moves to the server.");
     setKeyBusy(false);
-    setStatus("Key saved. Voice is ready — just speak or type.");
+    setStatus("Key saved. Tap the voice button when you want to talk, or just type.");
     playUiSound("success");
   };
 
@@ -2649,7 +2751,8 @@ export default function App() {
     }
     saveConnectorStamps(stamps);
     replaceServers(next);
-    for (const server of reconnect) void testMcp(server, { quiet: true });
+    void mapPool(reconnect, 3,
+      async (server) => { await testMcp(server, { quiet: true }); });
   }, [invalidateConnectionAttempt, replaceServers, testMcp]);
 
   queueCloudSyncRef.current = queueCloudSync;
@@ -4240,7 +4343,9 @@ export default function App() {
             }}
             renderSectionContent={(section) => {
               const btnRadius = shadeTokens.Radius.L;
-              const isBuilderPreset = (_s: McpServerConfig) => false;
+              // Pods in the main list; customs only under Custom
+              // connectors — one card each, never duplicates.
+              const isBuilderPreset = (s: McpServerConfig) => !catalogForServer(s);
               const upsyServer = servers.find((s) => s.id === "upsy-mcp");
               const upsyStatusLabel = upsyDisplayStatus(upsyConnected, upsyServer?.status);
               const upsyStatusTone = upsyStatusLabel === "Connected"
@@ -4301,7 +4406,10 @@ export default function App() {
                 const isConnected = server.status === "connected";
                 const isPairing = server.status === "connecting";
                 const isExpanded = expandedServerId === server.id;
-                const showOAuth = !isConnected && (oauthReadyIds.includes(server.id) || needsServerAuth(server));
+                // Quiet choice: Bearer/custom headers OR OAuth.
+                const showOAuth = !isConnected && Boolean(server.url)
+                  && (oauthReadyIds.includes(server.id) || needsServerAuth(server)
+                    || isBuilderPreset(server));
                 const routeLabel = plainRouteLabel(server.route);
                 const showNote = Boolean(server.note) && !(server.status === "not-tested" && DEFAULT_PRESET_NOTES.has(server.note));
                 const statusTone = isConnected
@@ -4364,7 +4472,7 @@ export default function App() {
                             type="text"
                             className="settings-input"
                             value={server.url}
-                            placeholder="Paste connector link (https://…)"
+                            placeholder="Remote MCP server link (https://…)"
                             aria-label={`${server.name} link`}
                             onChange={(e) => updateServer(server.id, { url: e.target.value })}
                             onPaste={(e) => {
@@ -4378,6 +4486,27 @@ export default function App() {
                             }}
                           />
                         </div>
+                        <div className="settings-input-row" style={{ marginTop: shadeTokens.Space.S }}>
+                          <span className="mono" aria-hidden="true">Authorization: Bearer</span>
+                          <input
+                            type="password"
+                            className="settings-input"
+                            value={server.token}
+                            placeholder={server.serverSide && !server.token
+                              ? "Saved on server — paste to replace"
+                              : "Paste your key only (if this server needs one)"}
+                            aria-label={`${server.name} Authorization Bearer key`}
+                            autoComplete="off"
+                            onChange={(e) => updateServer(server.id, { token: e.target.value })}
+                          />
+                        </div>
+                        <p className="settings-card-helper">
+                          Header is filled for you — paste your key only, no OAuth needed.
+                          Or sign in with OAuth below if this server offers it.
+                          {github?.user
+                            ? " Saved encrypted on your server, never shown again."
+                            : " Sign in with GitHub to save it encrypted on your server."}
+                        </p>
                         <div className="settings-card-actions connector-actions">
                           {!isConnected ? (
                             <>
@@ -4409,7 +4538,7 @@ export default function App() {
                                     });
                                   }}
                                 >
-                                  Sign in
+                                  Sign in with OAuth
                                 </Button>
                               )}
                             </>
@@ -4458,29 +4587,39 @@ export default function App() {
                             </>
                           )}
                         </div>
-                        <MoreDisclosure label="More options">
+                        <MoreDisclosure label="Custom headers">
+                            <p className="settings-card-helper">
+                              Custom headers, one per line as Name: value.
+                              {server.serverSide && !server.headers
+                                ? " Saved headers stay on your server — paste to replace."
+                                : ""}
+                            </p>
                             <div className="settings-input-row">
-                              <input
-                                type="password"
-                                className="settings-input"
-                                value={server.token}
-                                placeholder={server.serverSide ? "Saved on server — paste to replace" : "Access code (if needed)"}
-                                aria-label={`${server.name} access code`}
-                                autoComplete="off"
-                                onChange={(e) => updateServer(server.id, { token: e.target.value })}
-                              />
-                            </div>
-                            <div className="settings-input-row" style={{ marginTop: shadeTokens.Space.S }}>
-                              <input
-                                type="text"
-                                className="settings-input"
+                              <textarea
+                                className="settings-input mono"
                                 value={server.headers}
-                                placeholder="Extra settings (optional, builders)"
-                                aria-label={`${server.name} extra settings`}
+                                placeholder={"x-api-key: your-key\nX-Workspace: my-workspace"}
+                                aria-label={`${server.name} custom headers`}
                                 autoComplete="off"
+                                rows={3}
                                 onChange={(e) => updateServer(server.id, { headers: e.target.value })}
                               />
                             </div>
+                            {server.serverSide && (
+                              <div className="settings-card-actions" style={{ marginTop: shadeTokens.Space.S }}>
+                                <Button transition={gentleSpring}
+                                  type="button"
+                                  variant="outline"
+                                  size="M"
+                                  customRadius={btnRadius}
+                                  className="btn-auto btn-tap"
+                                  style={BTN_M_STYLE}
+                                  onClick={() => void clearConnectorAuth(server.id)}
+                                >
+                                  Remove saved key &amp; headers
+                                </Button>
+                              </div>
+                            )}
                             <div className="settings-input-row" style={{ marginTop: shadeTokens.Space.S }}>
                               <input
                                 type="text"
@@ -4544,7 +4683,7 @@ export default function App() {
                     <section className="settings-section" id="connectors" aria-labelledby="connectors-heading">
                       <h2 id="connectors-heading" className="sr-only">Connectors</h2>
                       <div className="settings-detail-stack">
-                        <p className="settings-card-helper">Upsy and your pods by default. Upsy runs in the cloud even when your machine is off; pods need their machine on. Starfall asks before anything risky.</p>
+                        <p className="settings-card-helper">Remote MCP servers only — no local connectors. Upsy and your pods by default, plus any remote MCP server by link, with a Bearer key, custom headers, or OAuth. Everything runs on your server, even when your machine is off. Starfall asks before anything risky.</p>
                         <div className="settings-group">
                           <ul className="settings-row-list">
                             <li className="settings-row-item">
@@ -4597,7 +4736,7 @@ export default function App() {
                           >
                             <span className="settings-row-text">
                               <span className="settings-row-label">Custom connectors</span>
-                              <span className="settings-row-helper">Add any other connector by its link.</span>
+                              <span className="settings-row-helper">Add any remote MCP server by its https link — Bearer key, custom headers, or OAuth.</span>
                             </span>
                             <CaretDown
                               size={16}

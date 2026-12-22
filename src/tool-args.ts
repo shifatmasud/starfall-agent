@@ -174,6 +174,11 @@ function extractForField(
     if (!emails?.length) return undefined;
     return lower === "attendees" ? emails : emails.join(", ");
   }
+  if (/^(city|location|place)$/.test(lower)) {
+    const m = t.match(/\b(?:weather|forecast|temperature)(?:\s+report)?\s+(?:in|for|at)\s+([A-Za-z][A-Za-z .'-]{1,40}?)(?:\s+from\s+|\s+on\s+|\s+please\b|$)/i)
+      ?? t.match(/\bin\s+([A-Z][A-Za-z .'-]{1,40}?)(?:\s+from\s+|\s+please\b|$)/);
+    return m ? stripEnd(m[1]) : quoted(t) ?? undefined;
+  }
   if (/^(channel_id|channel|chat|room)$/.test(lower)) {
     return t.match(/#[a-z0-9_-]+/i)?.[0] ?? undefined;
   }

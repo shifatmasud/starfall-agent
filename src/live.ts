@@ -5,7 +5,7 @@
 // Gemini 4 Live, same BidiGenerateContent WebSocket, same prices):
 //  - WS: wss://generativelanguage.googleapis.com/ws/
 //        google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=…
-//    Ephemeral-token variant: …v1alpha…BidiGenerateContentConstrained?access_token=…
+//    Ephemeral-token variant: …v1beta…BidiGenerateContentConstrained?access_token=…
 //    token minted via POST /v1beta/auth_tokens (uses, expireTime,
 //    newSessionExpireTime). We try ephemeral first so the user's key never
 //    sits in a WebSocket URL, and fall back to the direct key route if the
@@ -212,7 +212,7 @@ export class LiveSession {
           window.clearTimeout(timer);
           reject(new Error(`Voice chat closed while connecting (${event.code})`));
         } else if (!this.closed) {
-          this.callbacks.onClose(`Voice chat ended (${event.code}). It reconnects by itself; typing still works.`);
+          this.callbacks.onClose("Voice chat ended. Tap the voice button to talk again; typing still works.");
         }
       };
       ws.onmessage = (event) => {
@@ -235,7 +235,7 @@ export class LiveSession {
       try {
         this.authRoute = "ephemeral token";
         await this.attempt(
-          `${WS_BASE}/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(token)}`,
+          `${WS_BASE}/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(token)}`,
           opts,
         );
         return;
@@ -261,6 +261,10 @@ export class LiveSession {
     let msg: Record<string, unknown>;
     try { msg = JSON.parse(raw) as Record<string, unknown>; } catch { return; }
 
+    const serverError = msg.error as { message?: string; status?: string } | undefined;
+    if (serverError && !this.setupDone) {
+      throw new Error(`Voice chat rejected setup (${serverError.status ?? "error"})`);
+    }
     if (msg.setupComplete) {
       this.setupDone = true;
       onSetup();
@@ -310,7 +314,7 @@ export class LiveSession {
     }
     const cancelled = msg.toolCallCancellation as { ids?: string[] } | undefined;
     if (cancelled?.ids?.length) this.callbacks.onToolCallCancelled(cancelled.ids);
-    if (msg.goAway) this.callbacks.onStatus("Voice chat is ending soon. It reconnects by itself.");
+    if (msg.goAway) this.callbacks.onStatus("Voice chat is ending soon. Tap the voice button to talk again.");
   }
 
   private send(payload: unknown): void {
@@ -333,7 +337,7 @@ export class LiveSession {
   updateTools(declarations: FunctionDeclaration[]): void {
     this.send({
       contextUpdate: {
-        tools: declarations.length ? [{ functionDeclarations: declarations }] : [],
+        tools: { tools: declarations.length ? [{ functionDeclarations: declarations }] : [] },
       },
     });
   }
@@ -454,7 +458,7 @@ export class LiveSession {
     for (const track of this.micStream.getAudioTracks()) {
       track.addEventListener("ended", () => {
         if (!this.closed) {
-          this.callbacks.onClose("Microphone stopped. Voice reconnects by itself; typing still works.");
+          this.callbacks.onClose("Microphone stopped. Tap the voice button to talk again; typing still works.");
         }
       });
       track.addEventListener("unmute", () => this.resumeAudio());
@@ -465,7 +469,7 @@ export class LiveSession {
         if (this.callbacks.onBackgroundStop) this.callbacks.onBackgroundStop();
         else {
           this.close();
-          this.callbacks.onClose("Paused. Voice restarts when you tap Talk.");
+          this.callbacks.onClose("Paused. Tap the voice button when you want to talk.");
         }
       },
       onVisibility: (hidden) => {

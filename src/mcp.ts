@@ -8,15 +8,17 @@
 // Official MCP SDK is lazy-loaded on first pairing, keeping the lite
 // voice shell small and fast on weak phones.
 import {
-  isAuthError, mcpRouteOrder, proxyHeaders, singleFlight, TimeoutError, withTimeout,
+  isAuthError, isSessionError, mcpRouteOrder, proxyHeaders, singleFlight,
+  TimeoutError, withTimeout,
 } from "./connecting";
-import { POD_PRESETS, UPSY_MCP_URL } from "./connectors";
+import { buildMcpHeaders, validateCustomHeaders } from "./mcp-headers";
+import { POD_PRESETS, UPSY_MCP_URL, remoteMcpUrlError } from "./connectors";
 
 type McpRequestOptions = { timeout?: number; maxTotalTimeout?: number };
 type McpClient = {
   connect: (transport: unknown, options?: McpRequestOptions) => Promise<void>;
-  listTools: (params?: undefined, options?: McpRequestOptions) =>
-    Promise<{ tools: { name: string; description?: string; inputSchema?: unknown }[] }>;
+  listTools: (params?: { cursor?: string }, options?: McpRequestOptions) =>
+    Promise<{ tools: { name: string; description?: string; inputSchema?: unknown }[]; nextCursor?: string }>;
   callTool: (
     params: { name: string; arguments: Record<string, unknown> },
     resultSchema?: undefined,
@@ -81,6 +83,8 @@ export function inferScope(toolName: string): McpScope {
 export const isDestructive = (scope: McpScope) => scope === "delete" || scope === "send";
 
 const clients = new Map<string, { client: McpClient; identity: string }>();
+/** Last route that worked per connector: never re-pay a doomed route. */
+const winningRoute = new Map<string, "direct" | "proxy">();
 const connectInFlight = new Map<string, Promise<McpClient>>();
 const connectGeneration = new Map<string, number>();
 let sdkPromise: Promise<unknown> | null = null;
@@ -91,10 +95,19 @@ export function preloadMcpSdk(): void {
     import("@modelcontextprotocol/sdk/client/streamableHttp.js"),
   ]).catch(() => null);
 }
-/** Warm a persistent session + refresh tools in background. No re-initialize per call. */
+const toolsCache = new Map<string, { at: number; tools: McpToolInfo[] }>();
+/** Warm a persistent session in background; tools cached 60s. */
 export async function warmMcp(server: McpServerConfig): Promise<McpToolInfo[] | null> {
   if (!server.url || server.paused) return null;
-  try { return await listMcpTools(server); } catch { return null; }
+  const identity = JSON.stringify([server.url, server.token, server.headers, server.proxyUrl]);
+  const cached = toolsCache.get(server.id);
+  if (cached && Date.now() - cached.at < 60_000) return cached.tools;
+  try {
+    const tools = await listMcpTools(server);
+    toolsCache.set(server.id, { at: Date.now(), tools });
+    void identity;
+    return tools;
+  } catch { return null; }
 }
 
 async function connect(server: McpServerConfig): Promise<McpClient> {
@@ -108,14 +121,14 @@ async function connect(server: McpServerConfig): Promise<McpClient> {
 
 async function connectOnce(server: McpServerConfig, identity: string): Promise<McpClient> {
   // Upsy + saved connectors are server-side: same-server endpoint,
-  // no client token ever. Localhost stays direct (server can't reach it).
+  // no client token ever. Remote MCP servers only.
   const isUpsy = server.id === "upsy-mcp";
   const isServerSide = isUpsy || Boolean(server.serverSide);
   const existing = clients.get(server.id);
   if (existing?.identity === identity) return existing.client;
   if (existing) await disconnectMcp(server.id);
   const generation = connectGeneration.get(server.id) ?? 0;
-  if (!server.url) throw new Error("Paste the connector link first.");
+  if (!server.url) throw new Error("Paste the remote MCP server link first.");
   let url: URL;
   try {
     url = isUpsy ? new URL(UPSY_MCP_URL, window.location.origin)
@@ -123,20 +136,22 @@ async function connectOnce(server: McpServerConfig, identity: string): Promise<M
       : new URL(server.url);
   }
   catch { throw new Error("That link does not look right."); }
-  const isLocalhost = ["localhost", "127.0.0.1"].includes(url.hostname);
-  if (!isServerSide && url.protocol !== "https:" && !isLocalhost) {
-    throw new Error("Use a link starting with https:// for safety. Regular http:// links are blocked by the browser.");
+  if (!isServerSide) {
+    // Remote MCP servers only — no local connectors, no localhost.
+    const urlError = remoteMcpUrlError(server.url);
+    if (urlError) throw new Error(urlError);
   }
   const [{ Client }, { StreamableHTTPClientTransport }] = await Promise.all([
     import("@modelcontextprotocol/sdk/client/index.js"),
     import("@modelcontextprotocol/sdk/client/streamableHttp.js"),
   ]);
-  const headers: Record<string, string> = {};
-  if (!isServerSide && server.token) headers.Authorization = `Bearer ${server.token}`;
-  for (const line of (isServerSide ? "" : server.headers || "").split("\n")) {
-    const i = line.indexOf(":");
-    if (i > 0) headers[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+  if (!isServerSide) {
+    const headerError = validateCustomHeaders(server.headers || "");
+    if (headerError) throw new Error(headerError);
   }
+  const headers: Record<string, string> = isServerSide
+    ? {}
+    : buildMcpHeaders(server.token, server.headers || "");
   const attempt = async (target: URL, hdrs: Record<string, string>) => {
     const transport = new StreamableHTTPClientTransport(target, {
       requestInit: isServerSide
@@ -168,10 +183,14 @@ async function connectOnce(server: McpServerConfig, identity: string): Promise<M
     ? new URL(`${server.proxyUrl.replace(/\/$/, "")}?target=${encodeURIComponent(url.toString())}`)
     : new URL(`/api/mcp?url=${encodeURIComponent(url.toString())}`, window.location.origin);
   // Relay first for remote servers (most send no CORS headers, so a direct
-  // attempt is a doomed preflight); direct second, localhost direct only.
+  // attempt is a doomed preflight); direct second.
+  const remembered = winningRoute.get(server.id);
+  const orderedRoutes = remembered
+    ? [remembered, ...mcpRouteOrder(false).filter((r) => r !== remembered)]
+    : mcpRouteOrder(false);
   const routes = isServerSide
     ? [{ target: url, label: "server", hdrs: headers }]
-    : mcpRouteOrder(isLocalhost).map((route) => route === "proxy"
+    : orderedRoutes.map((route) => route === "proxy"
       ? { target: proxyTarget(), label: "via Starfall proxy", hdrs: proxyHeaders(headers) }
       : { target: url, label: "direct", hdrs: headers });
   let lastErr: unknown = null;
@@ -184,6 +203,10 @@ async function connectOnce(server: McpServerConfig, identity: string): Promise<M
         throw new Error("Connector paused.");
       }
       server.route = route.label;
+      if (route.label === "direct" || route.label === "via Starfall proxy") {
+        winningRoute.set(server.id,
+          route.label === "direct" ? "direct" : "proxy");
+      }
       clients.set(server.id, { client, identity });
       return client;
     } catch (err) {
@@ -196,7 +219,7 @@ async function connectOnce(server: McpServerConfig, identity: string): Promise<M
   if (isAuthError(lastErr)) {
     throw new Error(isUpsy
       ? "Upsy sign-in expired. Tap Connect Upsy once."
-      : "This connector needs sign-in. Add an access code in More options, or use Sign in below.");
+      : "This connector needs a key or sign-in. Paste your key in the Authorization: Bearer field, or tap Sign in with OAuth.");
   }
   throw new Error("Could not reach this connector. Check the link and try again.");
 
@@ -212,13 +235,23 @@ export async function disconnectMcp(serverId: string): Promise<void> {
 /** Dynamic tools/list discovery via the official SDK. */
 export async function listMcpTools(server: McpServerConfig): Promise<McpToolInfo[]> {
   const client = await connect(server);
-  const listed = await withTimeout(
-    client.listTools(undefined, { timeout: LIST_TIMEOUT_MS, maxTotalTimeout: LIST_TIMEOUT_MS }),
-    LIST_TIMEOUT_MS + 2_000,
-    "Connector",
-    () => { void disconnectMcp(server.id); },
-  );
-  return listed.tools.map((tool) => ({
+  // Follow pagination: large MCP servers page their tool list, and a
+  // first-page-only list makes real tools look unavailable.
+  const all: { name: string; description?: string; inputSchema?: unknown }[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 10; page += 1) {
+    const listed = await withTimeout(
+      client.listTools(cursor ? { cursor } : undefined,
+        { timeout: LIST_TIMEOUT_MS, maxTotalTimeout: LIST_TIMEOUT_MS }),
+      LIST_TIMEOUT_MS + 2_000,
+      "Connector",
+      () => { void disconnectMcp(server.id); },
+    );
+    all.push(...listed.tools);
+    cursor = listed.nextCursor;
+    if (!cursor) break;
+  }
+  return all.map((tool) => ({
     name: tool.name,
     description: tool.description ?? "",
     inputSchema: (tool.inputSchema ?? {}) as Record<string, unknown>,
@@ -248,13 +281,17 @@ export async function callMcpTool(
     if (isAuthError(err)) {
       throw new Error(server.id === "upsy-mcp"
         ? "Upsy sign-in expired. Tap Connect Upsy once."
-        : "This connector needs sign-in. Add an access code in More options, or use Sign in below.");
+        : "This connector needs a key or sign-in. Paste your key in the Authorization: Bearer field, or tap Sign in with OAuth.");
     }
     if (err instanceof TimeoutError || /timed out|timeout/i.test(err instanceof Error ? err.message : "")) {
       // The action may already have run: never retry a timed-out call.
       throw new Error("That action took too long, so I stopped waiting. It may still finish on the connector.");
     }
-    // One reconnect attempt — sessions die, connectors should recover quietly.
+    // Only a dead session retries. A tool error / bad arguments must
+    // never re-execute: the action may already have run.
+    if (!isSessionError(err)) {
+      throw err instanceof Error ? err : new Error("That action reported an error.");
+    }
     await disconnectMcp(server.id);
     const client = await connect(server);
     const result = await client.callTool(
@@ -279,5 +316,5 @@ export const newMcpServer = (preset?: (typeof MCP_PRESETS)[number]): McpServerCo
   paused: false,
   status: "not-tested",
   tools: [],
-  note: preset?.note ?? "Paste the connector link to connect.",
+  note: preset?.note ?? "Add a remote MCP server link to connect.",
 });

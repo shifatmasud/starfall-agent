@@ -50,11 +50,22 @@ export function isAuthError(err: unknown): boolean {
   return /\b401\b|\b403\b|unauthorized|invalid_token|no authorization/i.test(msg);
 }
 
+/**
+ * Only a dead session / broken transport may retry a tool call.
+ * A tool-reported error or bad arguments must NEVER re-execute —
+ * the action may already have run (send/delete twice is harm).
+ */
+export function isSessionError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? "");
+  return /session (not found|expired|invalid)|connection closed|transport closed|socket hang up|network error|failed to fetch|econnreset|terminated/i
+    .test(msg);
+}
+
 export type McpRoute = "direct" | "proxy";
 
 /**
- * Route order: localhost can only be direct (the cloud relay cannot reach
- * it). Everything else goes through the same-origin relay first — most MCP
+ * Route order: remote MCP servers only (no local connectors). The
+ * same-origin relay goes first — most MCP
  * servers send no CORS headers (Upsy included), so direct-first just burns
  * a doomed preflight on weak phones. Direct stays as the second route.
  */
