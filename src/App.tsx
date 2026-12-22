@@ -1635,7 +1635,7 @@ export default function App() {
   ): Promise<string> => {
     const state = memoryRef.current;
     if (!state?.settings.enabled) return "Memory is off, so I did not save that.";
-    const result = await addMemory(kind, text, source);
+    const result = await addMemory(kind, text, source, 0.9, { sourceChatId: activeChatRef.current });
     touchMemory(result.state);
     if (!result.record) return result.reason ?? "I could not save that.";
     setLastSavedId(result.record.id);

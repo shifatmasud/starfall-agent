@@ -45,6 +45,9 @@ export interface MemoryRecord {
   deviceId?: string;
   /** Run in 24/7 cloud even when phone/PWA closed. */
   cloud?: boolean;
+  /** Form-after-chat provenance: where this memory came from. */
+  sourceMessageId?: string;
+  sourceChatId?: string;
 }
 
 export interface MemorySettings {
@@ -243,6 +246,7 @@ export interface AddResult { state: MemoryState; record: MemoryRecord | null; re
 export async function addMemory(
   kind: MemoryKind, text: string,
   source: MemoryRecord["source"] = "you said", confidence = 0.9,
+  provenance: { sourceMessageId?: string; sourceChatId?: string } = {},
 ): Promise<AddResult> {
   const state = await loadMemory();
   const clean = cleanMemoryText(text);
@@ -259,6 +263,8 @@ export async function addMemory(
     createdAt: Date.now(), updatedAt: Date.now(), source,
     confidence: Math.min(1, Math.max(0, confidence)),
     deviceId: deviceId(),
+    sourceMessageId: provenance.sourceMessageId?.slice(0, 100),
+    sourceChatId: provenance.sourceChatId?.slice(0, 100),
   };
   const next = { ...state, records: [record, ...state.records].slice(0, MAX_RECORDS) };
   await persist(next);

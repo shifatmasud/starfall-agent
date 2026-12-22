@@ -155,3 +155,62 @@ export function scheduleRisk(actionText: string, trusted: boolean): "safe" | "co
   return /\b(send|delete|pay|buy|transfer|post|publish|remove|reply|type)\b/i.test(actionText)
     ? "confirm" : "safe";
 }
+
+// Extract -> Decide -> Apply (Memoh pattern, deterministic first):
+// form-after-chat candidates are capped, decided against existing
+// memories, and carry source-message/chat provenance. Applying a
+// plan never rewrites text with a classifier; UPDATE tombstones the
+// older record only through the existing optimizer path.
+export interface MemoryCandidate {
+  kind: MemoryKind;
+  text: string;
+  sourceMessageId?: string;
+  sourceChatId?: string;
+  action?: "ADD" | "UPDATE" | "DELETE" | "KEEP";
+}
+export interface MemoryFormationDecision {
+  action: "ADD" | "UPDATE" | "DELETE" | "KEEP";
+  kind: MemoryKind;
+  text: string;
+  targetId?: string;
+  similarity: number;
+  provenance: { sourceMessageId?: string; sourceChatId?: string; extractedAt: number };
+}
+export function planMemoryFormation(
+  existing: MemoryRecord[],
+  candidates: MemoryCandidate[],
+  now = Date.now(),
+): { decisions: MemoryFormationDecision[]; caps: { extracted: number; decisions: number } } {
+  const extracted = (candidates ?? []).filter((c) => c?.text?.trim()).slice(0, 10);
+  const visible = existing.filter((r) => !r.deleted && r.text.trim());
+  const decisions: MemoryFormationDecision[] = [];
+  for (const candidate of extracted) {
+    const text = candidate.text.replace(/\s+/g, " ").trim().slice(0, 500);
+    const provenance = {
+      sourceMessageId: candidate.sourceMessageId,
+      sourceChatId: candidate.sourceChatId,
+      extractedAt: now,
+    };
+    const exact = visible.find((r) => r.kind === candidate.kind
+      && r.text.trim().toLowerCase() === text.toLowerCase());
+    if (exact && candidate.action !== "DELETE") {
+      decisions.push({ action: "KEEP", kind: candidate.kind, text, targetId: exact.id, similarity: 1, provenance });
+      continue;
+    }
+    let best: MemoryRecord | undefined; let bestSim = 0;
+    for (const r of visible) {
+      if (r.kind !== candidate.kind && r.kind !== "correction" && candidate.kind !== "correction") continue;
+      const sim = memorySimilarity(r.text, text);
+      if (sim > bestSim) { bestSim = sim; best = r; }
+    }
+    if (candidate.action === "DELETE" && best && bestSim >= 0.4) {
+      decisions.push({ action: "DELETE", kind: candidate.kind, text, targetId: best.id, similarity: bestSim, provenance });
+    } else if (best && bestSim >= 0.4) {
+      decisions.push({ action: "UPDATE", kind: candidate.kind, text, targetId: best.id, similarity: bestSim, provenance });
+    } else {
+      decisions.push({ action: "ADD", kind: candidate.kind, text, similarity: bestSim, provenance });
+    }
+    if (decisions.length >= 20) break;
+  }
+  return { decisions, caps: { extracted: extracted.length, decisions: decisions.length } };
+}
