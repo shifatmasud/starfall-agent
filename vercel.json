@@ -109,5 +109,23 @@
     "api/**/*.ts": {
       "maxDuration": 300
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/api/auth/:route",
+      "destination": "/api/auth?__route=:route"
+    },
+    {
+      "source": "/api/cron/run",
+      "destination": "/api/cron?__route=run"
+    },
+    {
+      "source": "/api/decide",
+      "destination": "/api/gemini?__route=decide"
+    },
+    {
+      "source": "/api/sandbox",
+      "destination": "/api/computer?__route=sandbox"
+    }
+  ]
 }
