@@ -2,6 +2,7 @@ import { githubConfigured, readSession } from "../_auth.js";
 import { ensureAccount } from "../_account.js";
 import { isDeploymentOwner, DEPLOY_OWN_URL } from "../_owner.js";
 import { brokerOrigin, validBrokerReturnOrigin } from "../_broker.js";
+import { storeConfigured } from "../_store.js";
 
 async function handler(req: Request): Promise<Response> {
   const user = await readSession(req);
@@ -23,7 +24,7 @@ async function handler(req: Request): Promise<Response> {
   }
   let account: unknown = null;
   const owner = isDeploymentOwner(user);
-  if (user && owner && process.env.BLOB_READ_WRITE_TOKEN) {
+  if (user && owner && storeConfigured()) {
     try {
       const { account: data, created } = await ensureAccount(user.sub, user.login);
       account = {

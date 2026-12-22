@@ -32,7 +32,7 @@ async function handler(req: Request): Promise<Response> {
       });
     }
     return new Response(JSON.stringify({
-      error: "GitHub sign-in needs this deployment's own GitHub OAuth app on a custom domain. Set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET in Vercel, then try again.",
+      error: "GitHub sign-in needs this deployment's own GitHub OAuth app on a custom domain. Set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET in this deployment, then try again.",
       callback: `${url.origin}/api/auth/callback`,
     }), { status: 503, headers: { "Content-Type": "application/json" } });
   }
