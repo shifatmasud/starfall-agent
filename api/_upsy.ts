@@ -12,7 +12,28 @@ import {
 export const UPSY_CONNECT_URL = "https://upsy.ai/connect";
 export const UPSY_AUTHORIZE = "https://upsy.ai/oauth/authorize";
 export const UPSY_TOKEN = "https://upsy.ai/api/oauth/token";
-export const UPSY_REGISTER = "https://upsy.ai/api/oauth/register";
+
+/**
+ * Client ID Metadata Document (CIMD): Starfall's OAuth client_id is
+ * this deployment's own metadata URL. Upsy fetches it to learn the
+ * redirect URI. No dynamic registration call — registration is
+ * rate-limited 30/hour/IP and Vercel egress IPs are shared, so
+ * registering on every Connect tap made Upsy never connect.
+ */
+export function upsyClientId(origin: string): string {
+  return `${origin}/api/upsy?action=client-metadata`;
+}
+export function clientMetadata(origin: string) {
+  return {
+    client_id: upsyClientId(origin),
+    client_name: "Starfall Agent",
+    client_uri: origin,
+    redirect_uris: [`${origin}/api/upsy`],
+    grant_types: ["authorization_code", "refresh_token"],
+    response_types: ["code"],
+    token_endpoint_auth_method: "none",
+  };
+}
 /** Server entry id in the executor profile. Legacy id was "upsy-cloud". */
 export const UPSY_SERVER_ID = "upsy";
 const LEGACY_SERVER_ID = "upsy-cloud";

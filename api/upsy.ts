@@ -19,8 +19,9 @@ import {
 import { profileFor } from "./_profile.js";
 import { ownerOnlyResponse } from "./_owner.js";
 import {
-  UPSY_CONNECT_URL, UPSY_AUTHORIZE, UPSY_TOKEN, UPSY_REGISTER,
+  UPSY_CONNECT_URL, UPSY_AUTHORIZE, UPSY_TOKEN,
   UPSY_SERVER_ID, migrateUpsy, upsyConnected, storeUpsyGrant, freshUpsyAccess,
+  clientMetadata, upsyClientId,
 } from "./_upsy.js";
 
 const b64url = (bytes: Uint8Array) =>
@@ -28,6 +29,11 @@ const b64url = (bytes: Uint8Array) =>
 
 async function handler(req: Request): Promise<Response> {
   const url = new URL(req.url);
+  // CIMD document Upsy fetches to identify this deployment. Public,
+  // no account data, must answer even before Blob is provisioned.
+  if (url.searchParams.get("action") === "client-metadata") {
+    return json(clientMetadata(url.origin));
+  }
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
     return json({ error: "server not configured" }, 503);
   }
@@ -39,6 +45,7 @@ async function handler(req: Request): Promise<Response> {
   const action = url.searchParams.get("action");
 
   // OAuth callback (session cookie rides along on the top-level redirect).
+  if (url.searchParams.get("error")) return back("failed");
   const code = url.searchParams.get("code");
   if (code) {
     const ctx = await profileFor(req);
@@ -48,7 +55,9 @@ async function handler(req: Request): Promise<Response> {
     try {
       const pending = JSON.parse(await decryptSecret(ctx.profile.upsy.pendingEnc)) as
         { verifier: string; state: string; exp: number; clientId?: string };
-      if (pending.state !== url.searchParams.get("state") || pending.exp < Date.now()) {
+      const iss = url.searchParams.get("iss");
+      if (pending.state !== url.searchParams.get("state") || pending.exp < Date.now()
+        || (iss && iss.replace(/\/$/, "") !== "https://upsy.ai")) {
         return back("failed");
       }
       const res = await fetch(UPSY_TOKEN, {
@@ -94,24 +103,12 @@ async function handler(req: Request): Promise<Response> {
     }
     migrateUpsy(ctx.profile);
     const redirectUri = `${url.origin}/api/upsy`;
-    // Register a fresh client for this redirect URI every start; the
-    // pending client id rides in pendingEnc and only replaces the
-    // working grant on callback, so a failed reconnect breaks nothing.
-    const reg = await fetch(UPSY_REGISTER, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        client_name: "Starfall Agent",
-        redirect_uris: [redirectUri],
-        grant_types: ["authorization_code", "refresh_token"],
-        response_types: ["code"],
-        token_endpoint_auth_method: "none",
-      }),
-      signal: AbortSignal.timeout(15_000),
-    });
-    const regData = await reg.json().catch(() => null) as { client_id?: string } | null;
-    if (!reg.ok || !regData?.client_id) return back("failed");
-    const clientId = regData.client_id;
+    // CIMD: client_id is this deployment's metadata URL. No dynamic
+    // registration — that is rate-limited per IP and Vercel egress is
+    // shared, which silently broke Connect. The pending client id
+    // rides in pendingEnc and only replaces the working grant on
+    // callback, so a failed reconnect breaks nothing.
+    const clientId = upsyClientId(url.origin);
     const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
     const challenge = b64url(new Uint8Array(
       await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));

@@ -17,6 +17,7 @@ import {
   decryptSecret, encryptSecret, readProfile, writeProfile,
   type CloudProfile, type CloudSchedule,
 } from "./_cloud.js";
+import { UPSY_SERVER_ID, migrateUpsy } from "./_upsy.js";
 
 export interface AccountSettings {
   memoryEnabled: boolean;
@@ -152,6 +153,7 @@ export function asCloudSchedules(schedules: Record<string, unknown>[]): CloudSch
 export async function syncAutomationFromAccount(sub: string, account: AccountData, login?: string): Promise<CloudProfile> {
   const { vault, authHash } = await automationVault(sub);
   const existing = await readProfile(vault);
+  if (existing) migrateUpsy(existing);
   const profile: CloudProfile = {
     authHash,
     ownerLogin: login ?? existing?.ownerLogin,
@@ -160,16 +162,29 @@ export async function syncAutomationFromAccount(sub: string, account: AccountDat
     pauseAll: account.settings.schedulesPaused,
     timezone: account.settings.timezone || "Asia/Dhaka",
     schedules: asCloudSchedules(account.schedules),
-    servers: (account.connectors ?? []).some((c) => !c.deleted && c.url)
-      ? (account.connectors ?? []).filter((c) => !c.deleted && c.url).map((c) => ({
-        id: String(c.id), name: String(c.name ?? "Connector"), url: String(c.url),
-        token: String(c.token ?? ""), headers: String(c.headers ?? ""),
-        scopes: (c.scopes as string[]) ?? [], paused: Boolean(c.paused),
-        tools: (c.tools as never[]) ?? [],
-      }))
-      : existing?.servers ?? [],
+    // Account connectors replace paired servers, but the one
+    // server-side Upsy entry is never carried by the client and must
+    // survive every sync (dropping it made Upsy never connect).
+    servers: [
+      ...((account.connectors ?? []).some((c) => !c.deleted && c.url)
+        ? (account.connectors ?? [])
+          .filter((c) => !c.deleted && c.url
+            && String(c.id) !== UPSY_SERVER_ID && String(c.id) !== "upsy-mcp")
+          .map((c) => ({
+            id: String(c.id), name: String(c.name ?? "Connector"), url: String(c.url),
+            token: String(c.token ?? ""), headers: String(c.headers ?? ""),
+            scopes: (c.scopes as string[]) ?? [], paused: Boolean(c.paused),
+            tools: (c.tools as never[]) ?? [],
+          }))
+        : (existing?.servers ?? []).filter((s) => s.id !== UPSY_SERVER_ID)),
+      ...(existing?.servers.filter((s) => s.id === UPSY_SERVER_ID) ?? []),
+    ],
     pushSubscription: existing?.pushSubscription ?? null,
     byokEnc: existing?.byokEnc ?? null,
+    keyOvernight: existing?.keyOvernight,
+    // The one server-side Upsy grant (incl. a pending OAuth start)
+    // survives account sync; only Connect/Disconnect may change it.
+    upsy: existing?.upsy,
     history: existing?.history ?? [],
     runs: existing?.runs ?? {},
     confirmQueue: existing?.confirmQueue ?? [],
