@@ -683,8 +683,10 @@ export interface AccountSyncResult {
   state: MemoryState;
   pulled: number;
   connectors: SyncedConnector[];
-  /** Merged persistent chat thread for this account. */
+  /** Merged persistent chats for this account (all chats, chatId each). */
   thread: ThreadMessage[];
+  /** Open chat, last-write-wins across devices. */
+  activeChat: { id: string; updatedAt: number };
   message: string;
 }
 
@@ -697,6 +699,7 @@ export interface AccountSyncResult {
 export async function syncAccountMemory(
   localConnectors: SyncedConnector[] = [], localThread: ThreadMessage[] = [],
   toolIndex?: { updatedAt: number; cards: unknown[] },
+  localActiveChat: { id: string; updatedAt: number } = { id: "", updatedAt: 0 },
 ): Promise<AccountSyncResult> {
   const state = await loadMemory();
   const getRes = await fetch("/api/account", { credentials: "same-origin" });
@@ -706,6 +709,7 @@ export async function syncAccountMemory(
     settings: { memoryEnabled: boolean; scheduling24Enabled: boolean; schedulesPaused: boolean; timezone: string };
     records: unknown[]; schedules: unknown[]; messages: PendingMessage[];
     connectors?: SyncedConnector[]; thread?: unknown;
+    activeChat?: { id: string; updatedAt: number };
   };
   const remote = (data.records ?? []).filter(isRecord);
   const remoteSchedules = (data.schedules ?? []).filter(isSchedule)
@@ -719,6 +723,10 @@ export async function syncAccountMemory(
   const mergedConnectors = mergeConnectors(
     localConnectors, Array.isArray(data.connectors) ? data.connectors : []);
   const mergedThread = mergeThreadMessages(localThread, sanitizeThread(data.thread));
+  const remoteActive = data.activeChat && typeof data.activeChat.id === "string"
+    ? data.activeChat : { id: "", updatedAt: 0 };
+  const activeChat = localActiveChat.updatedAt >= remoteActive.updatedAt
+    ? localActiveChat : remoteActive;
   // Explicit opt-out anywhere wins; otherwise defaults stay ON.
   const memoryEnabled = state.settings.enabled && data.settings.memoryEnabled !== false;
   const scheduling24 = state.settings.cloud24 && data.settings.scheduling24Enabled !== false;
@@ -743,7 +751,7 @@ export async function syncAccountMemory(
         quietStart: "21:30", quietEnd: "06:30",
       },
       records: merged, schedules: mergedSchedules, messages: mergedMessages,
-      connectors: mergedConnectors, thread: mergedThread,
+      connectors: mergedConnectors, thread: mergedThread, activeChat,
       ...(toolIndex ? { toolIndex } : {}),
     }),
   });
@@ -754,7 +762,7 @@ export async function syncAccountMemory(
   await persist(next);
   return {
     state: next, pulled: remote.filter((r) => !r.deleted).length,
-    connectors: mergedConnectors, thread: mergedThread,
+    connectors: mergedConnectors, thread: mergedThread, activeChat,
     message: "Memory synced.",
   };
 }

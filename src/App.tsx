@@ -22,6 +22,7 @@ import { FilePdf } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { FileText } from "@phosphor-icons/react/dist/csr/FileText";
 import { Key } from "@phosphor-icons/react/dist/csr/Key";
 import { Link as LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
+import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { Microphone } from "@phosphor-icons/react/dist/csr/Microphone";
 import { NotePencil } from "@phosphor-icons/react/dist/csr/NotePencil";
 import { Pause } from "@phosphor-icons/react/dist/csr/Pause";
@@ -131,11 +132,14 @@ import { AccordionBody, LabelSlot, MoreDisclosure, SwitchRow } from "./component
 import { canUseViewTransition, isReducedMotion } from "./route-motion";
 import { STORAGE_KEYS } from "./storage-keys";
 import {
-  MAX_THREAD_MESSAGES, clearThreadMarker, mergeThreadMessages,
-  newThreadMessageId, parseThreadState, sanitizeThread, serializeThread,
-  threadSignature, threadStorageKey, visibleThreadMessages,
-  type ThreadMessage,
+  activeChatStorageKey, chatSessions, deleteChatMessages,
+  mergeThreadMessages, newChatId, newThreadMessageId, parseThreadState,
+  sanitizeThread, searchChatSessions, serializeThread, threadSignature,
+  threadStorageKey, visibleThreadMessages, type ThreadMessage,
 } from "./thread";
+import {
+  assembleMemoryFirstContext, type ContextLane,
+} from "./context-assembly";
 // Settings is off the home path: lazy chunk, preloaded on idle below.
 const loadSettings = () => import("./components/SettingsView");
 const SettingsView = lazy(() => loadSettings().then((m) => ({ default: m.SettingsView })));
@@ -157,7 +161,7 @@ import {
 
 interface FeedItem { id: number; text: string; source: string; at: string }
 interface ChatMsg {
-  id: number; uid: string; role: "user" | "assistant"; text: string;
+  id: number; uid: string; chatId: string; role: "user" | "assistant"; text: string;
   attachments?: AttachmentMeta[]; createdAt: number; updatedAt: number; deviceId?: string;
 }
 interface PendingCall {
@@ -236,12 +240,33 @@ function saveThreadLocal(account: string, messages: ThreadMessage[]): void {
   try { localStorage.setItem(threadStorageKey(account), serializeThread(messages)); }
   catch { /* private mode: thread still syncs from memory this session */ }
 }
-function toChatMsgs(thread: ThreadMessage[], startId: number): ChatMsg[] {
-  return visibleThreadMessages(sanitizeThread(thread)).map((m, i) => ({
-    id: startId + i, uid: m.id, role: m.role, text: m.text,
+function loadActiveChatLocal(account: string): string {
+  try { return localStorage.getItem(activeChatStorageKey(account)) ?? ""; }
+  catch { return ""; }
+}
+function saveActiveChatLocal(account: string, chatId: string): void {
+  try { localStorage.setItem(activeChatStorageKey(account), chatId); } catch { /* ignore */ }
+}
+/** Which chat opens: saved active if it still exists, else newest. */
+function pickActiveChat(all: ThreadMessage[], preferred: string): string {
+  const sessions = chatSessions(all);
+  if (preferred && sessions.some((x) => x.id === preferred)) return preferred;
+  return sessions[0]?.id ?? (preferred || newChatId());
+}
+function toChatMsgs(thread: ThreadMessage[], startId: number, chatId: string): ChatMsg[] {
+  return visibleThreadMessages(sanitizeThread(thread), chatId).map((m, i) => ({
+    id: startId + i, uid: m.id, chatId: m.chatId, role: m.role, text: m.text,
     attachments: m.attachments, createdAt: m.createdAt,
     updatedAt: m.updatedAt, deviceId: m.deviceId,
   }));
+}
+function chatGroupLabel(updatedAt: number, now = Date.now()): string {
+  const day = 86_400_000;
+  const startOfDay = new Date(now); startOfDay.setHours(0, 0, 0, 0);
+  if (updatedAt >= startOfDay.getTime()) return "Today";
+  if (updatedAt >= startOfDay.getTime() - day) return "Yesterday";
+  if (updatedAt >= startOfDay.getTime() - 7 * day) return "Previous 7 days";
+  return "Older";
 }
 
 export default function App() {
@@ -266,7 +291,18 @@ export default function App() {
   const [demoListening, setDemoListening] = useState(false);
   const [userText, setUserText] = useState("");
   const [agentText, setAgentText] = useState("");
-  const [messages, setMessages] = useState<ChatMsg[]>(() => toChatMsgs(loadThreadLocal(initialThreadAccount()), 1));
+  const [messages, setMessages] = useState<ChatMsg[]>(() => {
+    const account = initialThreadAccount();
+    const all = loadThreadLocal(account);
+    return toChatMsgs(all, 1, pickActiveChat(all, loadActiveChatLocal(account)));
+  });
+  const [activeChatId, setActiveChatId] = useState<string>(() => {
+    const account = initialThreadAccount();
+    return pickActiveChat(loadThreadLocal(account), loadActiveChatLocal(account));
+  });
+  const [threadVersion, setThreadVersion] = useState(0);
+  const [chatSearch, setChatSearch] = useState("");
+  const [confirmDeleteChatId, setConfirmDeleteChatId] = useState<string | null>(null);
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
   const [railSection, setRailSection] = useState<SettingsSection | null>(() => route.page === "settings" ? route.section : null);
   const [upsyConnected, setUpsyConnected] = useState(false);
@@ -494,36 +530,51 @@ export default function App() {
   const messagesRef = useRef<ChatMsg[]>([]);
   messagesRef.current = messages;
   const threadAccountRef = useRef(initialThreadAccount());
-  const threadTombstonesRef = useRef<ThreadMessage[]>(
-    loadThreadLocal(threadAccountRef.current).filter((m) => m.deleted),
-  );
+  // Every chat (active + past + tombstones). `messages` is only the
+  // open chat's view; switching chats never loses the others.
+  const threadAllRef = useRef<ThreadMessage[]>(loadThreadLocal(threadAccountRef.current));
+  const activeChatRef = useRef(activeChatId);
+  activeChatRef.current = activeChatId;
+  const activeChatStampRef = useRef(0);
   const threadDirtyRef = useRef(false);
   const currentThreadAll = useCallback((): ThreadMessage[] => sanitizeThread([
+    ...threadAllRef.current,
     ...messagesRef.current.map((m) => ({
-      id: m.uid, role: m.role, text: m.text, createdAt: m.createdAt,
+      id: m.uid, chatId: m.chatId, role: m.role, text: m.text, createdAt: m.createdAt,
       updatedAt: m.updatedAt, deviceId: m.deviceId, attachments: m.attachments,
     })),
-    ...threadTombstonesRef.current,
   ]), []);
-  const applyThread = useCallback((all: ThreadMessage[], account: string) => {
+  const applyThread = useCallback((
+    all: ThreadMessage[], account: string, preferredActive = "",
+  ) => {
     const clean = sanitizeThread(all);
     threadAccountRef.current = account;
-    threadTombstonesRef.current = clean.filter((m) => m.deleted);
+    threadAllRef.current = clean;
     saveThreadLocal(account, clean);
+    const active = pickActiveChat(clean, preferredActive || loadActiveChatLocal(account));
+    activeChatRef.current = active;
+    setActiveChatId(active);
+    saveActiveChatLocal(account, active);
     const prevByUid = new Map(messagesRef.current.map((m) => [m.uid, m.id]));
     let nextId = msgIdRef.current;
-    setMessages(visibleThreadMessages(clean).map((m) => ({
-      id: prevByUid.get(m.id) ?? nextId++, uid: m.id, role: m.role, text: m.text,
-      attachments: m.attachments, createdAt: m.createdAt,
-      updatedAt: m.updatedAt, deviceId: m.deviceId,
+    setMessages(visibleThreadMessages(clean, active).map((m) => ({
+      id: prevByUid.get(m.id) ?? nextId++, uid: m.id, chatId: m.chatId,
+      role: m.role, text: m.text, attachments: m.attachments,
+      createdAt: m.createdAt, updatedAt: m.updatedAt, deviceId: m.deviceId,
     })));
     msgIdRef.current = nextId;
+    setThreadVersion((v) => v + 1);
   }, []);
   const clearLocalThread = useCallback(() => {
-    threadTombstonesRef.current = [];
+    threadAllRef.current = [];
     threadDirtyRef.current = false;
     try { localStorage.removeItem(threadStorageKey(threadAccountRef.current)); } catch { /* ignore */ }
+    try { localStorage.removeItem(activeChatStorageKey(threadAccountRef.current)); } catch { /* ignore */ }
+    const fresh = newChatId();
+    activeChatRef.current = fresh;
+    setActiveChatId(fresh);
     setMessages([]);
+    setThreadVersion((v) => v + 1);
   }, []);
   // Per-account thread: sign-in adopts the guest thread into the account,
   // account switch/sign-out loads that account's own thread only.
@@ -537,6 +588,7 @@ export default function App() {
       const merged = mergeThreadMessages(nextLocal, currentThreadAll());
       try { localStorage.removeItem(threadStorageKey("guest")); } catch { /* ignore */ }
       threadDirtyRef.current = visibleThreadMessages(merged).length > 0;
+      saveActiveChatLocal(account, activeChatRef.current);
       applyThread(merged, account);
     } else {
       applyThread(nextLocal, account);
@@ -577,6 +629,24 @@ export default function App() {
   const agentTextRef = useRef("");
   const memoryRef = useRef<MemoryState | null>(null);
   memoryRef.current = memory;
+  // Memory-first law (Shifat, 2026-12-22 09:49): every model lane
+  // reads relevant saved memories first, then this chat thread.
+  // Signed-in text/Decision re-assemble server-side from the vault;
+  // this device copy serves Live setup + guest demo lanes.
+  const memoryFirstContext = useCallback((query: string, lane: ContextLane) => {
+    const mem = memoryRef.current;
+    return assembleMemoryFirstContext({
+      records: mem?.records ?? [],
+      // All chats in; assembler isolates the open chat and adds only
+      // relevant past-chat snippets after memories.
+      thread: currentThreadAll().map((m) => ({
+        id: m.id, chatId: m.chatId, role: m.role, text: m.text,
+        createdAt: m.createdAt, updatedAt: m.updatedAt, deleted: m.deleted,
+      })),
+      query, lane, memoryEnabled: mem?.settings.enabled !== false,
+      activeChatId: activeChatRef.current,
+    });
+  }, [currentThreadAll]);
   const cloudTimerRef = useRef<number | null>(null);
   const memoryOptimizeTimerRef = useRef<number | null>(null);
   const memoryOptimizingRef = useRef(false);
@@ -1072,26 +1142,14 @@ export default function App() {
     if (!text && (!msgAttachments || msgAttachments.length === 0)) return;
     const nowMs = Date.now();
     const msg: ChatMsg = {
-      id: msgIdRef.current++, uid: newThreadMessageId(), role, text,
+      id: msgIdRef.current++, uid: newThreadMessageId(),
+      chatId: activeChatRef.current, role, text,
       attachments: msgAttachments, createdAt: nowMs, updatedAt: nowMs, deviceId: deviceId(),
     };
     threadDirtyRef.current = true;
-    setMessages((prev) => {
-      const next = [...prev, msg];
-      if (next.length > MAX_THREAD_MESSAGES) {
-        const evicted = next.slice(0, next.length - MAX_THREAD_MESSAGES);
-        for (const m of evicted) {
-          for (const a of m.attachments ?? []) revokeUrl(a.previewUrl);
-          threadTombstonesRef.current.push({
-            id: m.uid, role: m.role, text: "", createdAt: m.createdAt,
-            updatedAt: nowMs, deviceId: deviceId(), deleted: true,
-          });
-        }
-        return next.slice(-MAX_THREAD_MESSAGES);
-      }
-      return next;
-    });
-  }, [revokeUrl]);
+    setMessages((prev) => [...prev, msg]);
+    setThreadVersion((v) => v + 1);
+  }, []);
 
   /** Demo-mode voice only (no key). With a key, Gemini Live speaks.
       Ongoing status ("Listening…") is the homepage popup, never a
@@ -1535,7 +1593,7 @@ export default function App() {
                       update: "Newer fact replaces older fact; older copy can be removed",
                       keep_both: "Different facts; keep both",
                     },
-                    contextText: "Background memory duplicate classification only.",
+                    contextText: `${memoryFirstContext(pair.newer.text, "decision").combined}\nBackground memory duplicate classification only.`,
                     state: {
                       gazeTarget: null, gazePoint: { x: 0.5, y: 0.5 }, dwellMs: 0, blink: "none",
                       mouth: { open: 0, smile: 0, speaking: false },
@@ -1820,9 +1878,8 @@ export default function App() {
         log(`You: “${text}”`, "you");
         const outcome = await runTyped(text);
         if (outcome.waiting) {
-          const mem = memoryRef.current;
           const answer = await textReply(text, keyRef.current, {
-            context: mem?.settings.enabled ? memorySummary(mem.records) : "",
+            context: memoryFirstContext(text, "text").combined,
           });
           pushMessage("assistant", "reply" in answer ? answer.reply : answer.error);
         } else if (outcome.result) {
@@ -1878,9 +1935,8 @@ export default function App() {
       log(text ? `You: “${text}” (${fileSummary})` : `You sent ${fileSummary}.`, "you");
       const outcome = text ? await runTyped(text) : { waiting: true };
       if (outcome.waiting) {
-        const mem = memoryRef.current;
         const answer = await textReply(payload.combinedText, keyRef.current, {
-          context: mem?.settings.enabled ? memorySummary(mem.records) : "",
+          context: memoryFirstContext(payload.combinedText, "text").combined,
           images: payload.images,
         });
         pushMessage("assistant", "reply" in answer ? answer.reply : answer.error);
@@ -1972,7 +2028,6 @@ export default function App() {
     preloadMcpSdk();
     setUserText(""); setAgentText("");
     userTextRef.current = ""; agentTextRef.current = "";
-    const memState = memoryRef.current;
     // Live calls tools directly: propose_action for the long tail plus
     // a compact core set with typed schemas (never all MCP schemas).
     void ensureUpsyServer().then((upsy) => {
@@ -1985,8 +2040,7 @@ export default function App() {
     liveDeclarationSignatureRef.current = candidatesNow
       .map((c) => `${c.serverId}:${c.tool}`).join("|");
     const handCount = candidatesNow.length;
-    const summary = memState?.settings.enabled
-      ? memorySummary(memState.records) : "";
+    const summary = memoryFirstContext("", "live").combined;
     const session = new LiveSession({
       onStatus: (s) => setStatus(s),
       onInputTranscript: (text) => {
@@ -2575,6 +2629,7 @@ export default function App() {
         // result match the event condition? Never tool routing/calling.
         const verdict = await decideDirect({
           candidates: ["schedule_action", "do_nothing"],
+          contextText: memoryFirstContext(schedule.eventCondition || schedule.actionText, "decision").combined,
           state: {
             gazeTarget: null, gazePoint: { x: 0.5, y: 0.5 }, dwellMs: 0, blink: "none",
             mouth: { open: 0, smile: 0, speaking: false },
@@ -2780,12 +2835,24 @@ export default function App() {
               completeSyncJob(kind); continue;
             }
             if (githubRef.current?.user) {
-              const result = await syncAccountMemory(buildSyncedConnectors(), currentThreadAll(), buildCloudToolIndex(toolCandidates()));
+              const result = await syncAccountMemory(
+                buildSyncedConnectors(), currentThreadAll(),
+                buildCloudToolIndex(toolCandidates()),
+                { id: activeChatRef.current, updatedAt: activeChatStampRef.current },
+              );
               applyMemory(result.state);
               applySyncedConnectors(result.connectors);
               const mergedThread = mergeThreadMessages(currentThreadAll(), result.thread);
-              if (threadSignature(mergedThread) !== threadSignature(currentThreadAll())) {
-                applyThread(mergedThread, githubRef.current?.user?.login ?? threadAccountRef.current);
+              const activeChanged = result.activeChat.id
+                && result.activeChat.id !== activeChatRef.current
+                && result.activeChat.updatedAt > activeChatStampRef.current;
+              if (activeChanged) activeChatStampRef.current = result.activeChat.updatedAt;
+              if (threadSignature(mergedThread) !== threadSignature(currentThreadAll()) || activeChanged) {
+                applyThread(
+                  mergedThread,
+                  githubRef.current?.user?.login ?? threadAccountRef.current,
+                  activeChanged ? result.activeChat.id : activeChatRef.current,
+                );
               }
             } else {
               const secret = await loadSyncSecret();
@@ -3084,18 +3151,19 @@ export default function App() {
     setAttachments([]);
     if (fileInputRef.current) fileInputRef.current.value = "";
     setFileStatus(null);
-    const clearNow = Date.now();
-    threadTombstonesRef.current = sanitizeThread([
-      ...threadTombstonesRef.current,
-      ...messagesRef.current.map((m) => ({
-        id: m.uid, role: m.role, text: "", createdAt: m.createdAt,
-        updatedAt: clearNow, deviceId: deviceId(), deleted: true,
-      })),
-      clearThreadMarker(threadAccountRef.current, clearNow, deviceId()),
-    ]);
+    // New chat keeps past chats in Recents (ChatGPT-familiar): fold the
+    // open chat into the full store, then start a fresh chat id.
+    threadAllRef.current = currentThreadAll();
+    const fresh = newChatId();
+    activeChatRef.current = fresh;
+    activeChatStampRef.current = Date.now();
+    setActiveChatId(fresh);
+    saveActiveChatLocal(threadAccountRef.current, fresh);
+    saveThreadLocal(threadAccountRef.current, threadAllRef.current);
     threadDirtyRef.current = true;
-    saveThreadLocal(threadAccountRef.current, threadTombstonesRef.current);
     queueCloudSync(["memory"]);
+    setThreadVersion((v) => v + 1);
+    setConfirmDeleteChatId(null);
     setMessages([]);
     setUserText("");
     setAgentText("");
@@ -3114,6 +3182,40 @@ export default function App() {
     }
   };
 
+  const openChat = (chatId: string) => {
+    threadAllRef.current = currentThreadAll();
+    activeChatRef.current = chatId;
+    activeChatStampRef.current = Date.now();
+    setActiveChatId(chatId);
+    saveActiveChatLocal(threadAccountRef.current, chatId);
+    setMessages(toChatMsgs(threadAllRef.current, msgIdRef.current, chatId));
+    msgIdRef.current += visibleThreadMessages(threadAllRef.current, chatId).length;
+    setUserText(""); setAgentText(""); setTyped("");
+    setConfirmDeleteChatId(null);
+    threadDirtyRef.current = true;
+    queueCloudSync(["memory"]);
+    navigate({ page: "main" });
+    closePanel();
+    composerRef.current?.focus();
+  };
+
+  const deleteChat = (chatId: string) => {
+    const next = deleteChatMessages(currentThreadAll(), chatId, Date.now(), deviceId());
+    setConfirmDeleteChatId(null);
+    if (chatId === activeChatRef.current) {
+      const remaining = chatSessions(next);
+      applyThread(next, threadAccountRef.current, remaining[0]?.id ?? newChatId());
+    } else {
+      threadAllRef.current = next;
+      saveThreadLocal(threadAccountRef.current, next);
+      setThreadVersion((v) => v + 1);
+    }
+    activeChatStampRef.current = Date.now();
+    threadDirtyRef.current = true;
+    queueCloudSync(["memory"]);
+    setStatus("Chat deleted.");
+  };
+
   // Real GitHub avatar only — no initials/fake fallback (Shifat).
   const avatarUrl = (() => {
     try {
@@ -3128,6 +3230,10 @@ export default function App() {
   const isSettings = route.page === "settings";
   const connectedCount = servers.filter((s) => s.status === "connected" && !s.paused).length;
   const hasThread = messages.length > 0 || Boolean(userText.trim()) || Boolean(agentText.trim());
+  // Past chats (Recents): derived from the full store + open chat.
+  void threadVersion;
+  const allChatSessions = chatSessions(currentThreadAll());
+  const visibleChatSessions = searchChatSessions(allChatSessions, chatSearch);
   const activeWorking = listening || liveState === "connecting" || busy;
   // All status — outcomes anywhere, ongoing Listening/Connecting/
   // Working on the Hello homepage only — is the stacked bottom-center
@@ -3897,6 +4003,68 @@ export default function App() {
             <span className="rail-label">New chat</span>
           </span>
         </Button>
+
+        <div className="rail-chats">
+          <label className="rail-search">
+            <MagnifyingGlass size={16} weight="regular" aria-hidden="true" />
+            <input
+              type="search"
+              value={chatSearch}
+              onChange={(e) => setChatSearch(e.target.value)}
+              placeholder="Search chats"
+              aria-label="Search chats"
+            />
+          </label>
+          <p className="rail-chats-label">Recents</p>
+          {visibleChatSessions.length === 0 ? (
+            <p className="rail-chats-empty">
+              {chatSearch ? "No chats match." : github?.user
+                ? "Past chats will appear here."
+                : "Past chats stay on this device. Sign in to sync them."}
+            </p>
+          ) : (
+            <div className="rail-chat-list" role="list" aria-label="Past chats">
+              {visibleChatSessions.map((chat, i) => {
+                const group = chatGroupLabel(chat.updatedAt);
+                const showGroup = i === 0 || chatGroupLabel(visibleChatSessions[i - 1].updatedAt) !== group;
+                const isActive = chat.id === activeChatId && route.page === "main";
+                return (
+                  <div key={chat.id} role="listitem">
+                    {showGroup && <p className="rail-chat-group">{group}</p>}
+                    {confirmDeleteChatId === chat.id ? (
+                      <div className="rail-chat-confirm">
+                        <span>Delete this chat?</span>
+                        <button type="button" className="rail-chat-confirm-yes" onClick={() => deleteChat(chat.id)}>Delete</button>
+                        <button type="button" onClick={() => setConfirmDeleteChatId(null)}>Keep</button>
+                      </div>
+                    ) : (
+                      <div className={`rail-chat-row ${isActive ? "is-active" : ""}`}>
+                        <button
+                          type="button"
+                          className="rail-chat-open"
+                          aria-current={isActive ? "page" : undefined}
+                          title={chat.title}
+                          onClick={() => openChat(chat.id)}
+                        >
+                          {chat.title}
+                        </button>
+                        <button
+                          type="button"
+                          className="rail-chat-delete"
+                          aria-label={`Delete chat: ${chat.title}`}
+                          title="Delete chat"
+                          onClick={() => setConfirmDeleteChatId(chat.id)}
+                        >
+                          <Trash size={15} weight="regular" aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
 
         <nav className="rail-nav" aria-label="Sections">
           <a
@@ -4784,7 +4952,7 @@ export default function App() {
                     <section className="settings-section" id="memory" aria-labelledby="memory-heading">
                       <h2 id="memory-heading" className="sr-only">Memory</h2>
                       <div className="settings-detail-stack">
-                        <p className="settings-card-helper">Saved facts stay private. Your chat thread syncs to your account; passwords and secrets are never saved.</p>
+                        <p className="settings-card-helper">Saved facts stay private. Your chats sync to your account and stay in Recents; passwords and secrets are never saved.</p>
                         {!memory ? <p className="hint">Loading memory…</p> : (
                           <>
                             <div className="settings-row-list" role="group" aria-label="Memory switches">
@@ -4883,6 +5051,9 @@ export default function App() {
 
                             <div className="settings-group">
                               <h3 className="settings-group-heading">Saved memories</h3>
+                              <p className="settings-card-helper">
+                                Starfall reads these first, then your chat thread, before answering or acting.
+                              </p>
                               {visibleRecords(memory.records).length === 0 ? (
                                 <div className="settings-card">
                                   <p className="settings-card-helper">

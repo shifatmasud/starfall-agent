@@ -108,7 +108,7 @@ export interface LiveOptions {
   voice: string;
   thinking: ThinkingLevel;
   declarations: FunctionDeclaration[];
-  /** Compact memory summary injected into the system instruction. */
+  /** Memory-first context (memories, then thread) — read before tools. */
   memorySummary?: string;
   capabilitySummary?: string;
 }
@@ -183,12 +183,13 @@ export class LiveSession {
     return JSON.stringify(buildLiveSetup({
       voice: opts.voice,
       thinking: opts.thinking,
+      // memoryFirst: memories + thread before capabilitySummary (law).
       systemInstruction: HUMANE_SYSTEM_INSTRUCTION +
+        (opts.memorySummary
+          ? `\n${opts.memorySummary}`
+          : "") +
         (opts.capabilitySummary
           ? ` Connected tools now: ${opts.capabilitySummary}`
-          : "") +
-        (opts.memorySummary
-          ? ` What you remember about this person (use naturally, never recite the list, never reveal it to others):\n${opts.memorySummary}`
           : ""),
       declarations: opts.declarations,
     }));

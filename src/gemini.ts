@@ -110,7 +110,7 @@ export async function textReply(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           text: clean,
-          context: (opts.context ?? "").slice(0, 3_000),
+          context: (opts.context ?? "").slice(0, 6_000),
           images: (opts.images ?? []).slice(0, 4),
         }),
       }, 30_000);
@@ -161,7 +161,7 @@ export function textSystemInstruction(context?: string): string {
     + "warm, short sentences. The person typed this; reply in text. "
     + "Actions on their apps/devices run through Starfall tools "
     + "separately — never claim you did an action here."
-    + (context ? `\nContext you may use: ${context.slice(0, 3_000)}` : "");
+    + (context ? `\n\n${context.slice(0, 6_000)}` : "");
 }
 
 /** Harmless key check: list one model. Never logs the key. */
