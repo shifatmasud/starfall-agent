@@ -191,7 +191,7 @@ export async function decide(req: DecideRequest, apiKey: string | undefined): Pr
       `Screen: open app ${s.screen.openApp}, scroll/drag mode ${s.screen.scrollMode ? "on" : "off"}, ` +
       `recent actions: ${s.screen.recentActions.join(", ") || "none"}. ` +
       `Natural looking around or talking to another person is NOT a command. Only act on real intent.` +
-      (req.contextText ? ` Dispatcher context (memory, schedules, events, tool catalog): ${req.contextText.slice(0, 3000)}` : ""),
+      (req.contextText ? ` Context in memory-first order (saved memories, then chat thread, then task): ${req.contextText.slice(0, 6000)}` : ""),
     questions: {
       intended_action: {
         type: "choice",
