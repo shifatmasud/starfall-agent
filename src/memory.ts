@@ -568,14 +568,12 @@ export interface CloudSyncResult {
  * server failure keeps local memory and marks pendingSync for retry.
  */
 export async function syncCloudMemory(
-  secret: string, opts: { github?: boolean } = {},
+  secret: string, opts: { account?: boolean } = {},
 ): Promise<CloudSyncResult> {
   const state = await loadMemory();
   const { vault, auth, key } = await cloudKeys(normalizeSyncCode(secret));
   const headers = { "x-starfall-auth": auth };
-  // GitHub mode: server derives the vault from the signed-in account;
-  // the sync code remains the encryption key only your devices hold.
-  const endpoint = opts.github ? "/api/memory?mode=github" : `/api/memory?vault=${vault}`;
+  const endpoint = opts.account ? "/api/memory?mode=account" : `/api/memory?vault=${vault}`;
   let remote: MemoryRecord[] = [];
   let remoteSchedules: ScheduleRecord[] = [];
   let remoteMessages: PendingMessage[] = [];
@@ -628,9 +626,9 @@ export async function syncCloudMemory(
 }
 
 /** Delete the cloud copy (local memory stays). Used by forget-cloud + tests. */
-export async function deleteCloudMemory(secret: string, opts: { github?: boolean } = {}): Promise<void> {
+export async function deleteCloudMemory(secret: string, opts: { account?: boolean } = {}): Promise<void> {
   const { vault, auth } = await cloudKeys(normalizeSyncCode(secret));
-  const endpoint = opts.github ? "/api/memory?mode=github" : `/api/memory?vault=${vault}`;
+  const endpoint = opts.account ? "/api/memory?mode=account" : `/api/memory?vault=${vault}`;
   const res = await fetch(endpoint, {
     method: "DELETE", headers: { "x-starfall-auth": auth }, credentials: "same-origin",
   });
@@ -655,11 +653,11 @@ export async function saveSchedules(schedules: ScheduleRecord[]): Promise<Memory
 
 /** Vault + auth for the 24/7 automation profile (same sync-code identity). */
 export async function automationIdentity(
-  secret: string, github: boolean,
+  secret: string, account: boolean,
 ): Promise<{ endpoint: string; headers: Record<string, string> }> {
   const { vault, auth } = await cloudKeys(normalizeSyncCode(secret));
   return {
-    endpoint: github ? "/api/automation?mode=github" : `/api/automation?vault=${vault}`,
+    endpoint: account ? "/api/automation?mode=account" : `/api/automation?vault=${vault}`,
     headers: { "x-starfall-auth": auth },
   };
 }

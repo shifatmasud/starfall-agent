@@ -95,23 +95,24 @@ export function preloadMcpSdk(): void {
     import("@modelcontextprotocol/sdk/client/streamableHttp.js"),
   ]).catch(() => null);
 }
-const toolsCache = new Map<string, { at: number; tools: McpToolInfo[] }>();
-/** Warm a persistent session in background; tools cached 60s. */
+const toolsCache = new Map<string, { at: number; identity: string; tools: McpToolInfo[] }>();
+const serverIdentity = (server: McpServerConfig) =>
+  JSON.stringify([server.url, server.token, server.headers, server.proxyUrl, Boolean(server.serverSide)]);
+/** Warm a persistent session in background; tools cached 60s per config identity. */
 export async function warmMcp(server: McpServerConfig): Promise<McpToolInfo[] | null> {
   if (!server.url || server.paused) return null;
-  const identity = JSON.stringify([server.url, server.token, server.headers, server.proxyUrl]);
+  const identity = serverIdentity(server);
   const cached = toolsCache.get(server.id);
-  if (cached && Date.now() - cached.at < 60_000) return cached.tools;
+  if (cached && cached.identity === identity && Date.now() - cached.at < 60_000) return cached.tools;
   try {
     const tools = await listMcpTools(server);
-    toolsCache.set(server.id, { at: Date.now(), tools });
-    void identity;
+    toolsCache.set(server.id, { at: Date.now(), identity, tools });
     return tools;
   } catch { return null; }
 }
 
 async function connect(server: McpServerConfig): Promise<McpClient> {
-  const identity = JSON.stringify([server.url, server.token, server.headers, server.proxyUrl]);
+  const identity = serverIdentity(server);
   const existing = clients.get(server.id);
   if (existing?.identity === identity) return existing.client;
   // Duplicate taps / startup + Settings hydration share one attempt.
@@ -229,6 +230,7 @@ export async function disconnectMcp(serverId: string): Promise<void> {
   connectGeneration.set(serverId, (connectGeneration.get(serverId) ?? 0) + 1);
   const entry = clients.get(serverId);
   clients.delete(serverId);
+  toolsCache.delete(serverId);
   try { await entry?.client.close(); } catch { /* already gone */ }
 }
 

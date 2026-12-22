@@ -56,11 +56,11 @@ html {
      even shorter) — so it reads calm in the eyes, while the native
      drag target and scroll position behavior stay exact. Shorter
      native thumbs simply paint in full. */
-  --shade-scrollbar-thumb-current: var(--shade-scrollbar-thumb);
+  --scrollbar-thumb-current: var(--shade-scrollbar-thumb);
   background: linear-gradient(
     to bottom,
     transparent 0 calc(50% - var(--shade-space-4xl)),
-    var(--shade-scrollbar-thumb-current)
+    var(--scrollbar-thumb-current)
       calc(50% - var(--shade-space-4xl))
       calc(50% + var(--shade-space-4xl)),
     transparent calc(50% + var(--shade-space-4xl)) 100%
@@ -68,10 +68,10 @@ html {
   border-radius: var(--shade-radius-full);
 }
 *::-webkit-scrollbar-thumb:hover {
-  --shade-scrollbar-thumb-current: var(--shade-scrollbar-thumb-hover);
+  --scrollbar-thumb-current: var(--shade-scrollbar-thumb-hover);
 }
 *::-webkit-scrollbar-thumb:active {
-  --shade-scrollbar-thumb-current: var(--shade-scrollbar-thumb-active);
+  --scrollbar-thumb-current: var(--shade-scrollbar-thumb-active);
 }
 html, body, #root {
   height: 100%;
