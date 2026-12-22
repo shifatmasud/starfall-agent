@@ -31,6 +31,15 @@ is cacheable; dynamic thread goes last. Signed-in text/Decision/
 cron/dispatch assemble server-side from the account vault and
 ignore client-sent context; Live setup and guest demo use the same
 assembler over the device copy. No duplicate memory system.
+Memoh patterns adapted (never AGPL code): typed fragments
+(slot/trust/conflict/retention/budget/source ids), correction
+supersession + duplicate/budget drop reasons, BM25-style retrieval,
+deterministic compaction frontier (extractive session summary +
+covered-through id/source hash, raw thread retained), stable-prefix
+cache key + dynamic hash + per-fragment token telemetry, and
+Extract-Decide-Apply formation planning with provenance in
+`src/memory-optimizer.ts`. Planned only: LLM compaction summaries,
+embeddings/pgvector, provider cache-hit telemetry.
 **Live vs planned:** this file describes the repository. Hosted live
 follows `main` only after deployment + live verification; do not call
 in-repo/planned work live before that proof.

@@ -338,6 +338,17 @@ then the newest thread window with exchanges kept whole. Signed-in
 assembly runs server-side from the account vault; guest/demo uses
 the same order over device-local memory. The familiar persistent
 thread stays visible and re-readable, Shade-DS styled.
+Memoh patterns adapted (patterns only, never AGPL code): typed
+context fragments (law/memory/session-summary/thread/past-chats)
+with trust, conflict, retention and per-lane budgets; a newer
+correction supersedes conflicting older memory in context;
+BM25-style retrieval; a deterministic compaction frontier keeps
+decisions/open tasks from older turns in a bounded session summary
+(raw chats retained); stable-prefix/dynamic hashes and per-fragment
+token telemetry; form-after-chat Extract-Decide-Apply planning with
+source chat/message provenance, deterministic first. Planned, not
+live: LLM-written compaction summaries, embeddings/pgvector, and
+provider cache-hit telemetry until usage metadata proves them.
 
 ## Scheduling + 24/7 cloud automation
 
