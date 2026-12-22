@@ -1,6 +1,6 @@
 // Vercel Sandbox — internal cloud code runner (Shifat 2026-12-21:
 // use Vercel ROI features where safe). Not a default connector and no
-// new UI: Decision 2 can pick internal_run_code, the person confirms,
+// new UI: router can pick internal_run_code, the person confirms,
 // and this server endpoint runs short JavaScript/Python in an isolated
 // microVM. Signed-in GitHub account only, same-origin only, network
 // denied, no environment/secrets passed in, non-persistent, 1 vCPU,

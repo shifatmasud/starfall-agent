@@ -43,16 +43,19 @@ export interface AccountData {
   /**
    * Compact cloud tool index for this GitHub account: tool/argument
    * metadata only. Never URLs, tokens, private endpoints or schemas.
-   * Refreshed on connector connect/change; used for cached Decision
-   * shortlists and Live schema injection across devices.
+   * Refreshed on connector connect/change; used for deterministic
+   * routing and Live schema injection across devices.
    */
   toolIndex: { updatedAt: number; cards: ToolIndexCard[] };
 }
 
 export interface ToolIndexCard {
+  id?: string;
   serverId: string;
   serverName: string;
   tool: string;
+  app?: string;
+  appName?: string;
   description: string;
   args: string;
   destructive: boolean;
@@ -255,9 +258,12 @@ export function sanitizeToolIndex(
     .filter((c): c is Record<string, unknown> => Boolean(c) && typeof c === "object"
       && typeof (c as Record<string, unknown>).tool === "string")
     .map((c) => ({
+      id: clean(c.id, 240),
       serverId: clean(c.serverId, 80),
       serverName: clean(c.serverName, 80),
       tool: clean(c.tool, 120),
+      app: clean(c.app, 80),
+      appName: clean(c.appName, 80),
       description: clean(c.description, 160),
       args: clean(c.args, 240),
       destructive: Boolean(c.destructive),

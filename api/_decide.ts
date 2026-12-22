@@ -1,4 +1,4 @@
-// Decision 2 runs on the server with the account's stored Gemini key
+// Background classification runs on the server with the account's stored Gemini key
 // (api/gemini.ts) — the browser sends intent, never a key. Falls back
 // to a deployment GEMINI_API_KEY, then to plain local rules.
 import { decide, type DecideRequest } from "../server/decide.js";

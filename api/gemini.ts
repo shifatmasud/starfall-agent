@@ -1,13 +1,16 @@
 // Gemini key — server-side, per GitHub account (Shifat 2026-12-21:
 // backend all server cloud, GitHub OAuth). The key is stored AES-GCM
 // encrypted in the account profile and never returned to any browser.
-// Live voice gets a single-use ephemeral token minted here; Decision 2
+// Live voice gets a single-use ephemeral token minted here; Background classification
 // runs here (api/decide.ts reads the same stored key); the 24/7
 // executor already used this vault. One key, one server home.
 //
 // GET    -> { saved, signedIn }
 // POST   { key } -> test with Google, store encrypted
 // POST   ?action=live-token -> { token } single-use ephemeral
+// POST   ?action=text-reply { text, context?, images? } -> { reply }
+//        Typed conversation answers server-side; text never needs a
+//        Live session or microphone (Shifat, 2026-12-22).
 // DELETE -> clear
 import {
   writeProfile, encryptSecret, json, rateLimited, clientIp,
@@ -21,7 +24,7 @@ const GOOGLE = "https://generativelanguage.googleapis.com/v1beta";
 
 async function handler(req: Request): Promise<Response> {
   const url = new URL(req.url);
-  // /api/decide rewrites here (?__route=decide): Decision 2 already reads
+  // /api/decide rewrites here (?__route=decide): Background classifier already reads
   // the key stored by this endpoint, and Hobby allows 12 functions max.
   if (url.searchParams.get("__route") === "decide") return decidePost(req);
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
@@ -43,6 +46,54 @@ async function handler(req: Request): Promise<Response> {
     return json({ ok: true, saved: false });
   }
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
+
+  if (url.searchParams.get("action") === "text-reply") {
+    const key = await decryptSecret(ctx.profile.byokEnc);
+    if (!key) return json({ error: "Add your free AI key in Settings first." }, 400);
+    const body = await req.json().catch(() => null) as {
+      text?: string; context?: string;
+      images?: { data?: string; mimeType?: string }[];
+    } | null;
+    const text = String(body?.text ?? "").trim().slice(0, 12_000);
+    const images = (Array.isArray(body?.images) ? body.images : [])
+      .filter((i) => typeof i?.data === "string" && i.data.length < 4_000_000
+        && /^image\/(jpeg|png|webp)$/.test(String(i.mimeType ?? "")))
+      .slice(0, 4);
+    if (!text && !images.length) return json({ error: "Type something first." }, 400);
+    const context = String(body?.context ?? "").slice(0, 3_000);
+    try {
+      const res = await fetch(`${GOOGLE}/models/gemini-flash-latest:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text:
+            "You are Starfall, a quiet, humane assistant. Answer in plain, "
+            + "warm, short sentences. The person typed this; reply in text. "
+            + "Actions on their apps/devices run through Starfall tools "
+            + "separately — never claim you did an action here."
+            + (context ? `\nContext you may use: ${context}` : ""),
+          }] },
+          contents: [{ role: "user", parts: [
+            ...images.map((i) => ({ inlineData: { mimeType: i.mimeType, data: i.data } })),
+            { text },
+          ] }],
+          generationConfig: { maxOutputTokens: 1024 },
+        }),
+        signal: AbortSignal.timeout(30_000),
+      });
+      const data = await res.json().catch(() => null) as {
+        candidates?: { content?: { parts?: { text?: string }[] } }[];
+      } | null;
+      const reply = data?.candidates?.[0]?.content?.parts
+        ?.map((p) => p.text ?? "").join("").trim();
+      if (!res.ok || !reply) {
+        return json({ error: "Starfall could not answer just now. Try again." }, 502);
+      }
+      return json({ reply: reply.slice(0, 8_000) });
+    } catch {
+      return json({ error: "Could not reach Google. Try again in a moment." }, 502);
+    }
+  }
 
   if (url.searchParams.get("action") === "live-token") {
     const key = await decryptSecret(ctx.profile.byokEnc);
