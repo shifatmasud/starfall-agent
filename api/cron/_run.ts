@@ -14,7 +14,8 @@ import {
   listProfiles, writeProfile, decryptSecret, json,
   type CloudProfile, type CloudSchedule, type CloudServer,
 } from "../_cloud.js";
-import { assessRoute } from "../../src/tool-router.js";
+import { routeAndExecuteServer } from "../_dispatch.js";
+import { mcpCallServer } from "../_mcp-call.js";
 import { freshUpsyAccess, migrateUpsy } from "../_upsy.js";
 import { isOwnerProfile } from "../_owner.js";
 
@@ -62,48 +63,6 @@ async function push(profile: CloudProfile, title: string, body: string): Promise
   } catch { return false; }
 }
 
-/* ---- MCP JSON-RPC (Streamable HTTP, server-side) ---- */
-async function mcpCall(server: CloudServer, tool: string, args: Record<string, unknown>): Promise<string> {
-  const token = await decryptSecret(server.tokenEnc);
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    Accept: "application/json, text/event-stream",
-  };
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const extra = await decryptSecret(server.headersEnc);
-  for (const line of extra.split("\n")) {
-    const i = line.indexOf(":");
-    if (i > 0) headers[line.slice(0, i).trim()] = line.slice(i + 1).trim();
-  }
-  const rpc = async (payload: unknown, session?: string) => {
-    const res = await fetch(server.url, {
-      method: "POST",
-      headers: { ...headers, ...(session ? { "Mcp-Session-Id": session } : {}) },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(20_000),
-    });
-    const text = await res.text();
-    const dataLine = text.split("\n").find((l) => l.startsWith("data:"));
-    const parsed = JSON.parse(dataLine ? dataLine.slice(5) : text || "{}") as
-      { result?: { content?: { type: string; text?: string }[]; isError?: boolean }; error?: { message?: string } };
-    return { parsed, session: res.headers.get("mcp-session-id") ?? session };
-  };
-  const init = await rpc({
-    jsonrpc: "2.0", id: 1, method: "initialize",
-    params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "starfall-cloud", version: "1.0" } },
-  });
-  await rpc({ jsonrpc: "2.0", method: "notifications/initialized" }, init.session).catch(() => undefined);
-  const { parsed } = await rpc({
-    jsonrpc: "2.0", id: 2, method: "tools/call",
-    params: { name: tool, arguments: args },
-  }, init.session);
-  if (parsed.error) throw new Error(parsed.error.message ?? "MCP error");
-  const text = (parsed.result?.content ?? []).filter((c) => c.type === "text")
-    .map((c) => c.text ?? "").join("\n").trim();
-  if (parsed.result?.isError) throw new Error(text || "Tool error");
-  return text || "Done.";
-}
-
 /* ---- the one server-side Upsy grant (same as live app) ---- */
 // api/_upsy.ts: refresh a minute before expiry, persist rotation.
 
@@ -140,51 +99,35 @@ async function runSchedule(
     const sent = await push(profile, "Starfall reminder", action);
     return sent ? "reminder-pushed" : "reminder-no-push-subscription";
   }
-  // Candidate MCP tools (allowlisted, scoped, unpaused).
-  const candidates: { id: string; server: CloudServer; tool: string; scope: string; desc: string }[] = [];
-  for (const server of profile.servers) {
-    if (server.paused || !server.url.startsWith("https://")) continue;
-    for (const tool of server.tools) {
-      if (!tool.allowed || !server.scopes.includes(tool.scope)) continue;
-      candidates.push({
-        id: `tool_${candidates.length}`, server, tool: tool.name, scope: tool.scope,
-        desc: `[${server.name}] ${tool.name.replaceAll("_", " ")} — ${tool.description}`,
-      });
-    }
-  }
-  if (!candidates.length) {
-    await push(profile, "Starfall", `Schedule due: ${action}. No cloud hands paired to run it.`);
-    return "no-cloud-hands";
-  }
-  // Deterministic routing only. Ambiguous/none never guesses: it
-  // queues a plain confirmation instead of asking another model.
-  const route = assessRoute(candidates.map((c) => ({
-    serverId: c.server.id, serverName: c.server.name, tool: c.tool,
-    description: c.desc, destructive: c.scope === "send" || c.scope === "delete",
-    ref: c,
-  })), action);
-  if (route.kind !== "clear") {
+  // Full-server dispatch core: routing, nested discovery, argument
+  // planning and execution all run here — machine/browser off is
+  // the normal case, not an exception. Destructive work queues for
+  // a yes unless the schedule is trusted.
+  const out = await routeAndExecuteServer(profile, action, {
+    call: mcpCallServer,
+    trusted: schedule.trusted,
+  });
+  if (out.kind === "none" || out.kind === "clarify") {
     profile.confirmQueue.push({
       id: `cf_${Date.now().toString(36)}`, scheduleId: schedule.id,
       actionText: action, at: Date.now(),
     });
-    await push(profile, "Starfall needs your yes", `${action} — open Starfall to confirm which hand to use.`);
+    await push(profile, "Starfall needs your yes",
+      `${action} — open Starfall to confirm which hand to use.`);
     return "queued-confirm-ambiguous-route";
   }
-  const chosen = route.winner.tool.ref;
-  const decidedBy = "deterministic-router";
-  const destructive = chosen.scope === "send" || chosen.scope === "delete" || RISKY.test(action);
-  if (destructive && !schedule.trusted) {
+  if (out.kind === "needs_confirmation") {
     profile.confirmQueue.push({
       id: `cf_${Date.now().toString(36)}`, scheduleId: schedule.id,
       actionText: action, at: Date.now(),
     });
-    await push(profile, "Starfall needs your yes", `${action} — open Starfall to confirm. Risky steps never run silently.`);
+    await push(profile, "Starfall needs your yes",
+      `${action} — open Starfall to confirm. Risky steps never run silently.`);
     return "queued-confirm-risky";
   }
-  const result = await mcpCall(chosen.server, chosen.tool, {});
-  await push(profile, "Starfall done", `${action} — ${result.slice(0, 140)}`);
-  return `ran:${chosen.server.name}/${chosen.tool} via ${decidedBy}`;
+  if (out.kind === "error") throw new Error(out.question ?? "Tool error");
+  await push(profile, "Starfall done", `${action} — ${(out.result ?? "").slice(0, 140)}`);
+  return `ran:${out.serverName}/${out.tool} via server-dispatch`;
 }
 
 async function handler(req: Request): Promise<Response> {
@@ -222,7 +165,7 @@ async function handler(req: Request): Promise<Response> {
           const server = profile.servers.find((s) => s.id === schedule.eventServerId);
           if (!server || !schedule.eventTool) status = "event-no-server";
           else {
-            const seen = await mcpCall(server, schedule.eventTool, {});
+            const seen = await mcpCallServer(server, schedule.eventTool, {});
             const conditionWords = (schedule.eventCondition || "").toLowerCase()
               .split(/[^a-z0-9]+/).filter((w) => w.length > 3);
             const matched = !conditionWords.length
@@ -234,6 +177,7 @@ async function handler(req: Request): Promise<Response> {
         } else {
           status = await runSchedule(profile, schedule);
         }
+        if (profile.nestedCache) changed = true;
         profile.runs[runKey] = status;
         profile.history.push({ at: now, scheduleId: schedule.id, status, note: schedule.actionText.slice(0, 120) });
         ran += 1;
