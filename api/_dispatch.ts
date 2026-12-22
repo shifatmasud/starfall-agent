@@ -24,6 +24,7 @@ import {
   compactResultText, forgetRoute, learnRoute, lookupRoute,
 } from "./_harness.js";
 import type { CloudProfile, CloudServer } from "./_cloud.js";
+import { isObserveTool, observeHash, screenshotArgs, selectObserveBatch, wantsDetail } from "./_pod-observe.js";
 const UPSY_SERVER_ID = "upsy"; // api/_upsy.ts canonical id
 
 export interface ServerCandidate {
@@ -321,16 +322,31 @@ export async function routeAndExecuteServer(
     };
   }
   try {
-    const args = candidate.nested
-      ? { app: candidate.nested.app, tool: candidate.tool, arguments: plan.args }
-      : plan.args;
-    const raw = await opts.call(
-      candidate.server,
-      candidate.nested ? "app_call" : candidate.tool,
-      args,
-    );
-    const result = typeof raw === "string" ? raw : raw.text;
-    const outputs = typeof raw === "string" ? [] : sanitizeOutputs(raw.outputs);
+    // Pod observe batch: status+tree+screenshot in parallel, one
+    // agent trip instead of three; unchanged hash skips re-vision.
+    const batch = isObserveTool(candidate.tool)
+      ? selectObserveBatch(candidate, route.ranked.map((r) => r.tool)) : [candidate];
+    const detail = wantsDetail(text);
+    const raws = await Promise.all(batch.map(async (c) => {
+      const a = /screenshot|screen/.test(c.tool)
+        ? { ...plan.args, ...screenshotArgs(c.inputSchema, detail) } : plan.args;
+      try {
+        const raw = await opts.call(c.server, c.nested ? "app_call" : c.tool,
+          c.nested ? { app: c.nested.app, tool: c.tool, arguments: a } : a);
+        return { c, text: typeof raw === "string" ? raw : raw.text,
+          outputs: typeof raw === "string" ? [] : sanitizeOutputs(raw.outputs) };
+      } catch (e) { return { c, text: "", outputs: [] as OutputPart[], error: plainToolError(e).message }; }
+    }));
+    if (raws.every((r) => r.error)) throw new Error(raws[0].error);
+    const grounded = raws.filter((r) => !/screenshot|screen/.test(r.c.tool))
+      .map((r) => r.text).join("\n");
+    const hash = observeHash(grounded || raws.map((r) => r.text).join("\n"));
+    const prof = profile as CloudProfile & { lastObserveHash?: string };
+    const unchanged = !detail && prof.lastObserveHash === hash;
+    prof.lastObserveHash = hash;
+    const result = (unchanged ? "Screen unchanged since last observe.\n" : "")
+      + raws.map((r) => `[${r.c.tool}] ${r.error ?? r.text}`).join("\n");
+    const outputs = unchanged ? [] : raws.flatMap((r) => r.outputs);
     // Learn only proven routes: clear winner + successful execution.
     profile.routeCache = learnRoute(profile.routeCache, text, {
       id: candidate.id, tool: candidate.tool,
