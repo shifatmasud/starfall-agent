@@ -18,6 +18,8 @@ import { routeAndExecuteServer } from "../_dispatch.js";
 import { mcpCallServer } from "../_mcp-call.js";
 import { freshUpsyAccess, migrateUpsy } from "../_upsy.js";
 import { isOwnerProfile } from "../_owner.js";
+import { readAccount } from "../_account.js";
+import { assembleMemoryFirstContext } from "../_context-assembly.js";
 
 /* ---- auth: Vercel cron secret OR GitHub Actions OIDC ---- */
 async function verifyGithubOidc(token: string): Promise<boolean> {
@@ -103,9 +105,22 @@ async function runSchedule(
   // planning and execution all run here — machine/browser off is
   // the normal case, not an exception. Destructive work queues for
   // a yes unless the schedule is trusted.
+  // Memory-first law for scheduled/background agents: read saved
+  // memories, then the chat thread, before acting — server-side,
+  // machine off. No account vault = no context, never a guess.
+  const account = profile.ownerSub
+    ? await readAccount(profile.ownerSub).catch(() => null) : null;
+  const memoryFirst = account ? assembleMemoryFirstContext({
+    records: account.records as never[],
+    thread: (account.thread ?? []) as never[],
+    query: action, lane: "background",
+    memoryEnabled: account.settings.memoryEnabled !== false,
+      activeChatId: account.activeChat?.id || undefined,
+  }) : null;
   const out = await routeAndExecuteServer(profile, action, {
     call: mcpCallServer,
     trusted: schedule.trusted,
+    contextText: memoryFirst?.combined,
   });
   if (out.kind === "none" || out.kind === "clarify") {
     profile.confirmQueue.push({
