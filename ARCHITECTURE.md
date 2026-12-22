@@ -2,6 +2,10 @@
 
 Rule: small pure modules, one token source, App.tsx is composition only.
 
+**Live vs planned:** this file describes the repository. Hosted live
+follows `main` only after deployment + live verification; do not call
+in-repo/planned work live before that proof.
+
 **Quota isolation (2026-12-22):** hosting is the only shared thing.
 Every Vercel feature (Sandbox/computer/browser, Blob vault, cron,
 server functions) is owner-only per deployment (`api/_owner.ts`);
@@ -30,7 +34,7 @@ New code goes in the module that owns the concern — never grow App.tsx.
 - `src/route.ts` hash routing · `src/labels.ts` plain-words labels
 - `src/mcp-state.ts` connector state merges · `src/connecting.ts` deadlines
 - `src/oauth-pending.ts` / `src/oauth-refresh.ts` sign-in survival
-- `src/app-tools.ts` LLM app-control catalog · `src/dispatcher.ts` Decision 2
+- `src/app-tools.ts` LLM app-control catalog · `src/dispatcher.ts` deterministic dispatch · `src/tool-router.ts` zero-token tool routing · `src/memory-optimizer.ts` background memory classification
 - `src/toasts.ts` calm stacked bottom-center status/activity popups
   (dedupe/cap/classify; Activity history stays complete, progress and
   conversation never pop up) · `src/components/ToastStack.tsx` render
@@ -44,14 +48,20 @@ New code goes in the module that owns the concern — never grow App.tsx.
   screen (never a blank page, raw errors never shown)
 
 ## Runtime modules
-- `src/live.ts` Gemini Live 1 hears/replies/calls tools · `src/live-tools.ts` compact declarations · `src/tool-index.ts` local+cloud tool index/retrieval · `src/tool-args.ts` typed-argument planner/validation · `src/live-config.ts` model/voice defaults (Live 1, Nika) · `src/gemini.ts` Decision 2 client
+- `src/live.ts` Gemini Live 1 hears/replies/calls tools · `src/live-tools.ts` compact declarations · `src/tool-index.ts` local+cloud tool index/retrieval · `src/tool-args.ts` typed-argument planner/validation · `src/live-config.ts` model/voice defaults (Live 1, Nika) · `src/gemini.ts` Live/text/background-classifier client
+- `src/voice-ready.ts` voice/text contract: voice auto-starts when mic
+  permission is granted, first gesture anywhere arms it when the
+  browser requires one, denied = plain copy + typing works, explicit
+  user pause respected; typed text routes live / typed-pipeline /
+  demo and never opens Live for conversation (server text lane
+  `/api/gemini?action=text-reply`)
 - `src/background-live.ts` background listening: AudioWorklet mic capture
   (audio thread, unthrottled), media-element output + Media Session
   controls, wake-lock reacquisition, auto-resume. Honest limit: no web
   API guarantees screen-off mic; OS may suspend background pages, closing
   tab/browser stops Live. SW reload defers while Live is active.
 - `src/mcp.ts` MCP client/presets · `src/mcp-oauth.ts` OAuth + refresh
-- `src/memory.ts` memory/schedules/cloud · `src/schedule.ts` recurrence
+- `src/memory.ts` memory/schedules/cloud · `src/memory-optimizer.ts` background dedupe/importance (Decision only ambiguous pairs) · `src/voice-ready.ts` voice auto-ready/text routing · `src/upsy-apps.ts` nested Upsy app discovery · `src/schedule.ts` recurrence
 - `src/auto-sync.ts` 24/7 sync queue · `src/byok.ts` encrypted vault
 - `src/attachments.ts` files · `src/pwa.ts` SW/install · `src/ui-sounds.ts`
 

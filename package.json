@@ -3,14 +3,14 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Starfall Agent \u2014 humane voice agent: Gemini Decision 2 decides & executes via MCP in parallel to Gemini Live 1 voice, with scheduling, GitHub OAuth and cloud memory on Vercel.",
+  "description": "Starfall Agent \u2014 humane voice agent: Gemini Live 1 + deterministic tool index/router execute via MCP, Decision 2 only for background classification, with scheduling, GitHub OAuth and cloud memory on Vercel.",
   "scripts": {
     "dev": "vite",
     "build": "node scripts/check-private.mjs && node scripts/generate-icons.mjs && node scripts/generate-og.mjs && node scripts/generate-loader.mjs && node scripts/generate-empty.mjs && tsc -b && vite build",
     "preview": "vite preview",
     "test:mcp": "node scripts/test-mcp-state.mjs && node scripts/test-connecting.mjs && node scripts/test-oauth-refresh.mjs && node scripts/test-mobile-oauth.mjs",
     "check": "node scripts/check-tokens.mjs && node scripts/check-private.mjs",
-    "test": "node scripts/test-route.mjs && node scripts/test-live-defaults.mjs && node scripts/test-background-live.mjs && node scripts/test-dispatch-parallel.mjs && node scripts/test-toasts.mjs && node scripts/test-edge.mjs && node scripts/test-thread.mjs && node scripts/test-connectors.mjs && node scripts/test-backend.mjs && node scripts/test-computer.mjs && node scripts/test-owner-quota.mjs && node scripts/test-auth-broker.mjs && node scripts/test-upsy-connect.mjs && npm run test:mcp",
+    "test": "node scripts/test-route.mjs && node scripts/test-live-defaults.mjs && node scripts/test-background-live.mjs && node scripts/test-dispatch-parallel.mjs && node scripts/test-memory-optimizer.mjs && node scripts/test-tool-discovery.mjs && node scripts/test-toasts.mjs && node scripts/test-edge.mjs && node scripts/test-thread.mjs && node scripts/test-connectors.mjs && node scripts/test-backend.mjs && node scripts/test-computer.mjs && node scripts/test-owner-quota.mjs && node scripts/test-auth-broker.mjs && node scripts/test-upsy-connect.mjs && node scripts/test-voice-ready.mjs && npm run test:mcp",
     "verify": "npm run check && npm test && npm run build",
     "og:render": "node scripts/render-og-three.mjs",
     "loader:render": "node scripts/render-loader-frames.mjs"

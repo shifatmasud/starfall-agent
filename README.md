@@ -6,6 +6,11 @@
 
 Live: https://starfall-agent.vercel.app · Repo: https://github.com/shifatmasud/starfall-agent
 
+> Status honesty: this README describes the repository architecture.
+> The hosted live site follows `main` after deployment; a change is
+> only called live after the deployed bundle/endpoints are verified.
+> Planned or in-repo work is labelled as such below, never as live.
+
 (Old https://starfall-voice.vercel.app kept as alias if Vercel domain alias remains.)
 
 Starfall Agent is a **humane voice agent** and an installable **PWA**. Voice
@@ -27,8 +32,8 @@ when an action is risky — send, delete, pay always wait for your
 spoken yes, never run silently.
 
 Quiet does not mean weak. Gemini Live 1 hears you, replies like a
-person and calls tools, while Gemini Decision 2 helps choose the
-right tool in parallel; execution runs through MCP — Upsy for your apps and memory, DroidPod / WinPod /
+person and calls tools, while a deterministic local router chooses
+long-tail tools from discovered connectors; execution runs through MCP — Upsy for your apps and memory, DroidPod / WinPod /
 BrowserPod as hands on your own devices, or any custom MCP connector
 you add by link. Sign in with GitHub and memory, schedules and chat
 history live in your cloud account by default, so reminders and 24/7
@@ -46,14 +51,17 @@ screen in someone else's cloud.
 
 ## Formula
 
-**Gemini Live 1 + Gemini Decision 2 + MCP SDK + GitHub OAuth +
+**Gemini Live 1 + deterministic tool router + MCP SDK + GitHub OAuth +
 Vercel = Starfall**
 
-Exact sequence: you ask → Live 1 hears and replies while Decision 2
-chooses what tool to call in parallel → Live 1 calls the chosen tool
-with typed arguments → the executor validates and runs it through MCP
-→ the result returns to Live to speak. Decision 2 only helps decide;
-it never generates arguments or executes. GitHub OAuth carries your
+Exact sequence: you ask → Live 1 hears and replies → declared tools
+are called natively, long-tail tools are chosen by the deterministic
+local router over top-level, nested Upsy-app and custom MCP tools →
+Live 1 calls the chosen tool with typed arguments → the executor
+validates and runs it through MCP → the result returns to Live.
+Gemini Decision 2 is not in tool discovery/routing/calling; it only
+classifies in the background (memory duplicates/importance, event
+conditions), never blocking an action. GitHub OAuth carries your
 account, and Vercel hosts the cloud memory, tool index, 24/7
 scheduling and relay. Default voice: **Nika**.
 
@@ -63,8 +71,8 @@ scheduling and relay. Default voice: **Nika**.
 YOU ASK ──► GEMINI LIVE 1 hears + replies (never blocks)
                     │ propose_action / native core call
                     ▼
-              DECISION 2 chooses the tool ∥ in parallel
-                    │ from the cloud-index shortlist (compact cards)
+              LOCAL ROUTER chooses the tool (zero model tokens)
+                    │ from discovered top-level/nested/custom tools
                     ▼
               chosen schema injected to Live 1
                     │ Live emits execute_chosen / native call
@@ -80,22 +88,20 @@ YOU ASK ──► GEMINI LIVE 1 hears + replies (never blocks)
   replies like a person, shows transcripts, and can be interrupted
   mid-sentence. Frequent safe tools are declared natively with compact
   typed schemas, so Live calls them directly. For everything else it
-  proposes the intent, Decision 2 chooses, the chosen schema is
+  proposes the intent, the local router chooses, the chosen schema is
   injected back, and Live emits `execute_chosen` with typed arguments.
   Default voice is **Nika**; say "voice Kore" or any preset name to
   change it — your pick is remembered.
-- **Gemini Decision 2 (`gemini-decision-2`) only helps decide.** Per
-  Google's docs it is classification/routing/risk scoring
-  (choice/noul/score, zero generated output tokens, no function
-  calling), so it cannot invent tool arguments — and Starfall no
-  longer asks it to. It sees only a compact shortlist retrieved from
-  the per-GitHub-account cloud tool index (tool/argument metadata
-  only — never URLs, tokens or private endpoints), and only when
-  ambiguity or risk warrants it. Obvious safe calls skip it entirely.
+- **Gemini Decision 2 (`gemini-decision-2`) is background-only.** Per
+  Google's docs it is classification (choice/noul/score, zero output
+  tokens, no function calling), so it cannot discover tools or invent
+  arguments. Starfall removed it from tool routing entirely; it only
+  classifies ambiguous memory duplicates and event conditions in the
+  background, capped and async, never delaying saving or acting.
 - **Ultra cost-efficient, super fast:** Live never carries all MCP
   schemas (compact declarations ≈591 tokens vs ≈11,400 for all 96
-  Upsy schemas, estimate); Decision sees ≤32 compact candidate cards
-  (≈207 vs ≈1,167 tokens for all cards, estimate), never the full
+  Upsy schemas, estimate); local routing costs zero model tokens and
+  never sends the full
   catalog; results back to Live are bounded; retries are capped.
   The executor validates typed arguments against the full MCP schema
   before anything runs — missing required values are repaired from
@@ -110,11 +116,39 @@ YOU ASK ──► GEMINI LIVE 1 hears + replies (never blocks)
   Risky changes ask for a spoken yes first. The only steps needing
   your own tap are identity sign-in, pasting a secret key, and browser
   permission prompts.
-- **Honest limits:** if Decision 2 is unavailable for an ambiguous
-  request, Starfall asks plainly instead of guessing. Risky tools
+- **Voice is ready from the start, auto:** if microphone permission
+  is already granted, Live starts by itself on load, reload and
+  return from background — nobody taps a voice button. Honest
+  browser limit: the first time, browsers legally require one user
+  gesture before microphone + audio unlock, so the first tap or
+  keypress anywhere arms voice (never specifically the mic button,
+  never a surprise permission prompt on load). If the microphone is
+  blocked, Starfall says so plainly once and typing keeps working.
+  Pausing voice yourself is respected until you start it again.
+- **Text never needs voice:** typed messages run the same tool
+  pipeline with no Live session and no microphone — actions go
+  through the router/executor, conversation answers in a server-side
+  text lane (`/api/gemini?action=text-reply`, your own key), and
+  attached images ride the typed message too.
+- **Honest limits:** if local routing is ambiguous, Starfall asks
+  plainly instead of guessing. Risky tools
   never run on a guess. Guests (no GitHub sign-in) use the same index
   locally on-device; the cloud index needs the GitHub account.
   No-key demo mode uses a labelled local matcher, safe tools only.
+
+**Implemented now vs planned, plainly:** implemented — Live native
+core calls, deterministic local routing over top-level + nested
+Upsy-app + custom MCP tools, two-level Upsy app discovery with cached
+catalog/tools, compact capability summary so Live knows custom/Upsy
+app tools exist behind `propose_action`, typed text without the voice
+button or a Live session, voice auto-ready when mic permission is
+already granted (first tap/keypress anywhere arms it where browsers
+require a gesture; explicit pause is respected), background memory
+dedupe/importance with Decision 2 only for ambiguous duplicate pairs,
+and Decision 2 event-condition classification. Planned, not live —
+server-side ledger memory redesign (PR #32 direction), session
+compaction frontier, embeddings/vector retrieval, and any Neon/Postgres
+move; encrypted Blob remains canonical until measured need proves it.
 
 **Connectors, unified:** Upsy + your pods are the only defaults, listed
 with instructions and links — [Upsy](https://upsy.ai) ·
@@ -129,7 +163,7 @@ or off. Pods need their machine on.
 
 **Backend is server cloud, GitHub OAuth identity:** signed in, memory,
 schedules, chat history, connectors (stored encrypted, called through
-the server) and the Gemini key (Decision 2 runs server-side, Live
+the server) and the Gemini key (background classification runs server-side, Live
 voice gets a single-use ephemeral token minted server-side) all live
 on Vercel per account — the browser is a thin voice/UI shell with a
 local cache. Guest mode is demo/local until sign-in. Private MCP
@@ -205,7 +239,7 @@ tappable example phrases, and the big Talk button — no setup wall.
 Everything else is progressive disclosure: Connectors / Memory / Schedules /
 Key / Recent are collapsed sections, voice settings and advanced fields
 hide behind "more", jargon is translated ("connectors", "fast brain" =
-Decision 2, detail on tap), touch targets are 44px+, inputs 48px/16px
+background classifier, detail on tap), touch targets are 44px+, inputs 48px/16px
 for weak phones. Defaults do the work: GitHub sign-in turns memory +
 24/7 on, schedules are cloud by default, pairing auto-detects tools
 with safe permissions on (look + tap; type/send/delete off), paste an
@@ -229,8 +263,8 @@ fields → say it / tap example (1); sign in + sync code + opt-ins
 
 - **Real voice, humane:** barge-in, natural turn-taking, 2,000+ preset
   voices, transcripts shown, short confirmations, never robotic.
-- **Decision brain:** Decision 2 (~120–170ms claimed, $0.10/1M input,
-  $0 output, free tier) picks and validates every action before it runs.
+- **Deterministic router:** local, zero-token tool choice over every
+  discovered connector; ambiguous requests clarify instead of guessing.
 - **$0 to start:** bring your own free Gemini key from AI Studio.
   Live paid tier is about **$0.005/min in + $0.018/min out**; the free
   tier covers starting. No key = labelled demo mode at $0.
@@ -242,7 +276,7 @@ fields → say it / tap example (1); sign in + sync code + opt-ins
   limit: closing the tab/browser stops it, and some phones (especially
   iOS) may still suspend a background page; installed-PWA Chrome on
   Android and desktop Chrome/Edge are strongest.
-- **Trust control:** allowlist + scopes first, Decision 2 decides,
+- **Trust control:** allowlist + scopes first, router chooses,
   destructive send/delete/pay needs your spoken yes — never silent.
 
 ## Memory — cloud persistent portable (Vercel), ON by default
@@ -276,7 +310,7 @@ encrypted copy (`/api/memory` ciphertext) only your devices can read,
 and joins devices without an account. Optional extra sync through
 your own MCP memory server. Local IndexedDB cache keeps recall
 instant/offline. Before each Live session a compact summary joins the
-voice context, and Decision 2 gets memory context for every dispatch.
+voice context; background optimization dedupes and ranks memories.
 
 ## Scheduling + 24/7 cloud automation
 
@@ -291,9 +325,9 @@ call home", or set event schedules that poll a paired read tool
   when the app or phone is closed. Opt out with the "24/7 scheduling"
   toggle, pause-all, or per-schedule "24/7 cloud off". Web Push
   notifies you — push still needs your browser permission; without
-  it schedules still run, you just get no push. The same Decision 2
-  dispatcher decides server-side when you opt into the encrypted
-  cloud key vault; without it, safe actions only — reminders push,
+  it schedules still run, you just get no push. The same deterministic
+  router runs server-side; ambiguous or risky steps queue a push
+  confirm — reminders push,
   read-only tools may run, risky steps queue a push confirm and
   never run silently. Quiet hours 21:30–06:30 hold reminders.
   Idempotency keys and run history included. MCP tokens for cloud
@@ -319,7 +353,7 @@ host, both ways.
 
 ## BYOK + privacy
 
-- One free Gemini key powers Live + Decision 2. Paste it in the UI
+- One free Gemini key powers Live + background classification. Paste it in the UI
   only — encrypted on-device, sent only to Google, ephemeral token
   tried first so the key stays out of the voice connection address.
 - **Free Gemini key: $0, but Google may use free-tier data to improve
@@ -377,13 +411,13 @@ separately.
 - PWA cannot tap other apps alone — pods do that. No screen-off listening;
   24/7 cloud pushes instead of speaking.
 - Cloud automation granularity is ~5 minutes; event polling is
-  best-effort. Decision 2 server dispatch needs the opt-in cloud key vault.
+  best-effort. Background classification needs a saved Gemini key.
 - Account memory is server-side encrypted (not end-to-end) so 24/7
   can run; use the optional sync code for an end-to-end copy, or
   turn cloud memory off.
 
 ## Roadmap
 
-1. Eye/mouth intent helpers as optional secondary signals into Decision 2.
+1. Eye/mouth intent helpers as optional secondary signals.
 2. Session resumption + context compression for long Live sessions.
 3. Full 2,000+ voice browser via the Voices API.
