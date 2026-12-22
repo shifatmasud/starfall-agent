@@ -22,33 +22,10 @@ import { readAccount } from "../_account.js";
 import { assembleMemoryFirstContext } from "../_context-assembly.js";
 import { storeConfigured } from "../_store.js";
 
-/* ---- auth: Vercel cron secret OR GitHub Actions OIDC ---- */
-async function verifyGithubOidc(token: string): Promise<boolean> {
-  try {
-    const [h, p, s] = token.split(".");
-    if (!h || !p || !s) return false;
-    const decode = (x: string) => JSON.parse(new TextDecoder().decode(
-      Uint8Array.from(atob(x.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0))));
-    const header = decode(h); const payload = decode(p);
-    if (payload.iss !== "https://token.actions.githubusercontent.com") return false;
-    if (payload.aud !== "starfall-cron") return false;
-    if (payload.repository !== "shifatmasud/starfall-agent") return false;
-    if (payload.exp * 1000 < Date.now()) return false;
-    const jwks = await (await fetch("https://token.actions.githubusercontent.com/.well-known/jwks")).json() as
-      { keys: JsonWebKey[] & { kid?: string }[] };
-    const jwk = (jwks.keys as (JsonWebKey & { kid?: string })[]).find((k) => k.kid === header.kid);
-    if (!jwk) return false;
-    const key = await crypto.subtle.importKey("jwk", jwk,
-      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
-    const sig = Uint8Array.from(atob(s.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
-    return crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, sig,
-      new TextEncoder().encode(`${h}.${p}`));
-  } catch { return false; }
-}
+/* ---- auth: Cloudflare cron secret ---- */
 async function authorized(req: Request): Promise<boolean> {
   const auth = req.headers.get("authorization") ?? "";
   if (process.env.CRON_SECRET && auth === `Bearer ${process.env.CRON_SECRET}`) return true;
-  if (auth.startsWith("Bearer ")) return verifyGithubOidc(auth.slice(7));
   return false;
 }
 
@@ -220,7 +197,7 @@ async function handler(req: Request): Promise<Response> {
   }
   return json({
     ok: true, profiles: profiles.length, due, ran, notes,
-    store: "vercel-blob automation/", at: new Date(now).toISOString(),
+    store: "cloudflare automation/", at: new Date(now).toISOString(),
   });
 }
 export const GET = handler;
