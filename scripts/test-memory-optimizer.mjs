@@ -74,3 +74,25 @@ assert.equal(scheduleRisk("send hello to Slack", true), "safe");
 assert.equal(scheduleRisk("check calendar", false), "safe");
 
 console.log("memory optimizer mock tests passed");
+
+// Extract -> Decide -> Apply plan with provenance, deterministic first.
+{
+  const { planMemoryFormation } = await import("../src/memory-optimizer.ts");
+  const existing = [
+    R("tea", "preference", "Prefers tea in the morning", now - 1000),
+    R("name", "profile", "Name: Shifat Masud", now - 1000),
+  ];
+  const plan = planMemoryFormation(existing, [
+    { kind: "preference", text: "Prefers coffee in the morning", sourceMessageId: "m9", sourceChatId: "chat_a" },
+    { kind: "profile", text: "Name: Shifat Masud", sourceMessageId: "m10", sourceChatId: "chat_a" },
+    { kind: "preference", text: "Likes quiet dark theme", sourceMessageId: "m11", sourceChatId: "chat_a" },
+  ], now);
+  assert.equal(plan.decisions.length, 3);
+  assert.ok(plan.decisions.some((d) => d.action === "UPDATE" && d.targetId === "tea"
+    && d.provenance.sourceMessageId === "m9"));
+  assert.ok(plan.decisions.some((d) => d.action === "KEEP" && d.targetId === "name"));
+  assert.ok(plan.decisions.some((d) => d.action === "ADD"
+    && d.provenance.sourceChatId === "chat_a"));
+  assert.ok(plan.caps.extracted <= 10 && plan.caps.decisions <= 20);
+}
+console.log("memory formation plan: all passed");

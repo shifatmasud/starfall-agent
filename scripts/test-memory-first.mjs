@@ -124,3 +124,34 @@ for (const lane of ["live", "text", "decision", "background"]) {
 }
 
 console.log("memory-first: all passed");
+
+// Memoh-pattern gaps: typed fragments, conflict, compaction frontier, telemetry.
+{
+  const longThread = Array.from({ length: 40 }, (_, i) => M(
+    `c${i}`, i % 2 ? "assistant" : "user",
+    i === 2 ? "Decision: launch Starfall only when I clearly say post" :
+      i === 4 ? "Open task: verify voice on Galaxy M02s" :
+      `ordinary turn ${i} ${"detail ".repeat(18)}`,
+    now + i * 1000, { chatId: "chat_main" }));
+  const ctx = assembleMemoryFirstContext({
+    records, thread: longThread, query: "voice tap launch post", lane: "decision", now,
+    activeChatId: "chat_main",
+  });
+  assert.ok(Array.isArray(ctx.fragments), "typed fragments exposed");
+  assert.deepEqual(ctx.fragments.map((f) => f.slot),
+    ["law", "memory", "summary", "thread", "past-chats"]);
+  assert.ok(ctx.fragments.every((f) => f.trust && f.charBudget > 0
+    && f.usedChars <= f.charBudget && Array.isArray(f.sourceIds)));
+  assert.ok(!ctx.memoryText.includes("voice auto-start on load"),
+    "newer correction supersedes conflicting older memory in context");
+  assert.ok(ctx.stats.dropped.some((d) => d.id === "old" && d.reason === "superseded"));
+  assert.match(ctx.dynamicSuffix, /SESSION SUMMARY/);
+  assert.match(ctx.dynamicSuffix, /launch Starfall only when I clearly say post/);
+  assert.match(ctx.dynamicSuffix, /verify voice on Galaxy M02s/);
+  assert.ok(ctx.compaction.coveredThroughMessageId);
+  assert.ok(ctx.compaction.sourceHash && ctx.compaction.messageCount > 0);
+  assert.ok(ctx.stats.fragmentTokens.memory > 0);
+  assert.ok(ctx.stats.dynamicHash && ctx.stats.dynamicHash !== ctx.cacheKey);
+  assert.ok(ctx.stats.estimatedTokens <= 900, `decision tokens ${ctx.stats.estimatedTokens}`);
+}
+console.log("memoh-pattern context: all passed");
