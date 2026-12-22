@@ -8,6 +8,7 @@
 import {
   encryptSecret, decryptSecret, type CloudProfile,
 } from "./_cloud.js";
+import { parseMcpHttpResponse } from "./_mcp-call.js";
 
 export const UPSY_CONNECT_URL = "https://upsy.ai/connect";
 export const UPSY_AUTHORIZE = "https://upsy.ai/oauth/authorize";
@@ -87,7 +88,7 @@ export async function fetchUpsyTools(accessToken: string) {
     Accept: "application/json, text/event-stream",
     Authorization: `Bearer ${accessToken}`,
   };
-  const rpc = async (payload: unknown, session?: string) => {
+  const rpc = async (payload: { id?: number; [k: string]: unknown }, session?: string) => {
     const res = await fetch(UPSY_CONNECT_URL, {
       method: "POST",
       headers: { ...headers, ...(session ? { "Mcp-Session-Id": session } : {}) },
@@ -95,11 +96,9 @@ export async function fetchUpsyTools(accessToken: string) {
       signal: AbortSignal.timeout(20_000),
     });
     const text = await res.text();
-    const line = text.split("\n").find((l) => l.startsWith("data:"));
+    const parsed = parseMcpHttpResponse(res.status, res.ok, text, payload.id);
     return {
-      parsed: JSON.parse(line ? line.slice(5) : text || "{}") as {
-        result?: { tools?: { name: string; description?: string; inputSchema?: Record<string, unknown> }[] };
-      },
+      parsed,
       session: res.headers.get("mcp-session-id") ?? session,
     };
   };

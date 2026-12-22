@@ -10,11 +10,11 @@
 // POST/GET/DELETE ?id=  -> MCP proxy with the stored credential
 import {
   writeProfile, encryptSecret, decryptSecret, json,
-  rateLimited, clientIp,
+  rateLimited, clientIp, type CloudServer,
 } from "./_cloud.js";
 import { profileFor } from "./_profile.js";
 import { ownerOnlyResponse } from "./_owner.js";
-import { migrateUpsy, UPSY_SERVER_ID } from "./_upsy.js";
+import { freshUpsyAccess, migrateUpsy, UPSY_SERVER_ID } from "./_upsy.js";
 import { buildMcpHeaders, validateCustomHeaders } from "./_mcp-headers.js";
 import { chooseServerTool, routeAndExecuteServer } from "./_dispatch.js";
 import { mcpCallServer } from "./_mcp-call.js";
@@ -112,6 +112,37 @@ async function handler(req: Request): Promise<Response> {
     } | null;
     const text = String(body?.text ?? "").slice(0, 2000).trim();
     if (!text) return json({ error: "Say or type what to do first." }, 400);
+    // Keep Upsy's 15-minute access token fresh before routing/calling,
+    // and retry once with a forced refresh if upstream still rejects.
+    let profileChanged = false;
+    if (ctx.profile.upsy?.refreshEnc) {
+      const refreshed = await freshUpsyAccess(ctx.profile);
+      if (refreshed.changed) profileChanged = true;
+    }
+    const callServer = async (
+      server: CloudServer,
+      tool: string,
+      args: Record<string, unknown>,
+    ): Promise<string> => {
+      try {
+        return await mcpCallServer(server, tool, args);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "";
+        if (
+          server.id === UPSY_SERVER_ID
+          && ctx.profile.upsy?.refreshEnc
+          && /auth|key|sign-in|401|403|unauthorized/i.test(msg)
+        ) {
+          const forced = await freshUpsyAccess(ctx.profile, true);
+          if (forced.changed) profileChanged = true;
+          if (forced.token && ctx.profile.upsy?.accessEnc) {
+            server.tokenEnc = ctx.profile.upsy.accessEnc;
+            return await mcpCallServer(server, tool, args);
+          }
+        }
+        throw err;
+      }
+    };
     // Memory-first law: server agent reads memories, then thread,
     // before acting. Assembled from the vault, never client-sent.
     const account = await readAccount(ctx.sub).catch(() => null);
@@ -124,17 +155,17 @@ async function handler(req: Request): Promise<Response> {
     }) : null;
     const out = action === "choose"
       ? await chooseServerTool(ctx.profile, text, {
-        call: mcpCallServer,
+        call: callServer,
         suggestedTool: body?.suggestedTool ? String(body.suggestedTool).slice(0, 120) : undefined,
       })
       : await routeAndExecuteServer(ctx.profile, text, {
-      call: mcpCallServer,
+      call: callServer,
       suggestedTool: body?.suggestedTool ? String(body.suggestedTool).slice(0, 120) : undefined,
       args: (body?.args && typeof body.args === "object") ? body.args : undefined,
       confirmed: body?.confirmed === true,
       contextText: memoryFirst?.combined,
     });
-    if (out.changed) await writeProfile(ctx.vault, ctx.profile);
+    if (out.changed || profileChanged) await writeProfile(ctx.vault, ctx.profile);
     return json({ ok: true, ...out, changed: undefined });
   }
   if (action) return json({ error: "unknown action" }, 400);

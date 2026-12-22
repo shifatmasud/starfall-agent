@@ -70,21 +70,26 @@ async function handler(req: Request): Promise<Response> {
     if (existing) migrateUpsy(existing);
     const servers = await Promise.all(serversIn.slice(0, 20).map(async (s) => {
       const prior = existing?.servers.find((x) => x.id === String(s.id ?? ""));
-      return {
-      id: String(s.id ?? ""), name: String(s.name ?? "MCP server").slice(0, 80),
-      url: String(s.url ?? "").slice(0, 500),
-      // Server-side connectors: browser sends no token; keep stored secret.
-      tokenEnc: s.token ? await encryptSecret(String(s.token)) : prior?.tokenEnc,
-      headersEnc: s.headers ? await encryptSecret(String(s.headers)) : prior?.headersEnc,
-      scopes: Array.isArray(s.scopes) ? s.scopes.map(String) : ["read"],
-      paused: Boolean(s.paused),
-      tools: (Array.isArray(s.tools) ? s.tools as Record<string, unknown>[] : []).slice(0, 200).map((t) => ({
+      const serverUrl = String(s.url ?? "").slice(0, 500);
+      const rawTools = Array.isArray(s.tools) ? s.tools as Record<string, unknown>[] : [];
+      const mappedTools = rawTools.slice(0, 200).map((t) => ({
         name: String(t.name ?? ""), description: String(t.description ?? "").slice(0, 300),
         scope: String(t.scope ?? "read"), allowed: t.allowed !== false,
         inputSchema: (t.inputSchema && typeof t.inputSchema === "object"
           && JSON.stringify(t.inputSchema).length <= 4000)
           ? t.inputSchema as Record<string, unknown> : undefined,
-        })),
+      }));
+      return {
+        id: String(s.id ?? ""), name: String(s.name ?? "MCP server").slice(0, 80),
+        url: serverUrl,
+        // Server-side connectors: browser sends no token; keep stored secret.
+        tokenEnc: s.token ? await encryptSecret(String(s.token)) : prior?.tokenEnc,
+        headersEnc: s.headers ? await encryptSecret(String(s.headers)) : prior?.headersEnc,
+        scopes: Array.isArray(s.scopes) ? s.scopes.map(String) : ["read"],
+        paused: Boolean(s.paused),
+        tools: mappedTools.length
+          ? mappedTools
+          : (prior && prior.url === serverUrl ? prior.tools : []),
       };
     }));
     const profile: CloudProfile = {
@@ -109,8 +114,9 @@ async function handler(req: Request): Promise<Response> {
         : existing?.byokEnc ?? null,
       keyOvernight: typeof body.keyOvernight === "boolean"
         ? body.keyOvernight : existing?.keyOvernight,
-      // The one server-side Upsy grant survives client uploads.
+      // The one server-side Upsy grant and nested discovery cache survive client uploads.
       upsy: existing?.upsy,
+      nestedCache: existing?.nestedCache,
       history: existing?.history ?? [],
       runs: existing?.runs ?? {},
       confirmQueue: existing?.confirmQueue ?? [],

@@ -95,12 +95,8 @@ async function handler(req: Request): Promise<Response> {
 
   if (action === "start") {
     const ctx = await profileFor(req);
-    // Not signed in to Starfall yet: GitHub first, then straight back
-    // here — still one Connect tap from the person's side.
     if (!ctx) {
-      return new Response(null, {
-        status: 302, headers: { Location: "/api/auth/github?next=upsy" },
-      });
+      return ownerOnlyResponse();
     }
     migrateUpsy(ctx.profile);
     const redirectUri = `${url.origin}/api/upsy`;
