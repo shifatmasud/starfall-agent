@@ -17,6 +17,7 @@ import {
   rateLimited, clientIp,
 } from "./_cloud.js";
 import { profileFor } from "./_profile.js";
+import { cloudflareConfigured } from "./_auth.js";
 import { ownerOnlyResponse } from "./_owner.js";
 import {
   UPSY_CONNECT_URL, UPSY_AUTHORIZE, UPSY_TOKEN,
@@ -96,6 +97,13 @@ async function handler(req: Request): Promise<Response> {
   if (action === "start") {
     const ctx = await profileFor(req);
     if (!ctx) {
+      if (cloudflareConfigured()) {
+        const next = encodeURIComponent("/api/upsy?action=start");
+        return new Response(null, {
+          status: 302,
+          headers: { Location: `/api/auth/cloudflare?returnTo=${next}`, "Cache-Control": "no-store" },
+        });
+      }
       return ownerOnlyResponse();
     }
     migrateUpsy(ctx.profile);
