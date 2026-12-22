@@ -61,7 +61,7 @@ const workletError = new Error(
 );
 assert.equal(
   voiceStartErrorMessage(workletError),
-  "Voice could not start. Reload Starfall, then tap the mic again.",
+  "Voice could not start. Reload Starfall; typing still works.",
 );
 assert.doesNotMatch(voiceStartErrorMessage(workletError), /blob:|worklet|706e/i);
 assert.match(
