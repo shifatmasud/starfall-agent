@@ -189,6 +189,20 @@ const now = () => new Date().toLocaleTimeString([], { hour: "numeric", minute: "
 const argsKey = (args: Record<string, unknown>) =>
   JSON.stringify(Object.fromEntries(Object.entries(args).filter(([k]) => k !== "_starfall_confirmed").sort()));
 
+const CONSENT_SECRET_KEY_RE = /(token|secret|password|authorization|api[_-]?key|cookie|credential)/i;
+function summarizeConsentArgs(args: Record<string, unknown>): Array<{ key: string; value: string }> {
+  const out: Array<{ key: string; value: string }> = [];
+  for (const [k, raw] of Object.entries(args)) {
+    if (k === "_starfall_confirmed" || CONSENT_SECRET_KEY_RE.test(k) || raw == null) continue;
+    let value = typeof raw === "string" ? raw.trim() : JSON.stringify(raw);
+    if (!value) continue;
+    if (value.length > 80) value = `${value.slice(0, 77)}…`;
+    out.push({ key: k.replaceAll("_", " "), value });
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
 const MOTION_EASE = [0.22, 1, 0.36, 1] as const;
 const VIEW_OUT_S = shadeTokens.Time["3x"] / 1000;
 const VIEW_IN_S = shadeTokens.Time["3x"] / 1000; // matched out/in: mismatched durations read as jitter
@@ -363,22 +377,19 @@ export default function App() {
   const [servers, setServers] = useState<McpServerConfig[]>(() => MCP_PRESETS.map((p) => newMcpServer(p)));
   const [nestedCandidates, setNestedCandidates] = useState<DispatchCandidate[]>([]);
   const [pending, setPending] = useState<PendingCall | null>(null);
+  const [pendingServerConfirm, setPendingServerConfirm] = useState<{ text: string; question: string } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
   const [cycles, setCycles] = useState(0);
   const [memory, setMemory] = useState<MemoryState | null>(null);
   const [syncCodeInput, setSyncCodeInput] = useState("");
-  const [github, setGithub] = useState<{
+  const [accountSession, setAccountSession] = useState<{
     configured: boolean;
     user: { login: string; name: string; avatar: string } | null;
     owner?: boolean;
-    deployOwn?: string;
     defaults?: { memory: boolean; scheduling24: boolean; quietHours: string };
     account?: { provisioned: boolean; settings?: { memoryEnabled: boolean; scheduling24Enabled: boolean } } | null;
   } | null>(null);
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
-  const [connectStarted, setConnectStarted] = useState(() => {
-    try { return localStorage.getItem(STORAGE_KEYS.connectVercelStarted) === "1"; }
-    catch { return false; }
-  });
   // Preferred greeting name: GitHub profile name is often empty (null), and
   // the username must never be shown as a name. The user can set their real
   // first name here; it wins over the GitHub profile name.
@@ -386,7 +397,7 @@ export default function App() {
     try { return localStorage.getItem(STORAGE_KEYS.preferredName) ?? ""; } catch { return ""; }
   });
   useEffect(() => {
-    if (route.page !== "settings" || route.section !== "connectors" || !github?.owner) return;
+    if (route.page !== "settings" || route.section !== "connectors" || !accountSession?.owner) return;
     let live = true;
     void fetch("/api/computer", { credentials: "same-origin" })
       .then((r) => (r.ok ? r.json() : null))
@@ -395,10 +406,10 @@ export default function App() {
       })
       .catch(() => undefined);
     return () => { live = false; };
-  }, [route, github?.user]);
+  }, [route, accountSession?.user]);
   // Cached greeting first name, read synchronously on first render so a
   // reload paints "Hello, {name}!" instantly instead of flashing "Hello!"
-  // and shifting width when /api/auth/me resolves. Refreshed in background.
+  // and shifting width when session resolves. Refreshed in background.
   const [cachedGreeting, setCachedGreeting] = useState<{ login: string; firstName: string } | null>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.greetingName);
@@ -410,35 +421,56 @@ export default function App() {
     } catch { return null; }
   });
 
-  const githubRef = useRef<typeof github>(null);
-  useEffect(() => { githubRef.current = github; }, [github]);
+  const sessionRef = useRef<typeof accountSession>(null);
+  useEffect(() => { sessionRef.current = accountSession; }, [accountSession]);
   useEffect(() => {
-    void fetch("/api/auth/me").then((r) => r.json()).then(setGithub).catch(() => setGithub(null));
+    let live = true;
+    void fetch("/api/auth/me", { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!live) return;
+        setAccountSession(d ?? { configured: false, user: null });
+      })
+      .catch(() => {
+        if (live) setAccountSession({ configured: false, user: null });
+      });
+    return () => { live = false; };
+  }, []);
+
+  const signOutAccount = useCallback(async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+    } catch { /* clear local state even if offline */ }
+    setCachedGreeting(null);
+    pendingServerConfirmRef.current = "";
+    setPendingServerConfirm(null);
+    try { localStorage.removeItem(STORAGE_KEYS.greetingName); } catch { /* private mode */ }
+    setAccountSession((prev) => ({ configured: Boolean(prev?.configured), user: null, owner: false, account: null }));
   }, []);
   // Background refresh of the greeting cache once auth resolves. While auth
   // is still loading (github === null) the cache is left untouched.
   useEffect(() => {
-    if (!github) return;
-    if (!github.user) {
+    if (!accountSession) return;
+    if (!accountSession.user) {
       setCachedGreeting(null);
       try { localStorage.removeItem(STORAGE_KEYS.greetingName); } catch { /* private mode */ }
       return;
     }
-    const firstName = deriveFirstName(github.user);
+    const firstName = deriveFirstName(accountSession.user);
     if (!firstName) {
       // Signed in but no profile name: drop any other account's cache.
-      setCachedGreeting((prev) => (prev && prev.login !== github.user!.login ? null : prev));
+      setCachedGreeting((prev) => (prev && prev.login !== accountSession.user!.login ? null : prev));
       return;
     }
     setCachedGreeting((prev) =>
-      prev?.login === github.user!.login && prev.firstName === firstName
+      prev?.login === accountSession.user!.login && prev.firstName === firstName
         ? prev
-        : { login: github.user!.login, firstName },
+        : { login: accountSession.user!.login, firstName },
     );
     try {
-      localStorage.setItem(STORAGE_KEYS.greetingName, JSON.stringify({ login: github.user.login, firstName }));
+      localStorage.setItem(STORAGE_KEYS.greetingName, JSON.stringify({ login: accountSession.user.login, firstName }));
     } catch { /* private mode */ }
-  }, [github]);
+  }, [accountSession]);
   const [syncMsg, setSyncMsgState] = useState("");
   const [syncBusy, setSyncBusy] = useState(false);
   const [hasSyncCode, setHasSyncCode] = useState(false);
@@ -579,8 +611,8 @@ export default function App() {
   // Per-account thread: sign-in adopts the guest thread into the account,
   // account switch/sign-out loads that account's own thread only.
   useEffect(() => {
-    if (!github) return;
-    const account = github.user?.login ?? "guest";
+    if (!accountSession) return;
+    const account = accountSession.user?.login ?? "guest";
     if (threadAccountRef.current === account) return;
     const prevAccount = threadAccountRef.current;
     const nextLocal = loadThreadLocal(account);
@@ -593,7 +625,7 @@ export default function App() {
     } else {
       applyThread(nextLocal, account);
     }
-  }, [github, applyThread, currentThreadAll]);
+  }, [accountSession, applyThread, currentThreadAll]);
   // Hello homepage (greeting, no thread) is the only surface with the
   // sticky status popup — never chat or Settings (Shifat 19:13).
   const onHomepageRef = useRef(true);
@@ -864,9 +896,22 @@ export default function App() {
       invalidateConnectionAttempt(id);
       void disconnectMcp(id);
     }
-    updateServers((list) => patchServer(list, id, identityChanged && patch.status === undefined
-      ? { ...patch, status: "not-tested", tools: [], note: "Link changed. Connect again." }
-      : patch));
+    const nextPatch = identityChanged && patch.status === undefined
+      ? { ...patch, status: "not-tested" as const, tools: [], note: "Link changed. Connect again." }
+      : patch;
+    updateServers((list) => patchServer(list, id, nextPatch));
+    const metaChanged = patch.paused !== undefined || patch.scopes !== undefined || patch.tools !== undefined || patch.name !== undefined;
+    if (metaChanged && !identityChanged && current.serverSide && current.id !== "upsy-mcp" && sessionRef.current?.user) {
+      const updated = { ...current, ...nextPatch };
+      void fetch("/api/connector?action=save", {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: updated.id, name: updated.name, url: updated.url,
+          scopes: updated.scopes, paused: updated.paused, tools: updated.tools,
+        }),
+      }).catch(() => undefined);
+    }
   }, [invalidateConnectionAttempt, updateServers]);
 
   // Backend is server cloud: signed-in connectors are stored encrypted
@@ -874,7 +919,7 @@ export default function App() {
   const serverizeConnector = useCallback(async (
     server: McpServerConfig,
   ): Promise<McpServerConfig> => {
-    if (server.id === "upsy-mcp" || !githubRef.current?.user) return server;
+    if (server.id === "upsy-mcp" || !sessionRef.current?.user) return server;
     // Bottleneck destroyed: every reconnect used to re-POST save and
     // rewrite the whole Blob profile before connecting. Already
     // saved + no fresh secret in the browser = nothing to save.
@@ -900,7 +945,7 @@ export default function App() {
   }, [updateServers]);
 
   const removeConnectorFromServer = useCallback((id: string) => {
-    if (!githubRef.current?.user) return;
+    if (!sessionRef.current?.user) return;
     void fetch("/api/connector?action=remove", {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
@@ -910,7 +955,7 @@ export default function App() {
 
   const clearConnectorAuth = useCallback(async (id: string) => {
     const server = serversRef.current.find((x) => x.id === id);
-    if (!server || !githubRef.current?.user) return;
+    if (!server || !sessionRef.current?.user) return;
     await fetch("/api/connector?action=save", {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
@@ -977,6 +1022,16 @@ export default function App() {
           ? `Ready — ${tools.length} action${tools.length === 1 ? "" : "s"} found, safe ones on.`
           : "Connected, but no actions found.",
       }));
+      if (current.serverSide && current.id !== "upsy-mcp" && sessionRef.current?.user) {
+        void fetch("/api/connector?action=save", {
+          method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: live.id, name: live.name, url: live.url,
+            scopes: live.scopes, paused: live.paused, tools: merged,
+          }),
+        }).catch(() => undefined);
+      }
       log(`${current.name} connected with ${tools.length} action${tools.length === 1 ? "" : "s"}.`, "mcp",
         { key: "connectors-connected", text: "Connectors connected.", tone: "success" });
       if (!options.quiet) {
@@ -1034,7 +1089,7 @@ export default function App() {
       log(`${current.name}: ${msg}`, "mcp",
         options.quiet && !/sign-in expired/i.test(msg) ? null : undefined);
       if (!options.quiet) playUiSound("error");
-      if (/auth|token|oauth|401|403|unauthorized|sign-in/i.test(msg) && current.url) {
+      if (/auth|token|oauth|401|403|unauthorized|sign-in/i.test(msg) && current.url && current.id !== "upsy-mcp") {
         void discoverOAuth(current.url).then((d) => {
           if (d) setOauthReadyIds((ids) => (ids.includes(current.id) ? ids : [...ids, current.id]));
         }).catch(() => {});
@@ -1398,21 +1453,28 @@ export default function App() {
       chooseOnly?: boolean;
     } = {},
   ): Promise<Record<string, unknown>> => {
-    const res = await fetch(
-      `/api/connector?action=${opts.chooseOnly ? "choose" : "dispatch"}`, {
-        method: "POST", credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text, suggestedTool: opts.suggestedTool,
-          args: opts.args, confirmed: opts.confirmed,
-        }),
-      });
-    const data = await res.json().catch(() => null) as
-      Record<string, unknown> | null;
-    if (!res.ok || !data) {
-      return { error: "Starfall's server could not run that right now. Nothing ran." };
+    try {
+      const res = await fetch(
+        `/api/connector?action=${opts.chooseOnly ? "choose" : "dispatch"}`, {
+          method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text, suggestedTool: opts.suggestedTool,
+            args: opts.args, confirmed: opts.confirmed,
+          }),
+        });
+      const data = await res.json().catch(() => null) as
+        Record<string, unknown> | null;
+      if (!res.ok || !data) {
+        const msg = typeof data?.error === "string" && data.error
+          ? data.error
+          : "Starfall's server could not run that right now. Nothing ran.";
+        return { error: msg };
+      }
+      return data;
+    } catch {
+      return { error: "Starfall's server could not be reached right now. Nothing ran." };
     }
-    return data;
   }, []);
 
   const getDispatcher = useCallback((): Dispatcher => {
@@ -1451,7 +1513,7 @@ export default function App() {
         catch { chosenArgs = {}; }
       }
       if (!tool) return { error: "No tool was chosen. Nothing ran." };
-      if (githubRef.current?.user && !tool.startsWith("internal_")) {
+      if (sessionRef.current?.user && !tool.startsWith("internal_")) {
         // Signed-in execution is server-side, full stop.
         const confirmed = chosenArgs._starfall_confirmed === true;
         const cleanArgs = { ...chosenArgs };
@@ -1470,7 +1532,7 @@ export default function App() {
     }
     if (call.name !== "propose_action") {
       if (/^(stop|cancel|never mind)\b/i.test(heard)) getDispatcher().cancelAll();
-      if (githubRef.current?.user && !call.name.startsWith("internal_")) {
+      if (sessionRef.current?.user && !call.name.startsWith("internal_")) {
         const out = await serverDispatch(heard || call.name.replaceAll("_", " "), {
           suggestedTool: call.name, args: call.args ?? {},
         });
@@ -1494,7 +1556,7 @@ export default function App() {
     }
     // Signed-in choice is made by the server router; guest demo
     // keeps the local dispatcher, honestly.
-    const choice = githubRef.current?.user
+    const choice = sessionRef.current?.user
       ? await (async () => {
         const out = await serverDispatch(text, {
           suggestedTool: args.suggested_tool, chooseOnly: true,
@@ -1748,6 +1810,8 @@ export default function App() {
     const text = intent.text;
     if (action === "internal_cancel") {
       setPending(null);
+      pendingServerConfirmRef.current = "";
+      setPendingServerConfirm(null);
       pendingInternalRef.current = null;
       getDispatcher().cancelAll();
       return { result: "Okay, cancelled." };
@@ -1841,12 +1905,13 @@ export default function App() {
     // Signed-in typed intents route/execute on the server; only
     // render-local app actions (theme/settings) stay in the shell.
     const runTyped = async (intentText: string): Promise<Record<string, unknown>> => {
-      const signedIn = Boolean(githubRef.current?.user);
+      const signedIn = Boolean(sessionRef.current?.user);
       const appCommand = parseAppCommand(intentText);
       if (signedIn && pendingServerConfirmRef.current
         && /^(yes|yeah|confirm|go ahead|do it)\b/i.test(intentText)) {
         const pendingText = pendingServerConfirmRef.current;
         pendingServerConfirmRef.current = "";
+        setPendingServerConfirm(null);
         const out = await serverDispatch(pendingText, { confirmed: true });
         return out.kind === "done" ? { result: out.result }
           : { error: out.question ?? out.error ?? "That did not run." };
@@ -1859,8 +1924,10 @@ export default function App() {
       if (out.kind === "none") return { waiting: true };
       if (out.kind === "done") return { result: out.result };
       if (out.kind === "needs_confirmation") {
+        const question = typeof out.question === "string" && out.question ? out.question : "Just to be safe, should I go ahead?";
         pendingServerConfirmRef.current = intentText;
-        return { result: out.question };
+        setPendingServerConfirm({ text: intentText, question });
+        return { result: question };
       }
       if (out.kind === "clarify") return { result: out.question };
       return { error: out.question ?? out.error ?? "That did not run." };
@@ -2384,11 +2451,11 @@ export default function App() {
     setCloud24Busy(true);
     try {
       const secret = (await loadSyncSecret()) || syncCodeInput.trim();
-      if (!secret && !githubRef.current?.user) {
+      if (!secret && !sessionRef.current?.user) {
         if (!opts.silent) setCloud24Msg("Sign in under Account, or create a code in Memory to keep schedules running when closed.");
         return;
       }
-      const identity = await automationIdentity(secret || "github-session", Boolean(githubRef.current?.user));
+      const identity = await automationIdentity(secret || "account-session", Boolean(sessionRef.current?.user));
       if (!enable) {
         const res = await fetch(identity.endpoint, {
           method: "PUT", credentials: "same-origin",
@@ -2401,7 +2468,7 @@ export default function App() {
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         // Account settings follow the explicit opt-out too.
-        if (githubRef.current?.user) {
+        if (sessionRef.current?.user) {
           const cur = memoryRef.current;
           if (cur) applyMemory(await saveMemorySettings({
             ...cur.settings, cloud24: false, scheduling24ExplicitOff: true,
@@ -2482,39 +2549,74 @@ export default function App() {
   // opt-outs are respected; push permission is never prompted here.
   const autoProvisionedForRef = useRef<string>("");
   useEffect(() => {
-    const login = github?.user?.login;
+    const login = accountSession?.user?.login;
     if (!login || !memory) return;
     if (autoProvisionedForRef.current === login) return;
     autoProvisionedForRef.current = login;
     log(`Signed in as ${login}. Memory and always-on schedules sync automatically.`, "account");
     queueCloudSync();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [github?.user?.login, Boolean(memory)]);
+  }, [accountSession?.user?.login, Boolean(memory)]);
 
   // Keep the 24/7 executor profile fresh when connectors/schedules change.
   const automationTimerRef = useRef<number | null>(null);
   useEffect(() => {
     if (!memory?.settings.cloud24 || memory.settings.scheduling24ExplicitOff) return;
-    if (!github?.user && !hasSyncCode) return;
+    if (!accountSession?.user && !hasSyncCode) return;
     if (automationTimerRef.current) window.clearTimeout(automationTimerRef.current);
     automationTimerRef.current = window.setTimeout(() => {
       queueCloudSync(["automation", "memory"]);
     }, 2500);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [memory?.schedules, servers, github?.user?.login, hasSyncCode]);
+  }, [memory?.schedules, servers, accountSession?.user?.login, hasSyncCode]);
 
   const confirmPending = async () => {
     const call = pendingRef.current;
-    if (!call) return;
-    const outcome = await gateAndRun(call.server.id, call.tool,
-      { ...call.args, _starfall_confirmed: true }, call.why);
-    const note = outcome.error ? String(outcome.error) : `Done: ${call.tool} finished.`;
-    if (liveState === "live") {
-      liveRef.current?.sendText(`(The person tapped confirm. ${note} Tell them briefly.)`);
-    } else speakDemoRef.current(note);
+    if (!call || confirmBusy) return;
+    setConfirmBusy(true);
+    try {
+      const outcome = await gateAndRun(call.server.id, call.tool,
+        { ...call.args, _starfall_confirmed: true }, call.why);
+      const note = outcome.error ? String(outcome.error) : `Done: ${call.tool.replaceAll("_", " ")} finished.`;
+      if (liveState === "live") {
+        liveRef.current?.sendText(`(The person tapped confirm. ${note} Tell them briefly.)`);
+      } else speakDemoRef.current(note);
+    } finally {
+      setConfirmBusy(false);
+    }
   };
   const cancelPending = () => {
+    if (confirmBusy) return;
     setPending(null);
+    if (liveState === "live") {
+      liveRef.current?.sendText("(The person cancelled that action. Acknowledge briefly, do not run it.)");
+    } else speakDemoRef.current("Okay, cancelled.");
+  };
+  const confirmServerPending = async () => {
+    const item = pendingServerConfirm;
+    if (!item || confirmBusy) return;
+    setConfirmBusy(true);
+    pendingServerConfirmRef.current = "";
+    setPendingServerConfirm(null);
+    try {
+      const out = await serverDispatch(item.text, { confirmed: true });
+      const note = String(
+        out.kind === "done"
+          ? (out.result || "Done.")
+          : (out.question ?? out.error ?? "That did not run."),
+      );
+      pushMessage("assistant", note);
+      if (liveState === "live") {
+        liveRef.current?.sendText(`(The person tapped confirm. ${note} Tell them briefly.)`);
+      } else speakDemoRef.current(note);
+    } finally {
+      setConfirmBusy(false);
+    }
+  };
+  const cancelServerPending = () => {
+    if (confirmBusy) return;
+    pendingServerConfirmRef.current = "";
+    setPendingServerConfirm(null);
     if (liveState === "live") {
       liveRef.current?.sendText("(The person cancelled that action. Acknowledge briefly, do not run it.)");
     } else speakDemoRef.current("Okay, cancelled.");
@@ -2528,7 +2630,7 @@ export default function App() {
       return;
     }
     setKeyBusy(true);
-    if (githubRef.current?.user) {
+    if (sessionRef.current?.user) {
       // Server cloud: tested + stored encrypted on the server only.
       const saved = await saveServerKey(key);
       setKeyBusy(false);
@@ -2568,7 +2670,7 @@ export default function App() {
     setKeyReady(true);
     setKeyMask(maskKey(key));
     setKeyInput("");
-    setKeyMsg("Key saved on this device. Sign in with GitHub and it moves to the server.");
+    setKeyMsg("Key saved on this device. Connect your Cloudflare home to store it server-side.");
     setKeyBusy(false);
     setStatus("Key saved. Tap the voice button when you want to talk, or just type.");
     playUiSound("success");
@@ -2662,7 +2764,7 @@ export default function App() {
     try {
       await saveSyncSecret(code);
       setHasSyncCode(true);
-      const result = await syncCloudMemory(code, { github: Boolean(github?.user) });
+      const result = await syncCloudMemory(code, { account: Boolean(accountSession?.user) });
       applyMemory(result.state);
       setSyncCodeInput("");
       setSyncMsg(`Synced. Got ${result.pulled} saved item${result.pulled === 1 ? "" : "s"} from your other devices.`);
@@ -2834,7 +2936,7 @@ export default function App() {
             if (!state.settings.cloudEnabled || state.settings.cloudMemoryExplicitOff) {
               completeSyncJob(kind); continue;
             }
-            if (githubRef.current?.user) {
+            if (sessionRef.current?.user) {
               const result = await syncAccountMemory(
                 buildSyncedConnectors(), currentThreadAll(),
                 buildCloudToolIndex(toolCandidates()),
@@ -2850,20 +2952,20 @@ export default function App() {
               if (threadSignature(mergedThread) !== threadSignature(currentThreadAll()) || activeChanged) {
                 applyThread(
                   mergedThread,
-                  githubRef.current?.user?.login ?? threadAccountRef.current,
+                  sessionRef.current?.user?.login ?? threadAccountRef.current,
                   activeChanged ? result.activeChat.id : activeChatRef.current,
                 );
               }
             } else {
               const secret = await loadSyncSecret();
               if (!secret) { completeSyncJob(kind); continue; }
-              const result = await syncCloudMemory(secret, { github: false });
+              const result = await syncCloudMemory(secret, { account: false });
               applyMemory(result.state);
             }
           } else if (kind === "automation") {
             const mem = memoryRef.current;
             if (!mem?.settings.cloud24 || mem.settings.scheduling24ExplicitOff
-              || (!githubRef.current?.user && !(await loadSyncSecret()))) {
+              || (!sessionRef.current?.user && !(await loadSyncSecret()))) {
               completeSyncJob(kind); continue;
             }
             await uploadAutomation(true, { silent: true });
@@ -3216,12 +3318,10 @@ export default function App() {
     setStatus("Chat deleted.");
   };
 
-  // Real GitHub avatar only — no initials/fake fallback (Shifat).
   const avatarUrl = (() => {
     try {
-      const u = new URL(github?.user?.avatar || "");
-      if (u.protocol !== "https:" || u.hostname !== "avatars.githubusercontent.com") return "";
-      u.searchParams.set("s", "64");
+      const u = new URL(accountSession?.user?.avatar || "");
+      if (u.protocol !== "https:") return "";
       return u.toString();
     } catch { return ""; }
   })();
@@ -3324,7 +3424,7 @@ export default function App() {
   appStateRef.current =
     `screen=${route.page === "main" ? "home" : `settings/${route.section ?? "list"}`}; ` +
     `theme=${themeMode}/${resolvedTheme}; sounds=${soundsOn ? "on" : "off"}; voice=${voice}; ` +
-    `account=${github?.user ? `signed in as ${github.user.login}` : "not signed in"}; ` +
+    `account=${accountSession?.user ? `signed in as ${accountSession.user.login}` : "not signed in"}; ` +
     `aiKey=${keyReady ? "ready" : "missing"}; upsy=${upsyConnected ? "connected" : "not connected"}; ` +
     `connectors=${servers.map((x) => `${x.name}:${x.paused ? "paused" : x.status}:${x.tools.length} actions`).join(", ") || "none"}; ` +
     `memory=${memory ? `${memory.settings.enabled ? "on" : "off"}, cloud ${memory.settings.cloudEnabled ? "on" : "off"}, ${savedMemoryCount} saved` : "loading"}; ` +
@@ -3368,7 +3468,7 @@ export default function App() {
     const statusText = () => {
       const connected = serversRef.current.filter((x) => x.status === "connected" && !x.paused);
       return [
-        github?.user ? `Signed in as ${github.user.login}.` : "Not signed in (this device only).",
+        accountSession?.user ? `Signed in as ${accountSession.user.login}.` : "Not signed in (this device only).",
         keyReady ? "AI key ready." : "AI key missing — say get my key and I will open it.",
         connected.length
           ? `Connectors ready: ${connected.map((x) => `${x.name} (${x.tools.length} actions)`).join(", ")}.`
@@ -3418,14 +3518,14 @@ export default function App() {
         for (const server of targets) await testMcp(server);
         if (targets.length) done.push(`reconnected ${targets.map((x) => x.name).join(", ")}`);
         if (!upsy) left.push("Upsy sign-in (say connect Upsy)");
-        if (github?.user) {
+        if (accountSession?.user) {
           try {
             const r = await syncAccountMemory();
             applyMemory(r.state);
             await uploadAutomation(true, { silent: true });
             done.push("account memory synced");
           } catch { left.push("account sync when back online"); }
-        } else left.push("GitHub sign-in for cloud memory (say sign me in)");
+        } else left.push("Cloudflare home for cloud memory");
         if (!keyReady) left.push("free AI key paste (say get my key)");
         if (notifPerm === "default") left.push("notification permission (say turn on notifications)");
         log(`Auto-setup: ${done.join("; ")}${left.length ? `. Left: ${left.join("; ")}` : ""}.`, "starfall");
@@ -3717,21 +3817,18 @@ export default function App() {
         return { result: "Upsy disconnected." };
       }
       case "internal_account_status":
-        return { result: github?.user && github.owner
-          ? "Your cloud is ready. Computer, memory and 24/7 jobs are on."
-          : "Your cloud is not set up yet. Tap Connect Vercel in Settings — free, about a minute." };
+        return { result: accountSession?.user && accountSession.owner
+          ? "Your Cloudflare home is ready. Memory, connectors and 24/7 jobs are on."
+          : "Your Starfall home runs on Cloudflare." };
       case "internal_account_sign_in":
-        if (github?.user) return { result: `Already signed in as ${github.user.login}.` };
-        if (!github?.configured) return { error: "Sign-in is off on this deployment. Everything stays on this device." };
-        window.location.assign("/api/auth/github");
-        return { result: "Opening GitHub sign-in. Approve there and I will finish setup automatically." };
+        if (accountSession?.user) return { result: `Already signed in as ${accountSession.user.login}.` };
+        if (!accountSession?.configured) return { error: "Cloudflare sign-in is not configured on this deployment." };
+        window.location.assign("/api/auth/cloudflare");
+        return { result: "Opening Cloudflare sign-in." };
       case "internal_account_sign_out": {
-        if (!github?.user) return { result: "Already signed out." };
+        if (!accountSession?.user) return { result: "Already signed out." };
         if (!confirmed) return park("sign out of your account");
-        await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
-        setCachedGreeting(null);
-        try { localStorage.removeItem(STORAGE_KEYS.greetingName); } catch { /* private mode */ }
-        setGithub({ configured: true, user: null });
+        await signOutAccount();
         return { result: "Signed out. This device keeps its local memory." };
       }
       case "internal_account_delete": {
@@ -4018,7 +4115,7 @@ export default function App() {
           <p className="rail-chats-label">Recents</p>
           {visibleChatSessions.length === 0 ? (
             <p className="rail-chats-empty">
-              {chatSearch ? "No chats match." : github?.user
+              {chatSearch ? "No chats match." : accountSession?.user
                 ? "Past chats will appear here."
                 : "Past chats stay on this device. Sign in to sync them."}
             </p>
@@ -4220,7 +4317,7 @@ export default function App() {
 
         <div className="rail-bottom">
           <a
-            className={`rail-item rail-account ${github?.user ? "" : github?.configured ? "" : "rail-local"} ${route.page === "settings" && route.section === "account" ? "active" : ""}`}
+            className={`rail-item rail-account ${accountSession?.user ? "" : accountSession?.configured ? "" : "rail-local"} ${route.page === "settings" && route.section === "account" ? "active" : ""}`}
             href="#/settings/account"
             aria-current={route.page === "settings" && route.section === "account" ? "page" : undefined}
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "account" }); }}
@@ -4228,14 +4325,14 @@ export default function App() {
             {railSection === "account" && (
               <motion.span layout="position" layoutId="rail-active-bg" className="rail-active-bg" data-layout="position" data-layout-id="rail-active-bg" aria-hidden="true" />
             )}
-            {github?.user ? (
+            {accountSession?.user ? (
               <>
                 {avatarUrl && (
                   <span className="account-avatar">
-                    <img src={avatarUrl} alt={`${github.user.login} GitHub avatar`} width={24} height={24} referrerPolicy="no-referrer" />
+                    <img src={avatarUrl} alt={`${accountSession.user.login} avatar`} width={24} height={24} referrerPolicy="no-referrer" />
                   </span>
                 )}
-                <span className="rail-account-label">{github.user.name || github.user.login}</span>
+                <span className="rail-account-label">{accountSession.user.name || accountSession.user.login}</span>
               </>
             ) : (
               <>
@@ -4249,7 +4346,7 @@ export default function App() {
                     <UserCircle className="rail-icon" size={20} weight={route.page === "settings" && route.section === "account" ? "fill" : "regular"} aria-hidden="true" />
                   </MorphIcon>
                 </span>
-                <span className="rail-label">{github?.configured ? "Sign in" : "Account"}</span>
+                <span className="rail-label">{accountSession?.configured ? "Sign in" : "Account"}</span>
               </>
             )}
           </a>
@@ -4286,7 +4383,7 @@ export default function App() {
           <motion.div layout="position" className={`stage-canvas ${hasThread ? "has-thread" : "is-empty"}`}>
             <motion.section layout="position" className={`thread-area ${hasThread ? "has-thread" : "is-empty"}`} aria-label="Conversation">
               {!hasThread ? (
-                <HomeGreeting user={{ name: preferredName.trim() || github?.user?.name || cachedGreeting?.firstName, login: github?.user?.login }} />
+                <HomeGreeting user={{ name: preferredName.trim() || accountSession?.user?.name || cachedGreeting?.firstName, login: accountSession?.user?.login }} />
               ) : (
                 <motion.div layout="position" className="thread" role="log" aria-live="polite">
                   {messages.map((m) => (
@@ -4348,12 +4445,47 @@ export default function App() {
                 </motion.div>
               )}
 
-              {pending && (
+              {pending && (() => {
+                const nestedTool = pending.tool === "app_call" && typeof pending.args.tool === "string" ? pending.args.tool : "";
+                const scope = inferScope(nestedTool || pending.tool);
+                const argPreview = summarizeConsentArgs(pending.args);
+                return (
+                  <motion.div layout="position" className="confirm-bar" role="alert" initial={reducedMotion ? false : { scale: 0.96, y: 8 }} animate={{ scale: 1, y: 0, transition: appearTransition }} exit={{ scale: 0.96, y: 8, transition: departTransition }}>
+                    <div className="confirm-bar-head">
+                      <div className="confirm-bar-title">
+                        <span className={`confirm-bar-scope ${scope === "delete" ? "is-delete" : ""}`}>{scope}</span>
+                        <span>Allow <strong>{(nestedTool || pending.tool).replaceAll("_", " ")}</strong> on {pending.server.name}?</span>
+                      </div>
+                    </div>
+                    {pending.why && <p className="confirm-bar-why">{pending.why}</p>}
+                    {argPreview.length > 0 && (
+                      <div className="confirm-bar-args">
+                        {argPreview.map((item) => (
+                          <span key={item.key} className="confirm-bar-arg">
+                            <strong>{item.key}:</strong> {item.value}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <div className="confirm-bar-actions">
+                      <Button transition={gentleSpring} variant="outline" size="M" customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M} className="btn-auto btn-tap" style={BTN_M_STYLE} disabled={confirmBusy} onClick={cancelPending}>Cancel</Button>
+                      <Button transition={gentleSpring} variant={scope === "delete" ? "destructive" : "primary"} size="M" customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M} className="btn-auto btn-tap" style={BTN_M_STYLE} disabled={confirmBusy} onClick={() => void confirmPending()}>{confirmBusy ? "Allowing…" : "Allow"}</Button>
+                    </div>
+                  </motion.div>
+                );
+              })()}
+              {!pending && pendingServerConfirm && (
                 <motion.div layout="position" className="confirm-bar" role="alert" initial={reducedMotion ? false : { scale: 0.96, y: 8 }} animate={{ scale: 1, y: 0, transition: appearTransition }} exit={{ scale: 0.96, y: 8, transition: departTransition }}>
-                  <span>Allow <strong>{pending.tool.replaceAll("_", " ")}</strong> on {pending.server.name}?</span>
-                  <div className="row">
-                    <Button transition={gentleSpring}  variant="primary" size="M" customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M} className="btn-auto btn-tap" style={BTN_M_STYLE} onClick={() => void confirmPending()}>Allow</Button>
-                    <Button transition={gentleSpring}  variant="outline" size="M" customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M} className="btn-auto btn-tap" style={BTN_M_STYLE} onClick={cancelPending}>Cancel</Button>
+                  <div className="confirm-bar-head">
+                    <div className="confirm-bar-title">
+                      <span className="confirm-bar-scope">Confirm</span>
+                      <strong>Confirm cloud action</strong>
+                    </div>
+                  </div>
+                  <p className="confirm-bar-why">{pendingServerConfirm.question}</p>
+                  <div className="confirm-bar-actions">
+                    <Button transition={gentleSpring} variant="outline" size="M" customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M} className="btn-auto btn-tap" style={BTN_M_STYLE} disabled={confirmBusy} onClick={cancelServerPending}>Cancel</Button>
+                    <Button transition={gentleSpring} variant="primary" size="M" customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M} className="btn-auto btn-tap" style={BTN_M_STYLE} disabled={confirmBusy} onClick={() => void confirmServerPending()}>{confirmBusy ? "Allowing…" : "Allow"}</Button>
                   </div>
                 </motion.div>
               )}
@@ -4501,9 +4633,9 @@ export default function App() {
                   ? "Paused"
                   : `${activeScheduleCount} active`,
               key: keyReady ? "Saved" : "Not set",
-              account: github?.user
-                ? (github.user.name || github.user.login)
-                : github?.configured
+              account: accountSession?.user
+                ? (accountSession.user.name || accountSession.user.login)
+                : accountSession?.configured
                   ? "Signed out"
                   : "This device",
               activity: `${activityItems.length} recent`,
@@ -4525,48 +4657,7 @@ export default function App() {
                     : "";
               // Upsy has its canonical row/detail above; do not render a second
               // upsy-mcp row whose pill can disagree with it.
-              const startConnectVercel = () => {
-                if (!github?.deployOwn) return;
-                try { localStorage.setItem(STORAGE_KEYS.connectVercelStarted, "1"); } catch { /* private mode */ }
-                setConnectStarted(true);
-                window.open(github.deployOwn, "_blank", "noopener,noreferrer");
-              };
-              const connectVercelButton = (
-                <Button transition={gentleSpring}
-                  type="button"
-                  variant="primary"
-                  size="M"
-                  customRadius={btnRadius}
-                  className="btn-tap"
-                  style={{ width: "100%", ...BTN_M_STYLE }}
-                  onClick={startConnectVercel}
-                >
-                  {connectStarted ? "Open Vercel again" : "Connect Vercel"}
-                </Button>
-              );
-              const cloudSetupCard = (
-                <section className="settings-card" aria-label="Your Starfall cloud">
-                  <div className="settings-card-head">
-                    <h3 className="settings-card-title">Your Starfall cloud</h3>
-                    <span className="settings-status-pill" role="status">
-                      {connectStarted ? "Almost done" : "Free"}
-                    </span>
-                  </div>
-                  <p className="settings-card-helper">
-                    {connectStarted
-                      ? "Open your new Starfall from Vercel and sign in. That's it."
-                      : "Computer, memory and 24/7 jobs — free on your Vercel. Nothing to copy."}
-                  </p>
-                  {!connectStarted && (
-                    <ol className="cloud-steps" aria-label="Setup steps">
-                      <li><span>1</span>Deploy</li>
-                      <li><span>2</span>Open your Starfall</li>
-                      <li><span>3</span>Sign in</li>
-                    </ol>
-                  )}
-                  {connectVercelButton}
-                </section>
-              );
+
               const primaryServers = servers.filter((s) => s.id !== "upsy-mcp" && !isBuilderPreset(s));
               const builderServers = servers.filter((s) => s.id !== "upsy-mcp" && isBuilderPreset(s));
 
@@ -4671,9 +4762,9 @@ export default function App() {
                         <p className="settings-card-helper">
                           Header is filled for you — paste your key only, no OAuth needed.
                           Or sign in with OAuth below if this server offers it.
-                          {github?.user
+                          {accountSession?.user
                             ? " Saved encrypted on your server, never shown again."
-                            : " Sign in with GitHub to save it encrypted on your server."}
+                            : " Saved locally until connected to your Cloudflare home."}
                         </p>
                         <div className="settings-card-actions connector-actions">
                           {!isConnected ? (
@@ -4709,6 +4800,26 @@ export default function App() {
                                   Sign in with OAuth
                                 </Button>
                               )}
+                              {!catalogForServer(server) && server.id !== "upsy-mcp" && (
+                                <Button transition={gentleSpring}
+                                  type="button"
+                                  variant="destructive"
+                                  size="M"
+                                  customRadius={btnRadius}
+                                  className="btn-auto btn-tap"
+                                  style={BTN_M_STYLE}
+                                  onClick={() => {
+                                    invalidateConnectionAttempt(server.id);
+                                    void disconnectMcp(server.id);
+                                    updateServers((list) => list.filter((x) => x.id !== server.id));
+                                    removeConnectorFromServer(server.id);
+                                    setExpandedServerId((cur) => (cur === server.id ? null : cur));
+                                    log(`${server.name} removed.`, "mcp");
+                                  }}
+                                >
+                                  Remove
+                                </Button>
+                              )}
                             </>
                           ) : (
                             <>
@@ -4738,7 +4849,21 @@ export default function App() {
                                 onClick={() => {
                                   invalidateConnectionAttempt(server.id);
                                   void disconnectMcp(server.id);
-                                  updateServers((list) => list.filter((x) => x.id !== server.id));
+                                  const preset = catalogForServer(server);
+                                  if (preset) {
+                                    updateServers((list) => patchServer(list, server.id, {
+                                      status: "not-tested",
+                                      tools: [],
+                                      token: "",
+                                      headers: "",
+                                      serverSide: false,
+                                      paused: false,
+                                      route: undefined,
+                                      note: preset.helper,
+                                    }));
+                                  } else {
+                                    updateServers((list) => list.filter((x) => x.id !== server.id));
+                                  }
                                   if (server.id !== "upsy-mcp") removeConnectorFromServer(server.id);
                                   if (server.id === "upsy-mcp") {
                                     void fetch(UPSY_DISCONNECT_PATH,
@@ -4882,17 +5007,14 @@ export default function App() {
                           <div className="settings-card-head">
                             <h3 className="settings-card-title">Computer</h3>
                             <span className="settings-status-pill" role="status">
-                              {github?.owner ? "Ready" : "Not set up"}
+                              {accountSession?.owner ? "Ready" : "Local"}
                             </span>
                           </div>
                           <p className="settings-card-helper">
-                            {github?.owner
-                              ? `Your cloud computer and browser. ${computerStatus ? `${computerStatus.files} files, ${computerStatus.snapshots.length} snapshots.` : "Files stay between sessions."} Just ask.`
-                              : connectStarted
-                                ? "Almost done — open your new Starfall from Vercel and sign in."
-                                : "Free on your Vercel, with private storage included. Nothing to copy."}
+                            {accountSession?.owner
+                              ? `Your Cloudflare workspace. ${computerStatus ? `${computerStatus.files} files, ${computerStatus.snapshots.length} snapshots.` : "Files stay between sessions."} Just ask.`
+                              : "Persistent encrypted workspace on your Cloudflare home."}
                           </p>
-                          {!github?.owner && github?.deployOwn ? connectVercelButton : null}
                         </motion.section>
 
                         <motion.section layout="position" className="settings-card settings-disclosure" data-layout="position">
@@ -5218,7 +5340,7 @@ export default function App() {
                                         onClick={() => {
                                           void (async () => {
                                             const secret = await loadSyncSecret();
-                                            if (secret) await deleteCloudMemory(secret, { github: Boolean(github?.user) }).catch(() => {});
+                                            if (secret) await deleteCloudMemory(secret, { account: Boolean(accountSession?.user) }).catch(() => {});
                                             await removeSyncSecret();
                                             setHasSyncCode(false);
                                             const cur = memoryRef.current;
@@ -5797,14 +5919,14 @@ export default function App() {
                     <section className="settings-section" id="account" aria-labelledby="account-heading">
                       <h2 id="account-heading" className="sr-only">Account</h2>
                       <div className="settings-detail-stack">
-                        {github?.user ? (
+                        {accountSession?.user ? (
                           <>
                             <div className="account-profile">
                               {avatarUrl && (
                                 <span className="account-profile-avatar">
                                   <img
                                     src={avatarUrl}
-                                    alt={`${github.user.login} GitHub avatar`}
+                                    alt={`${accountSession.user.login} avatar`}
                                     width={44}
                                     height={44}
                                     referrerPolicy="no-referrer"
@@ -5812,31 +5934,29 @@ export default function App() {
                                 </span>
                               )}
                               <div className="account-profile-meta">
-                                <strong className="account-profile-name">{github.user.name || github.user.login}</strong>
-                                <span className="account-profile-handle">@{github.user.login}</span>
+                                <strong className="account-profile-name">{accountSession.user.name || accountSession.user.login}</strong>
+                                <span className="account-profile-handle">@{accountSession.user.login}</span>
                               </div>
                               <span className="pill account-status-pill">Signed in</span>
                             </div>
-                            {github.owner ? (
-                              <section className="settings-card" aria-label="Your Starfall cloud">
-                                <div className="settings-card-head">
-                                  <h3 className="settings-card-title">Your Starfall cloud</h3>
-                                  <span className="settings-status-pill" role="status">Ready</span>
-                                </div>
-                                <p className="settings-card-helper">
-                                  Computer, memory and 24/7 jobs are on.
-                                </p>
-                              </section>
-                            ) : cloudSetupCard}
+                            <section className="settings-card" aria-label="Your Starfall cloud">
+                              <div className="settings-card-head">
+                                <h3 className="settings-card-title">Your Starfall cloud</h3>
+                                <span className="settings-status-pill" role="status">Ready</span>
+                              </div>
+                              <p className="settings-card-helper">
+                                Memory, connectors and 24/7 jobs are on.
+                              </p>
+                            </section>
                             <div className="account-actions">
-                                <Button transition={gentleSpring} 
+                                <Button transition={gentleSpring}
                                   type="button"
                                   variant="secondary"
                                   size="M"
                                   customRadius={btnRadius}
                                   className="btn-tap account-action-btn"
                                   style={{ width: "100%", ...BTN_M_STYLE }}
-                                  onClick={() => void fetch("/api/auth/logout", { method: "POST" }).then(() => { setCachedGreeting(null); try { localStorage.removeItem(STORAGE_KEYS.greetingName); } catch { /* private mode */ } setGithub({ configured: true, user: null }); })}
+                                  onClick={() => void signOutAccount()}
                                 >
                                   <SignOut size={16} weight="regular" aria-hidden="true" />
                                   <span>Sign out</span>
@@ -5899,27 +6019,29 @@ export default function App() {
                               )}
                             </div>
                           </>
-                        ) : github?.configured ? (
-                          <>
-                            {cloudSetupCard}
-                            <Button transition={gentleSpring}
-                              type="button"
-                              variant="outline"
-                              size="M"
-                              customRadius={btnRadius}
-                              className="btn-tap"
-                              style={{ width: "100%", ...BTN_M_STYLE }}
-                              onClick={() => { window.location.assign("/api/auth/github"); }}
-                            >
-                              Owner? Sign in with GitHub
-                            </Button>
-                          </>
                         ) : (
                           <section className="settings-card">
-                            <h3 className="settings-card-title">This device</h3>
+                            <h3 className="settings-card-title">{accountSession?.configured ? "Sign in" : "This device"}</h3>
                             <p className="settings-card-helper">
-                              Sign-in is off here. Everything stays on this device.
+                              {accountSession?.configured
+                                ? "Sign in with Cloudflare to sync memory, connectors, and 24/7 schedules to your cloud home."
+                                : "Everything stays on this device until Cloudflare OAuth is configured for your home."}
                             </p>
+                            {accountSession?.configured && (
+                              <div className="settings-actions">
+                                <Button transition={gentleSpring}
+                                  type="button"
+                                  variant="primary"
+                                  size="M"
+                                  customRadius={btnRadius}
+                                  className="btn-tap"
+                                  style={BTN_M_STYLE}
+                                  onClick={() => window.location.assign("/api/auth/cloudflare")}
+                                >
+                                  Sign in with Cloudflare
+                                </Button>
+                              </div>
+                            )}
                           </section>
                         )}
 
@@ -5942,9 +6064,9 @@ export default function App() {
                                 }}
                               />
                             </div>
-                            {github?.user && !github.user.name && !preferredName.trim() && (
+                            {accountSession?.user && !accountSession.user.name && !preferredName.trim() && (
                               <p className="settings-card-helper">
-                                Your GitHub profile has no name set. Add your name above for Hello.
+                                Add your name above for Hello.
                               </p>
                             )}
                           </section>

@@ -428,9 +428,11 @@ export const getShadeCssVars = (resolved: ShadeResolvedTheme = "dark"): Record<s
     "--shade-body-m-size": px(Type.Readable.Body.M.fontSize),
     "--shade-body-m-lh": Type.Readable.Body.M.lineHeight,
     "--shade-body-m-weight": String(Type.Readable.Body.M.fontWeight),
+    "--shade-body-m-ls": Type.Readable.Body.M.letterSpacing,
     "--shade-body-s-size": px(Type.Readable.Body.S.fontSize),
     "--shade-body-s-lh": Type.Readable.Body.S.lineHeight,
     "--shade-body-s-weight": String(Type.Readable.Body.S.fontWeight),
+    "--shade-body-s-ls": Type.Readable.Body.S.letterSpacing,
 
     "--shade-label-l-size": px(Type.Readable.Label.L.fontSize),
     "--shade-label-l-lh": Type.Readable.Label.L.lineHeight,

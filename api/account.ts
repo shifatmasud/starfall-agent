@@ -22,7 +22,7 @@ async function handler(req: Request): Promise<Response> {
   const origin = req.headers.get("origin");
   if (origin && origin !== url.origin) return json({ error: "same-origin only" }, 403);
   const user = await readSession(req);
-  if (!user) return json({ error: "sign in with GitHub first" }, 401);
+  if (!user) return json({ error: "sign in first" }, 401);
   if (!storeConfigured()) {
     return json({ error: "cloud account store is not connected yet" }, 503);
   }

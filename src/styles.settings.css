@@ -426,34 +426,18 @@
 
 .settings-input::placeholder { font-family: var(--shade-font-readable); }
 
-/* Connect Vercel: three quiet steps, space + contrast only. */
-.cloud-steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--shade-space-s) var(--shade-space-l);
-  font-size: var(--shade-body-m-size);
-  line-height: var(--shade-body-m-lh);
-  color: var(--shade-base-content-1);
-}
-.cloud-steps li {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--shade-space-s);
-}
-.cloud-steps li span {
-  color: var(--shade-base-content-2);
-  font-weight: var(--shade-label-m-weight);
-}
-
 /* Prefilled Authorization: Bearer header label beside the key field. */
+.settings-input-row:has(> .mono) {
+  flex-wrap: wrap;
+}
+.settings-input-row:has(> .mono) .settings-input {
+  min-width: 180px;
+}
 .settings-input-row .mono {
   align-self: center;
   flex: none;
   color: var(--shade-base-content-2);
-  font-size: var(--shade-body-s-size, var(--shade-body-m-size));
+  font-size: var(--shade-body-s-size);
   white-space: nowrap;
 }
 textarea.settings-input {

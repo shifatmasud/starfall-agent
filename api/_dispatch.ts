@@ -100,8 +100,9 @@ async function discoverNestedServer(
   const cache = (profile as CloudProfile & {
     nestedCache?: { at: number; catalog: string; tools: NestedCacheTool[] };
   }).nestedCache;
-  let catalogText = cache && Date.now() - cache.at < 10 * 60_000 ? cache.catalog : "";
-  let tools: NestedCacheTool[] = cache?.tools ?? [];
+  const cacheFresh = Boolean(cache && Date.now() - cache.at < 10 * 60_000);
+  let catalogText = cacheFresh ? cache!.catalog : "";
+  let tools: NestedCacheTool[] = cacheFresh ? (cache!.tools ?? []) : [];
   let changed = false;
   try {
     if (!catalogText) {

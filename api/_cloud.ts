@@ -76,7 +76,7 @@ export const VAULT_RE = /^[a-f0-9]{32,64}$/;
 
 export async function resolveVault(req: Request): Promise<{ vault: string; auth: string; sub?: string; login?: string } | null> {
   const url = new URL(req.url);
-  if (url.searchParams.get("mode") === "github") {
+  if (url.searchParams.get("mode") === "account") {
     const user = await readSession(req);
     if (!user) return null;
     return {

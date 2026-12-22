@@ -56,11 +56,11 @@ html {
      even shorter) — so it reads calm in the eyes, while the native
      drag target and scroll position behavior stay exact. Shorter
      native thumbs simply paint in full. */
-  --shade-scrollbar-thumb-current: var(--shade-scrollbar-thumb);
+  --scrollbar-thumb-current: var(--shade-scrollbar-thumb);
   background: linear-gradient(
     to bottom,
     transparent 0 calc(50% - var(--shade-space-4xl)),
-    var(--shade-scrollbar-thumb-current)
+    var(--scrollbar-thumb-current)
       calc(50% - var(--shade-space-4xl))
       calc(50% + var(--shade-space-4xl)),
     transparent calc(50% + var(--shade-space-4xl)) 100%
@@ -68,10 +68,10 @@ html {
   border-radius: var(--shade-radius-full);
 }
 *::-webkit-scrollbar-thumb:hover {
-  --shade-scrollbar-thumb-current: var(--shade-scrollbar-thumb-hover);
+  --scrollbar-thumb-current: var(--shade-scrollbar-thumb-hover);
 }
 *::-webkit-scrollbar-thumb:active {
-  --shade-scrollbar-thumb-current: var(--shade-scrollbar-thumb-active);
+  --scrollbar-thumb-current: var(--shade-scrollbar-thumb-active);
 }
 html, body, #root {
   height: 100%;
@@ -821,13 +821,11 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
   background: var(--shade-base-surface-3);
 }
 
-/* Inline confirmation for risky actions */
+/* Inline MCP consent card for risky client & server actions */
 .confirm-bar {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--shade-space-m);
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: var(--shade-space-s);
   /* Outer Radius XL, inset Space M: inner = XL - M (concentric). */
   padding: var(--shade-space-m);
   margin: 0 var(--shade-space-xs);
@@ -836,6 +834,74 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
   border: none;
   font-size: var(--shade-body-m-size);
   line-height: var(--shade-body-m-lh);
+  color: var(--shade-base-content-1);
+}
+.confirm-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--shade-space-s);
+  flex-wrap: wrap;
+}
+.confirm-bar-title {
+  display: flex;
+  align-items: center;
+  gap: var(--shade-space-s);
+  flex-wrap: wrap;
+  font-size: var(--shade-body-m-size);
+  line-height: var(--shade-body-m-lh);
+}
+.confirm-bar-scope {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--shade-space-xs) var(--shade-space-s);
+  border-radius: var(--shade-radius-full);
+  background: var(--shade-base-surface-3);
+  color: var(--shade-base-content-1);
+  font-size: var(--shade-label-s-size);
+  line-height: var(--shade-label-s-lh);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.confirm-bar-scope.is-delete {
+  background: var(--shade-error-surface-1);
+  color: var(--shade-error-content-1);
+}
+.confirm-bar-why {
+  margin: 0;
+  color: var(--shade-base-content-2);
+  font-size: var(--shade-body-s-size);
+  line-height: var(--shade-body-s-lh);
+}
+.confirm-bar-args {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--shade-space-xs);
+}
+.confirm-bar-arg {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--shade-space-xs);
+  padding: var(--shade-space-xs) var(--shade-space-s);
+  border-radius: var(--shade-radius-m);
+  background: var(--shade-base-surface-1);
+  color: var(--shade-base-content-2);
+  font-size: var(--shade-body-s-size);
+  line-height: var(--shade-body-s-lh);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.confirm-bar-arg strong {
+  color: var(--shade-base-content-1);
+  font-weight: 500;
+}
+.confirm-bar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--shade-space-s);
+  flex-wrap: wrap;
 }
 
 /* ---- Fixed-slot optically trimmed pill composer (RCA-01, RCA-02, RCA-03, RCA-04) ---- */

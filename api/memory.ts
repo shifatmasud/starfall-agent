@@ -76,10 +76,10 @@ async function handler(req: Request): Promise<Response> {
   // project, so only the deployment owner may write. Others may read
   // or delete a vault they already have, never create new storage.
   if (req.method !== "GET" && req.method !== "DELETE"
-    && url.searchParams.get("mode") !== "github") return ownerOnlyResponse();
-  if (url.searchParams.get("mode") === "github") {
+    && url.searchParams.get("mode") !== "account") return ownerOnlyResponse();
+  if (url.searchParams.get("mode") === "account") {
     const user = await readSession(req);
-    if (!user) return json({ error: "sign in with GitHub first" }, 401);
+    if (!user) return json({ error: "sign in first" }, 401);
     if (!isDeploymentOwner(user) && req.method !== "GET" && req.method !== "DELETE") {
       return ownerOnlyResponse();
     }
