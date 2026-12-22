@@ -245,7 +245,7 @@ export function SettingsView({
         <HoverLayerGroup className="settings-groups settings-scroll">
           <motion.section layout="position" className="settings-group" aria-labelledby="sg-connections">
             <h3 id="sg-connections" className="settings-group-heading">Connections</h3>
-            <HoverPillRows as="ul" className="settings-row-list">
+            <HoverPillRows as="ul" scrubBlocksScroll className="settings-row-list">
               <motion.li layout="position" className="settings-row-item">
                 <button
                   ref={(el) => { rowRefs.current.connectors = el; }}
@@ -291,7 +291,7 @@ export function SettingsView({
 
           <motion.section layout="position" className="settings-group" aria-labelledby="sg-preferences">
             <h3 id="sg-preferences" className="settings-group-heading">Preferences</h3>
-            <HoverPillRows as="ul" className="settings-row-list">
+            <HoverPillRows as="ul" scrubBlocksScroll className="settings-row-list">
               <motion.li layout="position" className="settings-row-item">
                 <button
                   ref={(el) => { rowRefs.current.memory = el; }}
@@ -337,7 +337,7 @@ export function SettingsView({
 
           <motion.section layout="position" className="settings-group" aria-labelledby="sg-account">
             <h3 id="sg-account" className="settings-group-heading">Account & App</h3>
-            <HoverPillRows as="ul" className="settings-row-list">
+            <HoverPillRows as="ul" scrubBlocksScroll className="settings-row-list">
               <motion.li layout="position" className="settings-row-item">
                 <button
                   ref={(el) => { rowRefs.current.key = el; }}

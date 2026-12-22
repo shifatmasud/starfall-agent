@@ -212,7 +212,7 @@ export const HoverLayerGroup: React.FC<{
   if (shared) return <div className={className} style={{ position: 'relative' }}>{children}</div>;
   return (
     <div ref={containerRef as React.RefObject<HTMLDivElement>} className={className}
-      style={{ position: 'relative' }} onPointerLeave={handlers.onPointerLeave} onScrollCapture={handlers.onScrollCapture}>
+      style={{ position: 'relative' }} {...handlers}>
       <HoverLayerContext.Provider value={{ layer: null, handlers }}>
         {layer}
         {children}
@@ -226,14 +226,13 @@ export const HoverPillRows: React.FC<HoverPillRowsProps> = ({
 }) => {
   const shared = useContext(HoverLayerContext);
   const own = useHoverLayer(pillRadius);
-  const active = shared ?? own;
   return React.createElement(
     as,
     {
       ref: shared ? undefined : own.containerRef,
       className, role, 'aria-label': ariaLabel,
       style: { position: 'relative' as const, ...(scrubBlocksScroll ? { touchAction: 'none' as const } : {}) },
-      ...active.handlers,
+      ...(shared ? {} : own.handlers),
     },
     <>
       {shared ? null : own.layer}

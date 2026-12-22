@@ -285,5 +285,10 @@ check("settings single StateLayer moves across every grouped list", () => {
   assert.match(settingsView, /<HoverLayerGroup className="settings-groups settings-scroll">/, "settings groups not under one layer");
   assert.equal((settingsView.match(/<HoverLayerGroup/g) ?? []).length, 1, "exactly one settings layer");
   assert.match(hoverRows, /relatedTarget/, "leaving one group for another must not shrink/retrigger");
+  // Phone: vertical drag must scrub, not scroll-steal (pointercancel).
+  assert.equal((settingsView.match(/scrubBlocksScroll/g) ?? []).length, 3, "settings lists must block scroll while scrubbing on phone");
+  // Group container owns handlers once; shared lists must not double-fire.
+  assert.match(hoverRows, /\.\.\.handlers/, "group must own scrub handlers");
+  assert.match(hoverRows, /shared \? \{\} : own\.handlers/, "shared lists double-fire handlers");
 });
 console.log(`visual-behavior: ${n} checks passed`);
