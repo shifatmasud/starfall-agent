@@ -27,6 +27,7 @@ import {
   snapshotComputer, validateBrowserUrl, writeComputerFile,
   type ComputerWorkspace,
 } from "../server/computer.js";
+import sandbox from "./_sandbox.js";
 
 const WORKDIR = "/tmp/starfall-workspace";
 const PROFILE_DIR = "/tmp/starfall-browser-profile";
@@ -415,4 +416,13 @@ async function handler(req: Request): Promise<Response> {
   }
 }
 
-export default { fetch: handler };
+// /api/sandbox rewrites here (?__route=sandbox): the code runner and the
+// computer share one Sandbox function; Hobby allows 12 functions max.
+async function routed(req: Request): Promise<Response> {
+  if (new URL(req.url).searchParams.get("__route") === "sandbox") {
+    return sandbox.fetch(req);
+  }
+  return handler(req);
+}
+
+export default { fetch: routed };
