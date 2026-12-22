@@ -116,6 +116,12 @@ export function SettingsView({
   const [upsyStatus, setUpsyStatus] = useState<UpsyStatus>(upsyConnected ? "connected" : "not_connected");
   const [lastAction, setLastAction] = useState<"connect" | "test" | "disconnect" | null>(null);
   useEffect(() => {
+    setUpsyStatus((prev) => {
+      if (prev === "connecting" || prev === "disconnecting") return prev;
+      return upsyConnected ? "connected" : "not_connected";
+    });
+  }, [upsyConnected]);
+  useEffect(() => {
     if (detail !== "upsy") return;
     void fetch(UPSY_STATUS_PATH, { credentials: "same-origin" })
       .then((r) => (r.ok ? r.json() : null))
@@ -447,7 +453,11 @@ export function SettingsView({
               one Connect. No client token, no second step. */}
           <motion.section layout="position" className="settings-card">
             {(() => {
-              const state = upsyState(upsyStatus === "connected");
+              const testingOrDisconnecting =
+                (upsyStatus === "connecting" && lastAction === "test")
+                || upsyStatus === "disconnecting";
+              const isConnectedView = upsyStatus === "connected" || testingOrDisconnecting;
+              const state = upsyState(isConnectedView);
               const busy = upsyStatus === "connecting" || upsyStatus === "disconnecting";
               const pill = busy || upsyStatus === "error" ? upsySummary : state.pill;
               return (
@@ -455,7 +465,7 @@ export function SettingsView({
                   <div className="settings-card-head">
                     <h3 className="settings-card-title">Upsy</h3>
                     <span
-                      className={`settings-status-pill ${state.pill === "Connected" ? "is-connected" : `is-${upsyStatus}`}`}
+                      className={`settings-status-pill ${state.pill === "Connected" && !busy ? "is-connected" : `is-${upsyStatus}`}`}
                       role="status"
                       aria-live="polite"
                     >
@@ -485,25 +495,29 @@ export function SettingsView({
                       </span>
                     </Button>
                   )}
-                  {upsyStatus === "connected" && (
+                  {isConnectedView && (
                     <div className="settings-card-actions">
                       <Button transition={gentleSpring}
                         type="button"
                         variant="secondary"
                         size="M"
                         customRadius={shadeTokens.Radius.L}
+                        disabled={busy}
                         onClick={() => void handleTestConnection()}
                       >
-                        Test connection
+                        {upsyStatus === "connecting" && lastAction === "test"
+                          ? "Testing…"
+                          : "Test connection"}
                       </Button>
                       <Button transition={gentleSpring}
                         type="button"
                         variant="destructive"
                         size="M"
                         customRadius={shadeTokens.Radius.L}
+                        disabled={busy}
                         onClick={() => void handleDisconnectUpsy()}
                       >
-                        Disconnect
+                        {upsyStatus === "disconnecting" ? "Disconnecting…" : "Disconnect"}
                       </Button>
                     </div>
                   )}
