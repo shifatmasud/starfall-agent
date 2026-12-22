@@ -20,6 +20,7 @@ import { freshUpsyAccess, migrateUpsy } from "../_upsy.js";
 import { isOwnerProfile } from "../_owner.js";
 import { readAccount } from "../_account.js";
 import { assembleMemoryFirstContext } from "../_context-assembly.js";
+import { storeConfigured } from "../_store.js";
 
 /* ---- auth: Vercel cron secret OR GitHub Actions OIDC ---- */
 async function verifyGithubOidc(token: string): Promise<boolean> {
@@ -147,7 +148,7 @@ async function runSchedule(
 
 async function handler(req: Request): Promise<Response> {
   if (!(await authorized(req))) return json({ error: "unauthorized" }, 401);
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return json({ error: "cloud store not connected" }, 503);
+  if (!storeConfigured()) return json({ error: "cloud store not connected" }, 503);
   const now = Date.now();
   const profiles = await listProfiles();
   let due = 0; let ran = 0; const notes: string[] = [];
