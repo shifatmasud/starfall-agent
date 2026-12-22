@@ -1,7 +1,7 @@
 // Starfall scheduling — time/day/date + event triggers, humane and honest.
 //
 // Execution reality (said plainly in UI): 24/7 scheduling is ON by
-// default for every GitHub account. The Vercel executor runs due
+// default for every Cloudflare account. The Cloudflare executor runs due
 // time/date + event schedules every ~5 minutes even when the PWA/phone
 // is closed and pushes a notification; a closed browser cannot speak.
 // Local timers also run while open. Quiet hours 21:30–06:30, risky

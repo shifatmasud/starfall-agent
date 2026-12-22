@@ -38,6 +38,7 @@ export function buildProposeDeclaration(capabilitySummary = ""): FunctionDeclara
         intent: { type: "STRING", description: "The person's exact words / clear action text." },
         suggested_tool: { type: "STRING", description: "Obvious MCP/internal tool name when clear." },
         args_json: { type: "STRING", description: "JSON object string with only values the person said, e.g. {\"url\":\"https://google.com\"}, {\"section\":\"memory\"}, {\"theme\":\"dark\"}. Never secrets/keys/codes." },
+        confirmed: { type: "BOOLEAN", description: "True only after the person said yes to a confirmation question for this exact action." },
         kind: { type: "STRING", description: "Optional memory kind: profile, preference, routine, person, place, episode, correction." },
       },
       required: ["intent"],
@@ -76,7 +77,7 @@ export function buildCapabilitySummary(candidates: LiveToolCandidate[]): string 
   const more = groups.size > 14 ? `, +${groups.size - 14} more` : "";
   return (`${listed || "no connector tools yet"}${more}. ` +
     "Use propose_action for custom MCP and Upsy app tools; " +
-    "discovery expands nested apps and returns the chosen schema.").slice(0, 700);
+    "discovery expands nested apps and executes in one step.").slice(0, 700);
 }
 
 /** Obvious, frequent, mostly read-only tools Live may call natively.

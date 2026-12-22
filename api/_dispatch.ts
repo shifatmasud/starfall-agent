@@ -19,6 +19,10 @@ import {
 } from "./_upsy-apps.js";
 import { candidateId } from "./_tool-candidates.js";
 import { mapPool } from "./_pool.js";
+import { sanitizeOutputs, type OutputPart } from "./_output.js";
+import {
+  compactResultText, forgetRoute, learnRoute, lookupRoute,
+} from "./_harness.js";
 import type { CloudProfile, CloudServer } from "./_cloud.js";
 const UPSY_SERVER_ID = "upsy"; // api/_upsy.ts canonical id
 
@@ -39,16 +43,25 @@ export type ServerCall = (
   server: CloudServer,
   tool: string,
   args: Record<string, unknown>,
-) => Promise<string>;
+) => Promise<string | { text: string; outputs?: unknown }>;
 
 export interface ServerDispatchResult {
   kind: "done" | "clarify" | "none" | "needs_confirmation" | "error";
   tool?: string;
   serverName?: string;
   result?: string;
+  outputs?: OutputPart[];
   question?: string;
   /** Profile changed (nested cache) — caller persists. */
   changed?: boolean;
+}
+
+async function callText(
+  call: ServerCall, server: CloudServer, tool: string,
+  args: Record<string, unknown>,
+): Promise<string> {
+  const out = await call(server, tool, args);
+  return typeof out === "string" ? out : out.text;
 }
 
 const RISKY = /\b(send|delete|pay|buy|transfer|post|publish|remove)\b/i;
@@ -100,13 +113,12 @@ async function discoverNestedServer(
   const cache = (profile as CloudProfile & {
     nestedCache?: { at: number; catalog: string; tools: NestedCacheTool[] };
   }).nestedCache;
-  const cacheFresh = Boolean(cache && Date.now() - cache.at < 10 * 60_000);
-  let catalogText = cacheFresh ? cache!.catalog : "";
-  let tools: NestedCacheTool[] = cacheFresh ? (cache!.tools ?? []) : [];
+  let catalogText = cache && Date.now() - cache.at < 10 * 60_000 ? cache.catalog : "";
+  let tools: NestedCacheTool[] = cache?.tools ?? [];
   let changed = false;
   try {
     if (!catalogText) {
-      catalogText = await call(upsy, "app_tools", {});
+      catalogText = await callText(call, upsy, "app_tools", {});
       changed = true;
     }
     const apps = parseUpsyApps(catalogText);
@@ -116,7 +128,7 @@ async function discoverNestedServer(
     if (missing.length) {
       const batches = await mapPool(missing, 4, async (app) => {
         try {
-          const detailed = await call(upsy, "app_tools", { app: app.id });
+          const detailed = await callText(call, upsy, "app_tools", { app: app.id });
           return parseNestedTools(detailed).map((t) => ({
             app: app.id, appName: app.name, name: t.name,
             description: t.description, inputSchema: t.inputSchema,
@@ -171,6 +183,37 @@ async function routeServerCandidate(
   changed: boolean;
 }> {
   const known = candidatesFromProfile(profile);
+  // Learned route (harness pattern): a repeat command that already
+  // succeeded skips nested discovery — the slowest decision step.
+  // Safety gates after routing are unchanged; stale entries expire
+  // in 7 days and are forgotten on execution error.
+  const learned = lookupRoute(profile.routeCache, text);
+  if (learned && (!suggestedTool || suggestedTool === learned.tool
+    || suggestedTool === learned.id)) {
+    const direct = known.find((c) => c.id === learned.id);
+    const upsy = profile.servers.find(
+      (s) => s.id === UPSY_SERVER_ID && !s.paused);
+    const candidate: ServerCandidate | undefined = direct
+      ?? (learned.nested && upsy ? {
+        id: learned.id,
+        serverId: upsy.id,
+        serverName: learned.serverName,
+        tool: learned.tool,
+        description: learned.description ?? "",
+        inputSchema: learned.inputSchema,
+        destructive: nestedDestructive(learned.tool),
+        scope: "read",
+        server: upsy,
+        nested: learned.nested,
+      } : undefined);
+    if (candidate) {
+      const winner = { tool: candidate, score: 99, card: "" };
+      return {
+        route: { kind: "clear", ranked: [winner], winner, margin: 99 },
+        changed: false,
+      };
+    }
+  }
   let route = assessRoute(known, text, suggestedTool);
   const nestedSignal = isPhoneIntent(text, suggestedTool)
     || /\b(upsy|github|gmail|slack|telegram|linkedin|notion|vercel|supabase|neon|google drive|google calendar|custom tool|connected app)\b/i
@@ -235,8 +278,10 @@ export async function routeAndExecuteServer(
     contextText?: string;
   },
 ): Promise<ServerDispatchResult> {
-  const { route, changed } = await routeServerCandidate(
+  const routed = await routeServerCandidate(
     profile, text, opts.call, opts.suggestedTool);
+  const { route } = routed;
+  let { changed } = routed;
   if (route.kind === "none") return { kind: "none", changed };
   if (route.kind === "ambiguous") {
     const options = route.ranked.filter((x) => x.score >= 9).slice(0, 3)
@@ -279,17 +324,34 @@ export async function routeAndExecuteServer(
     const args = candidate.nested
       ? { app: candidate.nested.app, tool: candidate.tool, arguments: plan.args }
       : plan.args;
-    const result = await opts.call(
+    const raw = await opts.call(
       candidate.server,
       candidate.nested ? "app_call" : candidate.tool,
       args,
     );
+    const result = typeof raw === "string" ? raw : raw.text;
+    const outputs = typeof raw === "string" ? [] : sanitizeOutputs(raw.outputs);
+    // Learn only proven routes: clear winner + successful execution.
+    profile.routeCache = learnRoute(profile.routeCache, text, {
+      id: candidate.id, tool: candidate.tool,
+      serverId: candidate.serverId, serverName: candidate.serverName,
+      description: candidate.description,
+      inputSchema: candidate.inputSchema,
+      ...(candidate.nested ? { nested: candidate.nested } : {}),
+    });
+    changed = true;
     return {
       kind: "done", tool: candidate.tool,
       serverName: candidate.serverName,
-      result: String(result).slice(0, 2000), changed,
+      result: compactResultText(String(result), 2000),
+      ...(outputs.length ? { outputs } : {}),
+      changed,
     };
   } catch (err) {
+    // A learned route that fails is forgotten, never retried blindly.
+    const before = profile.routeCache?.length ?? 0;
+    profile.routeCache = forgetRoute(profile.routeCache, text);
+    if ((profile.routeCache?.length ?? 0) !== before) changed = true;
     return {
       kind: "error", tool: candidate.tool,
       serverName: candidate.serverName,

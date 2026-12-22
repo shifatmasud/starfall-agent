@@ -6,7 +6,7 @@ import { easeOutBack, easeInBack } from "../motion";
 const MORPH_EASE_IN = easeOutBack; // appear
 const MORPH_EASE_OUT = easeInBack; // departure
 const MORPH_IN_S = shadeTokens.Time["2x"] / 1000;
-const MORPH_OUT_S = shadeTokens.Time.Subtle[1] / 1000;
+const MORPH_OUT_S = shadeTokens.Time["2x"] / 1000;
 
 export interface MorphIconProps {
   /** Unique key identifying the current icon state; changing it triggers a morph. */

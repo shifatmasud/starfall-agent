@@ -96,6 +96,16 @@ export function isHomepageStatusSurface(state: {
  * idle is "" — no popup, because Ready is the absence of status.
  * Off the homepage it is always "" — chat/Settings stay clean.
  */
+/** Libraries.dev Thinking Orbs state for ongoing home status only. */
+export type HomeStatusOrbState = "working" | "connecting" | "listening";
+export function homeStatusOrbState(text: string): HomeStatusOrbState | null {
+  const t = text.trim();
+  if (/^working\b/i.test(t)) return "working";
+  if (/^connecting\b/i.test(t) || /^still connecting\b/i.test(t)) return "connecting";
+  if (/^listening\b/i.test(t)) return "listening";
+  return null;
+}
+
 export function homeStatusText(state: {
   onHomepage: boolean;
   listening: boolean;

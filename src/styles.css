@@ -4,7 +4,7 @@
    Ultra peaceful quiet UI (Shifat 2026-12-21): space & contrast are the layout
    tools — container colors/borders/dividers deleted wherever spacing + type
    contrast can group instead. Remaining 1px custom borders: focus rings only
-   (a11y) via getOutline1px/getBorder1px; control fills identify inputs/composer.
+   (a11y) via getOutline2px/getBorder1px; control fills identify inputs/composer.
    Zero idle drop shadows (deliberate override per Shifat standing rule). */
 
 *, *::before, *::after {
@@ -12,6 +12,9 @@
   /* No browser tap flash anywhere (Shifat 2026-12-21): press feedback
      comes from Shade-DS state layers / glow only. */
   -webkit-tap-highlight-color: transparent;
+  /* Exact Shade-DS Theme.tsx Inter features */
+  -webkit-font-feature-settings: "cv01" 1, "cv02" 1, "cv03" 1, "cv04" 1, "cv05" 1, "cv06" 1, "cv11" 1, "cv12" 1, "cv13" 1 !important;
+  font-feature-settings: "cv01" 1, "cv02" 1, "cv03" 1, "cv04" 1, "cv05" 1, "cv06" 1, "cv11" 1, "cv12" 1, "cv13" 1 !important;
 }
 /* Layout tokens (--z-*, --page-gutter) are injected from src/theme.ts
    getShadeCssVars — single token source, no hand-declared :root values. */
@@ -111,7 +114,7 @@ input, textarea, select, [contenteditable="true"] {
 }
 input, textarea, select { font-size: inherit; line-height: inherit; }
 :where(:not(.shade-btn)):focus-visible {
-  outline: var(--shade-outline-1px-focus);
+  outline: var(--shade-outline-2px-focus);
   outline-offset: var(--shade-outline-offset);
 }
 
@@ -130,6 +133,10 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
 /* ---- Layout-only helpers for Shade-DS Button ---- */
 .btn-auto { width: auto; flex: none; }
 .btn-tap { min-height: var(--shade-height-m); }
+/* Button icons never flex-shrink: inner content is a width:100% flex row,
+   so a wide label (Forget) crushed the 16px trash svg to ~5px while the
+   pencil survived — exact icon alignment RCA 2026-12-22. */
+button[data-success] svg { flex: none; display: block; }
 .btn-m-label {
   font-size: var(--shade-label-l-size);
   line-height: var(--shade-label-l-lh);
@@ -337,7 +344,7 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
   border-radius: var(--shade-radius-l);
   color: var(--shade-base-content-2);
 }
-.rail-chat-row:hover { background: var(--shade-base-surface-2); }
+
 .rail-chat-row.is-active {
   background: var(--shade-base-surface-2);
   color: var(--shade-base-content-1);
@@ -424,9 +431,9 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
   font-weight: var(--shade-label-l-weight);
   letter-spacing: var(--shade-label-l-ls);
   text-align: left;
-  transition: background var(--shade-time-1x) ease, color var(--shade-time-1x) ease;
+  transition: background var(--shade-time-3x) ease, color var(--shade-time-3x) ease;
 }
-.rail-item:hover { background: var(--shade-base-surface-2); color: var(--shade-base-content-1); }
+.rail-item:hover { color: var(--shade-base-content-1); }
 .rail-item.active { background: transparent; color: var(--shade-base-content-1); }
 .rail-item.active:hover { background: transparent; }
 .rail-active-bg {
@@ -536,19 +543,32 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
 }
 
 /* ---- Starfall straight-edge 4-point star logo (rail/panel only) ---- */
-.logo { display: inline-flex; align-items: center; gap: var(--shade-space-m); min-width: 0; }
+/* Lockup law (Shifat 2026-12-22): logo 1.5 : text 1. Text box trimmed
+   vertically to cap-height top + baseline bottom; star and trimmed text
+   center-center. em-based so the lockup scales at any size: Inter cap
+   height = 0.7275em, visible star = 1.5 x cap = 1.091em, SVG path inset
+   8% per side (visible = 0.84 x box) => box 1.3em. Visible clear space
+   star tip -> S = 0.5 x cap (~0.36em) after path inset + S sidebearing. */
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2em;
+  min-width: 0;
+  font-size: var(--shade-label-l-size);
+}
 .brand-star {
   display: block;
   flex: none;
-  width: 23px;
-  height: 23px;
+  width: 1.3em;
+  height: 1.3em;
   color: var(--shade-base-content-1);
-  /* Optical offset measured from 3x screenshot:
-     with translate(-1px, 0.5px), star center_y was 31.50 CSS px vs text cap
-     center_y 31.83 CSS px (star 0.33px high).
-     Adjust Y from 0.5px to 0.8px so centers align (31.80 vs 31.83 CSS px);
-     keep X -1px for nav icon column alignment. */
-  transform: translate(-1px, 0.8px);
+  /* Fallback where text-box-trim is unsupported: flex centers on the
+     20px line box, whose center sits above cap center; nudge down to
+     cap center. Removed under @supports below (true center-center). */
+  transform: translateY(0.09em);
+}
+@supports (text-box-trim: trim-both) {
+  .brand-star { transform: none; }
 }
 
 /* ---- Frameless header ---- */
@@ -580,11 +600,13 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
 }
 .brand-name {
   margin: 0;
-  display: inline-flex;
-  align-items: center;
-  font-size: var(--shade-title-m-size);
-  line-height: var(--shade-title-m-lh);
-  font-weight: var(--shade-title-m-weight);
+  font-size: var(--shade-label-l-size);
+  line-height: var(--shade-label-l-lh);
+  letter-spacing: var(--shade-label-l-ls);
+  /* Trim vertical text box to cap top + baseline (lockup law above). */
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+  font-weight: var(--shade-label-l-weight);
   color: var(--shade-base-content-1);
   white-space: nowrap;
   overflow: hidden;
@@ -637,6 +659,11 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
   pointer-events: auto;
   padding: var(--shade-space-xs) var(--shade-space-xs) var(--shade-space-xs) var(--shade-space-m);
   text-align: left;
+}
+.toast-orb {
+  flex: none;
+  width: calc(var(--shade-space-l) + var(--shade-space-xs));
+  height: calc(var(--shade-space-l) + var(--shade-space-xs));
 }
 .toast-text {
   min-width: 0;
@@ -821,11 +848,13 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
   background: var(--shade-base-surface-3);
 }
 
-/* Inline MCP consent card for risky client & server actions */
+/* Inline confirmation for risky actions */
 .confirm-bar {
   display: flex;
-  flex-direction: column;
-  gap: var(--shade-space-s);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--shade-space-m);
+  flex-wrap: wrap;
   /* Outer Radius XL, inset Space M: inner = XL - M (concentric). */
   padding: var(--shade-space-m);
   margin: 0 var(--shade-space-xs);
@@ -834,74 +863,101 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
   border: none;
   font-size: var(--shade-body-m-size);
   line-height: var(--shade-body-m-lh);
+}
+
+/* Generative UI card (A2UI pattern): model describes, Shade-DS draws.
+   Surface + space + type tokens only; no border, no shadow, calm. */
+.genui-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shade-space-s);
+  width: min(100%, 500px);
+  margin-top: var(--shade-space-s);
+  padding: var(--shade-space-m);
+  border-radius: var(--shade-radius-xl);
+  background: var(--shade-base-surface-2);
   color: var(--shade-base-content-1);
 }
-.confirm-bar-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--shade-space-s);
-  flex-wrap: wrap;
+.genui-title {
+  font-size: var(--shade-label-l-size);
+  line-height: var(--shade-label-l-lh);
+  font-weight: var(--shade-label-l-weight);
+  letter-spacing: var(--shade-label-l-ls);
+  text-wrap: balance;
 }
-.confirm-bar-title {
+.genui-body {
+  font-size: var(--shade-body-m-size);
+  line-height: var(--shade-body-m-lh);
+  font-weight: var(--shade-body-m-weight);
+  letter-spacing: var(--shade-body-m-ls);
+  color: var(--shade-base-content-2);
+  text-wrap: pretty;
+}
+.genui-items {
   display: flex;
-  align-items: center;
-  gap: var(--shade-space-s);
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: var(--shade-space-xs);
+  margin: 0;
+}
+.genui-item {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--shade-space-m);
   font-size: var(--shade-body-m-size);
   line-height: var(--shade-body-m-lh);
 }
-.confirm-bar-scope {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--shade-space-xs) var(--shade-space-s);
-  border-radius: var(--shade-radius-full);
-  background: var(--shade-base-surface-3);
-  color: var(--shade-base-content-1);
-  font-size: var(--shade-label-s-size);
-  line-height: var(--shade-label-s-lh);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.confirm-bar-scope.is-delete {
-  background: var(--shade-error-surface-1);
-  color: var(--shade-error-content-1);
-}
-.confirm-bar-why {
-  margin: 0;
-  color: var(--shade-base-content-2);
-  font-size: var(--shade-body-s-size);
-  line-height: var(--shade-body-s-lh);
-}
-.confirm-bar-args {
+.genui-item dt { color: var(--shade-base-content-2); }
+.genui-item dd { margin: 0; font-weight: var(--shade-label-l-weight); text-align: right; }
+.genui-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--shade-space-xs);
-}
-.confirm-bar-arg {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--shade-space-xs);
-  padding: var(--shade-space-xs) var(--shade-space-s);
-  border-radius: var(--shade-radius-m);
-  background: var(--shade-base-surface-1);
-  color: var(--shade-base-content-2);
-  font-size: var(--shade-body-s-size);
-  line-height: var(--shade-body-s-lh);
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-.confirm-bar-arg strong {
-  color: var(--shade-base-content-1);
-  font-weight: 500;
-}
-.confirm-bar-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
   gap: var(--shade-space-s);
-  flex-wrap: wrap;
+  margin-top: var(--shade-space-xs);
+}
+
+/* Chat output media (image/video/audio/file from tools + cards):
+   Shade-DS tokens only, no border, no shadow, calm full-width. */
+.output-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shade-space-s);
+  width: min(100%, 500px);
+  margin-top: var(--shade-space-s);
+}
+.genui-card .output-list { width: 100%; margin-top: 0; }
+.output-figure { margin: 0; display: flex; flex-direction: column; gap: var(--shade-space-xs); }
+.output-link { display: block; }
+.output-media {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+  /* Inner radius: card Radius XL - Space M inset (concentric). */
+  border-radius: var(--shade-radius-child-xl-m);
+  background: var(--shade-base-surface-2);
+  border: none;
+}
+.output-audio { width: 100%; }
+.output-file {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--shade-height-m);
+  padding: 0 var(--shade-space-m);
+  border-radius: var(--shade-radius-child-xl-m);
+  background: var(--shade-base-surface-2);
+  color: var(--shade-base-content-1);
+  font-size: var(--shade-label-l-size);
+  line-height: var(--shade-label-l-lh);
+  font-weight: var(--shade-label-l-weight);
+  letter-spacing: var(--shade-label-l-ls);
+  text-decoration: none;
+  border: none;
+}
+.output-caption {
+  font-size: var(--shade-body-m-size);
+  line-height: var(--shade-body-m-lh);
+  color: var(--shade-base-content-2);
+  text-wrap: pretty;
 }
 
 /* ---- Fixed-slot optically trimmed pill composer (RCA-01, RCA-02, RCA-03, RCA-04) ---- */
@@ -1009,7 +1065,7 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
   min-height: var(--shade-height-m);
 }
 .attach-remove svg {
-  transition: transform var(--shade-time-1x) cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform var(--shade-time-2x) cubic-bezier(0.22, 1, 0.36, 1);
 }
 .attach-remove:active svg {
   transform: rotate(90deg) scale(0.8);
@@ -1025,7 +1081,7 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
   border: none;
   border-radius: var(--shade-radius-full);
   overflow: visible;
-  transition: box-shadow var(--shade-time-subtle-1) ease, background var(--shade-time-subtle-1) ease;
+  transition: box-shadow var(--shade-time-subtle-2) ease, background var(--shade-time-subtle-2) ease;
 }
 /* Flat focus: swap getBorder1px color token only, same radius, zero size change */
 .composer:focus-within {
@@ -1060,8 +1116,8 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
 /* Soft scroll fade instead of hard clip on overflowing multiline text (RCA-04) */
 /* #000 here is an alpha mask value (not a painted UI color) */
 .composer-input-wrap.has-scroll-fade textarea {
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 14px), transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 14px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--shade-space-l), #000 calc(100% - var(--shade-space-m)), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--shade-space-l), #000 calc(100% - var(--shade-space-m)), transparent 100%);
 }
 .composer textarea {
   flex: 1;
@@ -1281,7 +1337,9 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
   -webkit-overflow-scrolling: touch;
-  padding-bottom: calc(var(--shade-space-5xl) + env(safe-area-inset-bottom));
+  /* Reserve a full action-toast height so scroll-end content is never
+     covered by the bottom-center toast stack (overlap RCA 2026-12-22). */
+  padding-bottom: calc(var(--shade-space-9xl) + env(safe-area-inset-bottom));
 }
 /* Single header row, optically balanced gaps, bold high-contrast headline */
 .settings-header {
@@ -1307,10 +1365,11 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
   display: inline-flex;
   align-items: center;
   gap: var(--shade-space-m);
+  font-family: var(--shade-font-display);
   font-size: var(--shade-headline-s-size);
   line-height: var(--shade-headline-s-lh);
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-weight: var(--shade-headline-s-weight);
+  letter-spacing: var(--shade-headline-s-ls);
   color: var(--shade-base-content-1);
 }
 .settings-title-icon {
@@ -1382,12 +1441,9 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
   color: var(--shade-base-content-1);
   text-align: left;
   cursor: pointer;
-  transition: background var(--shade-time-1x) ease;
+  transition: background var(--shade-time-3x) ease;
 }
-.switch-row:hover:not(:disabled) {
-  background: var(--shade-base-surface-2);
-}
-.switch-row:disabled {
+.switch-row[aria-disabled="true"] {
   opacity: var(--shade-opacity-disabled);
   cursor: not-allowed;
 }
@@ -1427,37 +1483,6 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
   color: var(--shade-base-content-muted);
   min-width: var(--shade-space-xl);
   text-align: right;
-}
-.switch-row[aria-checked="true"] .switch-state {
-  color: var(--shade-success-content-1);
-}
-.switch-track {
-  position: relative;
-  flex: none;
-  width: var(--shade-space-5xl);
-  height: calc(var(--shade-space-xl) + var(--shade-space-xs));
-  border-radius: var(--shade-radius-full);
-  background: var(--shade-base-surface-3);
-  border: none;
-  transition: background var(--shade-time-subtle-1) ease;
-}
-.switch-track.is-on {
-  /* Calm monochrome on-state; contrast, not saturated green, carries it. */
-  background: var(--shade-base-content-1);
-}
-.switch-thumb {
-  position: absolute;
-  top: var(--shade-space-xs);
-  left: var(--shade-space-xs);
-  width: calc(var(--shade-space-xl) - var(--shade-space-xs));
-  height: calc(var(--shade-space-xl) - var(--shade-space-xs));
-  border-radius: var(--shade-radius-full);
-  background: var(--shade-base-content-2);
-  transition: transform var(--shade-time-3x) cubic-bezier(0.34, 1.56, 0.64, 1), background var(--shade-time-subtle-1) ease; /* switch thumb gentle back settle */
-}
-.switch-track.is-on .switch-thumb {
-  transform: translateX(calc(var(--shade-space-l) + var(--shade-space-xs)));
-  background: var(--shade-base-surface-1);
 }
 
 /* ---- Account focal profile card & action groups ---- */
@@ -1545,33 +1570,6 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
 }
 .account-switch-list {
   margin: 0;
-}
-
-.activity-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-}
-.activity-item {
-  padding: var(--shade-space-l) 0;
-  border: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--shade-space-xs);
-}
-.activity-text {
-  font-size: var(--shade-body-m-size);
-  line-height: var(--shade-body-m-lh);
-  color: var(--shade-base-content-1);
-  overflow-wrap: anywhere;
-}
-.activity-time {
-  font-size: var(--shade-body-s-size);
-  line-height: var(--shade-body-s-lh);
-  color: var(--shade-base-content-muted);
-  font-variant-numeric: tabular-nums;
 }
 
 .more { margin-top: var(--shade-space-s); }
@@ -1755,7 +1753,7 @@ input[type='password']::placeholder {
   opacity: 1;
   text-overflow: ellipsis;
 }
-/* Inline SVG data-URI fill uses literal %23AAAAAA (Base.Content.2) because CSS var() cannot interpolate inside url("data:..."). */
+/* Chevron data-URI: fill cannot use var(); exact Base Content 2 per theme below. */
 select {
   appearance: none;
   -webkit-appearance: none;
@@ -1765,6 +1763,9 @@ select {
   background-position: right var(--shade-space-m) center;
   background-size: var(--shade-space-l) var(--shade-space-l);
   cursor: pointer;
+}
+[data-shade-theme="light"] select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 256 256' fill='%23555555'%3E%3Cpath d='M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z'/%3E%3C/svg%3E");
 }
 
 .pill {
@@ -1818,9 +1819,9 @@ select {
   line-height: var(--shade-body-m-lh);
   cursor: pointer;
   border-radius: var(--shade-radius-m);
-  transition: background var(--shade-time-1x) ease;
+  transition: background var(--shade-time-3x) ease;
 }
-.tool-row:hover { background: var(--shade-base-surface-2); }
+
 .tool-row input[type='checkbox'] {
   accent-color: var(--shade-base-content-1);
   width: 20px;
@@ -1854,8 +1855,9 @@ select {
     align-items: center;
     gap: var(--shade-space-m);
   }
-  .field-row > select {
+  .field-row > .shade-select {
     flex: 0 0 180px;
+    min-width: 0;
   }
   .field-row > input[type='text'],
   .field-row > input[type='password'] {
@@ -1864,7 +1866,7 @@ select {
   .field-row .btn-row-action {
     align-self: center;
   }
-  .field-row-even > select {
+  .field-row-even > .shade-select {
     flex: 1 1 0;
   }
 }
@@ -1958,8 +1960,7 @@ select {
    borders/dots/tracks (containers + 1px custom borders). Dark values
    already pass, untouched. */
 [data-shade-theme="light"] .status .ok,
-[data-shade-theme="light"] .status .warn,
-[data-shade-theme="light"] .switch-row[aria-checked="true"] .switch-state {
+[data-shade-theme="light"] .status .warn {
   color: var(--shade-base-content-1);
 }
 /* Gemini pastel glow washes out on white at dark-tuned opacity; light
@@ -2012,3 +2013,51 @@ select {
   font-size: var(--shade-body-l-size);
   line-height: var(--shade-body-l-lh);
 }
+
+/* Human perception layer (2026-12-22 UX laws audit):
+   Gestalt proximity/similarity already group by space+contrast; this
+   only removes friction the eye/finger feels. Hick: no new choices.
+   Fitts: coarse pointers get Height.M (44px) targets. Doherty +
+   Norman feedback: taps register instantly, no double-tap zoom wait.
+   Cognitive load: balanced headings, orphan-free body, readable
+   measure. Von Restorff stays reserved for the voice button alone. */
+button, a, summary, label, [role="button"], [role="switch"], [role="tab"] {
+  touch-action: manipulation;
+}
+h1, h2, h3, .empty-title, .settings-title, .settings-card-title {
+  text-wrap: balance;
+}
+p, .settings-row-helper, .settings-intro, .rail-chats-empty {
+  text-wrap: pretty;
+}
+.settings-intro, .settings-card-desc {
+  max-width: 62ch;
+}
+@media (pointer: coarse) {
+  .rail-item, .rail-chat-row, .settings-row-btn,
+  .settings-disclosure-trigger, .composer-add, .panel-close {
+    min-height: var(--shade-height-m);
+  }
+  .composer-add, .panel-close {
+    min-width: var(--shade-height-m);
+  }
+}
+
+/* 0 guest sign-in gate: one quiet choice, Shade tokens only. */
+.auth-gate{min-height:100dvh;display:grid;place-items:center;padding:var(--shade-space-l);background:var(--shade-base-surface-1);color:var(--shade-base-content-1)}
+.auth-gate-card{width:min(100%,420px);display:flex;flex-direction:column;align-items:center;text-align:center;gap:var(--shade-space-l)}
+.auth-gate-star{width:var(--shade-height-l);height:var(--shade-height-l)}
+.auth-gate-title{margin:0;font-family:var(--shade-font-display);font-size:var(--shade-display-m-size);line-height:var(--shade-display-m-lh);font-weight:var(--shade-display-m-weight);letter-spacing:var(--shade-display-m-ls)}
+.auth-gate-copy{margin:0;color:var(--shade-base-content-2);font-size:var(--shade-body-l-size);line-height:var(--shade-body-l-lh)}
+.auth-gate-btn{width:100%}
+.mcp-consent-title{margin:0;font-size:var(--shade-title-l-size);line-height:var(--shade-title-l-lh);font-weight:var(--shade-title-l-weight);letter-spacing:var(--shade-title-l-ls)}
+.mcp-consent-actions{width:100%;display:flex;flex-direction:column;gap:var(--shade-space-m)}
+.mcp-consent-actions form{width:100%}
+.avatar-initials{display:grid;place-items:center;width:100%;height:100%;font-weight:var(--shade-label-l-weight);color:var(--shade-base-content-1)}
+.avatar-initials-lg{font-size:var(--shade-label-l-size)}
+.account-profile-avatar{display:grid;place-items:center}
+
+/* Every hover = exact Button StateLayer (HoverPillRows portal /
+   HoverState inline); rows are positioning hosts, no :hover fills. */
+[data-hover-row] { position: relative; }
+.settings-disclosure-trigger { position: relative; }

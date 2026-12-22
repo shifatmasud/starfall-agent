@@ -1,48 +1,173 @@
-// Start Cloudflare OAuth 2.0 + PKCE (S256) sign-in.
-import {
-  CLOUDFLARE_OAUTH_AUTHORIZE,
-  cloudflareConfigured,
-  cloudflareOAuthConfig,
-  oauthStateCookie,
-  safeReturnTo,
-} from "../_auth.js";
-
-const b64url = (bytes: Uint8Array) =>
-  btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-
-async function handler(req: Request): Promise<Response> {
-  if (!cloudflareConfigured()) {
-    return new Response(JSON.stringify({ error: "Cloudflare OAuth is not configured." }), {
-      status: 503,
-      headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
-    });
+// Sign in with Cloudflare — private self-managed OAuth client.
+// Authorization Code + PKCE S256, public client (token endpoint auth
+// method "none"): NEVER send client_secret — Cloudflare rejects
+// client_secret_post for this client with invalid_client (2026-12-22
+// connect error; a stale secret env made every fresh sign-in fail).
+// This client
+// only allows account-settings.read (openid/profile/email/account.read
+// return invalid_scope), so request that scope only — even if an old
+// CLOUDFLARE_OAUTH_SCOPES secret says otherwise. Identity comes from
+// the accounts endpoint (userinfo is tried too, but may be denied
+// without openid). Access token is used once, then discarded.
+export const CLOUDFLARE_OAUTH_SCOPE = "account-settings.read";
+import { cloudflareConfigured, readSession, sessionCookie, sha256Hex, signPayload, verifyPayload } from "../_auth.js";
+import { isDeploymentOwner } from "../_owner.js";
+import { PROVISION_SCOPES, provisionOwnStarfall, type Release } from "../_provision.js";
+import { createHandoffToken, verifyHandoffToken } from "../_handoff.js";
+const b64url=(b:Uint8Array)=>btoa(String.fromCharCode(...b)).replaceAll("+","-").replaceAll("/","_").replaceAll("=","");
+const json=(o:unknown,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
+// Only resume known local flows after sign-in (MCP OAuth authorize, Upsy
+// connect). Anything else is dropped — never an open redirect.
+export function validAuthReturn(value:string|null|undefined):string{
+  const v=(value??"").trim();
+  if(v.startsWith("/api/oauth/authorize?")||v==="/api/upsy?action=connect") return v.length<=2000?v:"";
+  return "";
+}
+function returnFromCookie(cookie:string):string{
+  const raw=cookie.match(/starfall_auth_return=([^;]+)/)?.[1]??"";
+  try{return validAuthReturn(decodeURIComponent(raw))}catch{return ""}
+}
+// Browser-facing sign-in failures are plain pages with a retry that keeps
+// the pending flow — never raw JSON (2026-12-22 connect error).
+function plainRetry(ret:string,reason=""):Response{
+  const href=ret?`/api/auth/cloudflare?return=${encodeURIComponent(ret)}`:"/api/auth/cloudflare";
+  const detail=reason?`<p style="color:#666">Reason: ${reason.replace(/[^a-z0-9_.-]/gi,"")}</p>`:"";
+  return new Response(`<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>Starfall sign-in</title><body style='font-family:system-ui;padding:2rem;line-height:1.5'><h1>Cloudflare sign-in could not finish</h1><p>Nothing was connected yet. Tap below to try again — your connect request is kept.</p>${detail}<p><a href="${href}">Sign in again</a></p></body>`,
+    {status:502,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}});
+}
+export async function start(req:Request):Promise<Response>{
+  const url=new URL(req.url);
+  const ret=validAuthReturn(url.searchParams.get("return"));
+  // Already signed in as owner: resume the pending flow directly instead
+  // of burning another Cloudflare code round-trip.
+  if(ret&&url.searchParams.get("next")!=="provision"){
+    const user=await readSession(req);
+    if(user&&isDeploymentOwner(user)) return new Response(null,{status:302,headers:{Location:ret,"Cache-Control":"no-store"}});
   }
-  const url = new URL(req.url);
-  const cfg = cloudflareOAuthConfig(url.origin);
-  const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
-  const challenge = b64url(
-    new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))),
-  );
-  const state = b64url(crypto.getRandomValues(new Uint8Array(16)));
-  const returnTo = safeReturnTo(url.searchParams.get("returnTo"));
-
-  const authorize = new URL(CLOUDFLARE_OAUTH_AUTHORIZE);
-  authorize.searchParams.set("response_type", "code");
-  authorize.searchParams.set("client_id", cfg.clientId);
-  authorize.searchParams.set("redirect_uri", cfg.redirectUri);
-  authorize.searchParams.set("scope", cfg.scopes);
-  authorize.searchParams.set("state", state);
-  authorize.searchParams.set("code_challenge", challenge);
-  authorize.searchParams.set("code_challenge_method", "S256");
-
-  return new Response(null, {
-    status: 302,
-    headers: {
-      Location: authorize.toString(),
-      "Set-Cookie": await oauthStateCookie({ state, verifier, returnTo }),
-      "Cache-Control": "no-store",
-    },
-  });
+  if(!cloudflareConfigured()) return json({error:"Cloudflare sign-in is not set up yet. Create the private OAuth client, then set its id and secret as Worker secrets.",callback:`${url.origin}/api/auth/callback`},503);
+  const verifier=b64url(crypto.getRandomValues(new Uint8Array(32)));
+  // The pending flow rides inside the signed+encrypted OAuth state,
+  // not only in cookies: sign-in often finishes in a different browser
+  // context (in-app webview -> system browser) where start cookies do
+  // not exist, which stranded MCP connect after Cloudflare sign-in.
+  const next=url.searchParams.get("next")==="provision"?"provision":url.searchParams.get("next")==="upsy"?"upsy":"";
+  const state=await signPayload({v:verifier,ret:next==="provision"?"":ret,next,n:b64url(crypto.getRandomValues(new Uint8Array(12)))},600_000);
+  const challenge=b64url(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier))));
+  const auth=new URL("https://dash.cloudflare.com/oauth2/auth");
+  auth.searchParams.set("response_type","code");
+  auth.searchParams.set("client_id",process.env.CLOUDFLARE_OAUTH_CLIENT_ID!);
+  auth.searchParams.set("redirect_uri",`${url.origin}/api/auth/callback`);
+  const provision=next==="provision";
+  auth.searchParams.set("scope",provision?PROVISION_SCOPES:CLOUDFLARE_OAUTH_SCOPE);
+  auth.searchParams.set("state",state);
+  auth.searchParams.set("code_challenge",challenge);
+  auth.searchParams.set("code_challenge_method","S256");
+  // Prefill the owner email on the rare sign-in (never for provision,
+  // where a different user is creating their own home).
+  const hint=(process.env.STARFALL_OWNER_EMAIL??"").trim();
+  if(hint&&!provision) auth.searchParams.set("login_hint",hint);
+  const opts="HttpOnly; Secure; SameSite=Lax; Path=/api/auth; Max-Age=600";
+  const headers:[string,string][]=[["Location",auth.toString()],["Set-Cookie",`starfall_oauth_state=${state}; ${opts}`],["Set-Cookie",`starfall_oauth_verifier=${verifier}; ${opts}`]];
+  if(next==="upsy") headers.push(["Set-Cookie",`starfall_auth_next=upsy; ${opts}`]);
+  if(provision) headers.push(["Set-Cookie",`starfall_auth_next=provision; ${opts}`]);
+  if(ret&&!provision) headers.push(["Set-Cookie",`starfall_auth_return=${encodeURIComponent(ret)}; ${opts}`]);
+  return new Response(null,{status:302,headers:headers as unknown as HeadersInit});
+}
+export async function callback(req:Request):Promise<Response>{
+  const url=new URL(req.url); const code=url.searchParams.get("code")??""; const state=url.searchParams.get("state")??"";
+  const cookie=req.headers.get("cookie")??"";
+  const want=cookie.match(/starfall_oauth_state=([^;]+)/)?.[1]??"";
+  const carried=await verifyPayload<{v:string;ret:string;next:string}>(state);
+  const verifier=cookie.match(/starfall_oauth_verifier=([^;]+)/)?.[1]??carried?.v??"";
+  const ret=returnFromCookie(cookie)||validAuthReturn(carried?.ret);
+  const provisionFlow=cookie.includes("starfall_auth_next=provision")||carried?.next==="provision";
+  const upsyFlow=cookie.includes("starfall_auth_next=upsy")||carried?.next==="upsy";
+  // Idempotent callback: a refresh / back / double-tap replays a spent
+  // one-time code. If the first hit already signed the owner in, resume
+  // the pending flow instead of erroring on the replayed code.
+  if(!provisionFlow){
+    const existing=await readSession(req);
+    if(existing&&isDeploymentOwner(existing))
+      return new Response(null,{status:302,headers:{Location:ret||"/?signedin=cloudflare","Cache-Control":"no-store"}});
+  }
+  // State is valid if it matches the start cookie OR carries our own
+  // signature (cross-browser-context finish has no start cookie).
+  if(!code||!state||(state!==want&&!carried)||!verifier) return plainRetry(ret,!carried?"expired_state":"expired_verifier");
+  let tokenRes:Response;
+  try{
+    tokenRes=await fetch("https://dash.cloudflare.com/oauth2/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:`${url.origin}/api/auth/callback`,client_id:process.env.CLOUDFLARE_OAUTH_CLIENT_ID??"",code_verifier:verifier}),signal:AbortSignal.timeout(10000)});
+  }catch{ return plainRetry(ret,"network"); }
+  if(!tokenRes.ok){
+    // Surface only Cloudflare's safe OAuth error code for diagnosis;
+    // never the body, code, verifier, or secret.
+    const body=await tokenRes.json().catch(()=>null) as {error?:unknown}|null;
+    const reason=typeof body?.error==="string"?body.error:`http_${tokenRes.status}`;
+    return plainRetry(ret,reason);
+  }
+  const token=await tokenRes.json() as {access_token?:string};
+  if(!token.access_token) return plainRetry(ret,"no_token");
+  const auth={Authorization:`Bearer ${token.access_token}`};
+  const [infoRes,accountsRes]=await Promise.all([
+    fetch("https://dash.cloudflare.com/oauth2/userinfo",{headers:auth,signal:AbortSignal.timeout(10000)}).catch(()=>null),
+    fetch("https://api.cloudflare.com/client/v4/accounts?per_page=50",{headers:auth,signal:AbortSignal.timeout(10000)}).catch(()=>null),
+  ]);
+  const infoRaw=infoRes?.ok?await infoRes.json() as Record<string,unknown>:{};
+  const info=(infoRaw.result&&typeof infoRaw.result==="object"?infoRaw.result:infoRaw) as Record<string,unknown>;
+  const accounts=accountsRes?.ok?((await accountsRes.json()) as {result?:{id:string;name?:string}[]}).result??[]:[];
+  const pinned=(process.env.STARFALL_OWNER_CLOUDFLARE_ACCOUNT_ID??"").trim();
+  const account=accounts.find(a=>a.id===pinned)??accounts[0];
+  // Account names look like "owner@example.com's Account" — recover the
+  // email when userinfo is unavailable without the openid scope.
+  const accountEmail=(account?.name??"").match(/[\w.+-]+@[\w-]+\.[\w.-]+/)?.[0]??"";
+  const email=String(info.email??accountEmail).trim().toLowerCase();
+  const name=String(info.name??info.given_name??"").trim();
+  const sub=String(info.sub??info.id??account?.id??(email?await sha256Hex(`cloudflare:${email}`):""));
+  if(!sub) return json({error:"Cloudflare did not return an identity."},502);
+  const user={sub,login:email||name||"owner",name,avatar:String(info.picture??""),email,accountId:account?.id??pinned};
+  const clear0="HttpOnly; Secure; SameSite=Lax; Path=/api/auth; Max-Age=0";
+  const clearCookies:[string,string][]=[["Set-Cookie",`starfall_oauth_state=; ${clear0}`],["Set-Cookie",`starfall_oauth_verifier=; ${clear0}`],["Set-Cookie",`starfall_auth_next=; ${clear0}`],["Set-Cookie",`starfall_auth_return=; ${clear0}`]];
+  if(provisionFlow){
+    // Quota split: provision/update THEIR home on THEIR quota with this
+    // one-time token, discard it, hand session to their home. Entry
+    // stores nothing and sets no session of its own.
+    try{
+      if(!account?.id) throw new Error("no account");
+      const assets=(globalThis as {__STARFALL_ASSETS?:{fetch:(r:Request)=>Promise<Response>}}).__STARFALL_ASSETS;
+      const own=(path:string)=>assets?assets.fetch(new Request(`${url.origin}${path}`)):fetch(`${url.origin}${path}`,{signal:AbortSignal.timeout(20000)});
+      const manifestRes=await own("/release/manifest.json");
+      if(!manifestRes.ok) throw new Error("release manifest missing");
+      const manifest=await manifestRes.json() as {version:string;assets:Release["assets"]};
+      const workerRes=await own("/release/worker.js");
+      if(!workerRes.ok) throw new Error("release worker missing");
+      const out=await provisionOwnStarfall({accountId:account.id,email,accessToken:token.access_token,entryUrl:url.origin,
+        release:{version:manifest.version,assets:manifest.assets,workerJs:await workerRes.blob()},
+        loadAsset:async(a)=>{const r=await own(a.path);if(!r.ok)throw new Error(`asset ${a.path} ${r.status}`);return r.blob();}});
+      const handoff=await createHandoffToken(out.handoffSecret,user);
+      return new Response(null,{status:302,headers:[["Location",`${out.url}/api/auth/handoff?t=${encodeURIComponent(handoff)}`],...clearCookies] as unknown as HeadersInit});
+    }catch(e){
+      const detail=String(e).replace(/[^a-zA-Z0-9 _.:()-]/g,"").slice(0,140);
+      return new Response(null,{status:302,headers:[["Location",`/?provision=failed&reason=${encodeURIComponent(detail)}`],...clearCookies] as unknown as HeadersInit});
+    }
+  }
+  const session=await sessionCookie(user);
+  // Resume the pending MCP authorize (or Upsy connect) that sent the
+  // owner to sign in; only fall back to home for a plain sign-in.
+  const next=ret||(upsyFlow?"/api/upsy?action=connect":"/?signedin=cloudflare");
+  return new Response(null,{status:302,headers:[["Location",next],["Set-Cookie",session],...clearCookies] as unknown as HeadersInit});
 }
 
-export const GET = handler;
+export async function handoff(req:Request):Promise<Response>{
+  const url=new URL(req.url); const secret=(process.env.HANDOFF_SECRET??"").trim();
+  const user=secret?await verifyHandoffToken(secret,url.searchParams.get("t")??""):null;
+  if(!user) return json({error:"This sign-in link expired. Go back and tap Create my Starfall again."},400);
+  try{
+    const {get,put,storeConfigured}=await import("../_store.js");
+    if(storeConfigured()){
+      const key=`handoff/${user.nonce}`;
+      if(await get(key)) return json({error:"This sign-in link was already used."},400);
+      await put(key,String(Date.now()));
+    }
+  }catch{/* nonce burn is best-effort; token still expires in 5 min */}
+  const session=await sessionCookie({sub:user.sub,login:user.login,name:user.name,avatar:user.avatar,email:user.email,accountId:user.accountId});
+  return new Response(null,{status:302,headers:[["Location","/?signedin=cloudflare"],["Set-Cookie",session]] as unknown as HeadersInit});
+}

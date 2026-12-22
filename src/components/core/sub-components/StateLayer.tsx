@@ -8,15 +8,14 @@ import { motion, AnimatePresence, useReducedMotion, type MotionValue } from 'fra
 import { useHost, useHostEvents, useHostRect } from '../../../hooks/useHost';
 import { shadeTokens } from '../../../theme';
 
-// Calm hover (Shifat 2026-12-21 20:53 Dhaka): grow/shrink each moved one
-// Shade-DS Theme.tsx Time token calmer — Subtle[2] 250ms grow,
-// Subtle[1] 150ms shrink (was 150/100ms, felt too fast).
+// Hover state layer (Shifat 2026-12-22): grow and shrink both exactly
+// 300ms — Shade-DS Theme.tsx Time["3x"] token, never a raw number.
 const STATE_GROW_TRANSITION = {
-  duration: shadeTokens.Time.Subtle[2] / 1000,
+  duration: shadeTokens.Time["3x"] / 1000,
   ease: [0.22, 1, 0.36, 1] as const,
 };
 const STATE_SHRINK_TRANSITION = {
-  duration: shadeTokens.Time.Subtle[1] / 1000,
+  duration: shadeTokens.Time["3x"] / 1000,
   ease: [0.4, 0, 1, 1] as const,
 };
 const FORCED_SPRING = { type: 'spring', stiffness: 600, damping: 34 } as const;
@@ -38,7 +37,7 @@ export interface StateLayerProps {
 }
 
 /**
- * ð® SMART STATE LAYER (Self-Aware Interactive Soul)
+ * 🔮 SMART STATE LAYER (Self-Aware Interactive Soul)
  */
 export default function StateLayer({
   color,
@@ -59,10 +58,14 @@ export default function StateLayer({
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const prevActive = useRef(isActive);
 
+
   const maxDiameter = rect ? Math.hypot(rect.width, rect.height) * 2 : 0;
 
   useHostEvents(activeTarget, {
-    pointerenter: () => {
+    pointerenter: (e: PointerEvent) => {
+      // Buttons do not scrub (Shifat correction); touch press feedback
+      // stays with Ripple/tap. Scrub is for hover rows only.
+      if (e.pointerType === 'touch') return;
       if (activeTarget?.getAttribute('disabled') !== null) return;
       setIsActive(true);
     },
@@ -71,19 +74,6 @@ export default function StateLayer({
       if (!activeTarget || activeTarget.getAttribute('disabled') !== null) return;
       const r = activeTarget.getBoundingClientRect();
       setMousePos({ x: e.clientX - r.left, y: e.clientY - r.top });
-    },
-    touchmove: (e: TouchEvent) => {
-      if (!activeTarget || activeTarget.getAttribute('disabled') !== null) return;
-      if (e.cancelable) e.preventDefault();
-      const touch = e.touches[0];
-      if (touch) {
-        const r = activeTarget.getBoundingClientRect();
-        const x = touch.clientX - r.left;
-        const y = touch.clientY - r.top;
-        const isInside = x >= 0 && x <= r.width && y >= 0 && y <= r.height;
-        setIsActive(isInside);
-        if (isInside) setMousePos({ x, y });
-      }
     },
     pointerdown: (e: PointerEvent) => {
       if (!activeTarget || activeTarget.getAttribute('disabled') !== null) return;
@@ -109,7 +99,7 @@ export default function StateLayer({
     overflow: 'hidden',
     borderRadius: 'inherit',
     pointerEvents: 'none',
-    touchAction: 'none',
+    touchAction: 'pan-y',
   };
 
   if (forced) {

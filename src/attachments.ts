@@ -1,17 +1,20 @@
-// Local file attachment helpers for Starfall Agent composer.
-// Privacy: files stay on device. Only text files are read locally (capped),
-// images are downscaled and sent only to Gemini Live (user's own key) when
-// a Live session is open, and audio/docs are never uploaded or read.
-// Never log file contents or base64 data.
+// Local file attachment helpers for Starfall composer.
+// Privacy: files stay on device until the person sends the message.
+// Text is read locally (capped); images are downscaled; audio, video,
+// and PDF ride the typed lane as bounded multimodal parts to the
+// person's own model key (Antigravity/ADK Content pattern). Word docs
+// are never read. Never log file contents or base64 data.
 
 export const MAX_FILES = 5;
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_TOTAL_BYTES = 20 * 1024 * 1024;
 export const TEXT_CHAR_CAP = 20_000;
 export const IMAGE_MAX_DIM = 1024;
-export const FILE_ACCEPT = "image/*,.txt,.md,.csv,.json,.pdf,.doc,.docx,audio/*";
+export const FILE_ACCEPT = "image/*,.txt,.md,.csv,.json,.pdf,.doc,.docx,audio/*,video/*";
+/** Media parts ride inline base64; keep each file weak-phone safe. */
+export const MEDIA_FILE_MAX_BYTES = 4_500_000;
 
-export type AttachmentKind = "image" | "text" | "audio" | "doc";
+export type AttachmentKind = "image" | "text" | "audio" | "video" | "doc";
 
 export interface AttachmentMeta {
   name: string;
@@ -33,15 +36,18 @@ export interface PreparedImage {
   mimeType: "image/jpeg";
 }
 
+export interface PreparedMedia { name: string; data: string; mimeType: string }
 export interface PreparedPayload {
   combinedText: string;
   images: PreparedImage[];
+  media: PreparedMedia[];
   threadMeta: AttachmentMeta[];
   failedImageCount: number;
 }
 
 const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp", "gif", "bmp", "heic", "heif", "avif", "svg"]);
 const AUDIO_EXTS = new Set(["mp3", "wav", "m4a", "aac", "ogg", "opus", "flac"]);
+const VIDEO_EXTS = new Set(["mp4", "webm", "mov", "mpeg", "mpg", "3gp"]);
 const TEXT_EXTS = new Set(["txt", "md", "csv", "json"]);
 const DOC_EXTS = new Set(["pdf", "doc", "docx"]);
 
@@ -65,6 +71,9 @@ export function classifyFile(file: File): AttachmentKind | null {
   }
   if (mime.startsWith("audio/") || AUDIO_EXTS.has(ext)) {
     return "audio";
+  }
+  if (mime.startsWith("video/") || VIDEO_EXTS.has(ext)) {
+    return "video";
   }
   if (mime.startsWith("text/") || mime === "application/json" || TEXT_EXTS.has(ext)) {
     return "text";
@@ -106,7 +115,7 @@ export function validateAndBuildAttachments(
   for (const file of incoming) {
     const kind = classifyFile(file);
     if (!kind) {
-      reject("That file type isn't supported. Try an image, audio, text, PDF, or Word file.");
+      reject("That file type isn't supported. Try an image, audio, video, text, PDF, or Word file.");
       continue;
     }
     if (file.size > MAX_FILE_BYTES) {
@@ -184,7 +193,40 @@ export async function downscaleImageToJpegBase64(
   }
 }
 
-/** Build text context, image parts (Live frames or text-lane inline), and thread metadata. */
+const MEDIA_MIME_BY_EXT: Record<string, string> = {
+  mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/m4a", aac: "audio/aac",
+  ogg: "audio/ogg", opus: "audio/opus", flac: "audio/flac",
+  mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime",
+  mpeg: "video/mpeg", mpg: "video/mpeg", "3gp": "video/3gpp",
+  pdf: "application/pdf",
+};
+
+/** Model-ready mime for an audio/video/PDF attachment, or null. */
+export function mediaMimeFor(item: PendingAttachment): string | null {
+  if (item.kind === "doc") {
+    return item.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : null;
+  }
+  if (item.kind !== "audio" && item.kind !== "video") return null;
+  const mime = item.mimeType.toLowerCase();
+  if (mime.startsWith("audio/") || mime.startsWith("video/")) return mime;
+  return MEDIA_MIME_BY_EXT[fileExtension(item.name)] ?? null;
+}
+
+async function fileToBase64(file: File): Promise<string | null> {
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let binary = "";
+    const CHUNK = 0x8000;
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+    }
+    return btoa(binary);
+  } catch {
+    return null;
+  }
+}
+
+/** Build text context, image/media parts, and thread metadata. */
 export async function buildContextPayload(
   userText: string,
   items: PendingAttachment[],
@@ -192,6 +234,7 @@ export async function buildContextPayload(
 ): Promise<PreparedPayload> {
   const blocks: string[] = [];
   const images: PreparedImage[] = [];
+  const media: PreparedMedia[] = [];
   const threadMeta: AttachmentMeta[] = [];
   let failedImageCount = 0;
 
@@ -261,15 +304,28 @@ export async function buildContextPayload(
         });
       }
     } else {
-      const label = item.kind === "audio" ? "audio" : "document";
+      const label = item.kind === "doc" ? "document" : item.kind;
+      const mimeType = mediaMimeFor(item);
+      if (mimeType && item.size <= MEDIA_FILE_MAX_BYTES && media.length < 4) {
+        const data = await fileToBase64(item.file);
+        if (data) {
+          media.push({ name: item.name, data, mimeType });
+          blocks.push(`[Attached ${label}: ${item.name} (${sizeLabel}), sent with this message.]`);
+          threadMeta.push({ name: item.name, size: item.size, kind: item.kind });
+          continue;
+        }
+      }
+      const why = !mimeType
+        ? "Word files are not read yet; PDF, audio, and video are sent with your message."
+        : `Keep ${label} files under 4.5 MB so Starfall can send them.`;
       blocks.push(
-        `--- Attached file: ${item.name} (${label}, ${sizeLabel}) ---\n[File contents were not read on this device. Text files are read here; images are sent with your message.]\n--- End of ${item.name} ---`,
+        `--- Attached file: ${item.name} (${label}, ${sizeLabel}) ---\n[${why}]\n--- End of ${item.name} ---`,
       );
       threadMeta.push({
         name: item.name,
         size: item.size,
         kind: item.kind,
-        note: "Contents not read on device",
+        note: mimeType ? "Too big to send" : "Contents not read on device",
       });
     }
   }
@@ -277,6 +333,7 @@ export async function buildContextPayload(
   return {
     combinedText: blocks.join("\n\n"),
     images,
+    media,
     threadMeta,
     failedImageCount,
   };

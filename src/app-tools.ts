@@ -17,7 +17,7 @@ export const APP_TOOL_DESCRIPTIONS: Record<string, string> = {
   internal_confirm: "Person confirms the pending risky action (yes, go ahead)",
   internal_cancel: "Person cancels the pending/current action (stop, cancel, never mind)",
   // Whole-PWA operation
-  internal_navigate: "Open a Starfall screen: home, settings, upsy, connectors, appearance, memory, schedules, ai key, account, activity, install (args: section)",
+  internal_navigate: "Open a Starfall screen: home, settings, upsy, connectors, memory, schedules, ai key, account, install (args: section)",
   internal_new_chat: "Start a new chat / clear the current conversation",
   internal_sidebar: "Open or close the sidebar menu (args: open true/false)",
   internal_status: "Report Starfall setup/status: account, AI key, connectors, memory, schedules, theme, sounds, install",
@@ -47,8 +47,8 @@ export const APP_TOOL_DESCRIPTIONS: Record<string, string> = {
   internal_upsy_disconnect: "Disconnect Upsy and remove its saved credential (risky, needs confirm)",
   internal_upsy_test: "Test the Upsy connection and refresh its actions",
   internal_account_status: "Report signed-in account status",
-  internal_account_sign_in: "Start GitHub sign-in for account memory + always-on schedules (identity step)",
-  internal_account_sign_out: "Sign out of the GitHub account (needs confirm)",
+  internal_account_sign_in: "Start Cloudflare sign-in for account memory + always-on schedules (identity step)",
+  internal_account_sign_out: "Sign out of the Cloudflare account (needs confirm)",
   internal_account_sync: "Check account auto sync status (automatic 24/7)",
   internal_account_delete: "Delete account cloud data (destructive, needs confirm)",
   internal_key_status: "Report whether the Gemini AI key is ready (never reveal it)",
@@ -77,13 +77,18 @@ export const APP_TOOL_DESCRIPTIONS: Record<string, string> = {
   browser_screenshot: "Screenshot a page with the cloud browser, saved to the computer (args: url)",
   browser_click: "Click an element in the cloud browser by ref or text (args: target, url optional; submit/send/delete/pay needs confirm)",
   browser_type: "Type text into a cloud browser field by ref (args: target, text, url optional; never passwords/codes)",
+  internal_ai_settings: "Read or set AI settings fine-grained: Gemini model, voice, thinking, creativity, reply length; ChatGPT model, reasoning, reply length (args: provider, setting, value)",
+  internal_chatgpt: "ChatGPT plan status, connect, or disconnect (args: change; disconnect needs confirm)",
+  internal_chats: "List, search, open, or delete past chats (args: change, match; delete needs confirm)",
+  internal_api_catalog: "List every Starfall API the agent can call, with methods and purpose",
+  internal_api_call: "Call any Starfall API fine-grained (args: route, method, body as JSON string; state-changing needs confirm, secrets refused)",
   ask_confirm: "Intent is real but risky or unclear — ask the person to confirm first",
   wait: "Wait — not enough information yet, ask one small question or do nothing yet",
   do_nothing: "No action intended — conversation only",
 };
 
 export const SETTINGS_SECTIONS = [
-  "upsy", "connectors", "appearance", "memory", "schedules", "key", "account", "activity", "install",
+  "upsy", "connectors", "memory", "schedules", "key", "account", "install",
 ] as const;
 export type AppSection = (typeof SETTINGS_SECTIONS)[number];
 
@@ -123,12 +128,12 @@ export function sectionFrom(text: string, args?: Record<string, unknown>): AppSe
   if (/\b(home|main|chat screen)\b/.test(t) && !/settings/.test(raw)) return "home";
   if (/upsy/.test(t)) return "upsy";
   if (/connector|hands|phone|computer|browser app|apps/.test(t)) return "connectors";
-  if (/appearance|theme|light|dark/.test(t)) return "appearance";
+  if (/appearance|theme|light|dark/.test(t)) return "account"; // Theme lives in Account Preferences
   if (/memor/.test(t)) return "memory";
   if (/schedule|reminder/.test(t)) return "schedules";
   if (/ai key|api key|gemini key|\bkey\b/.test(t)) return "key";
   if (/account|profile|sign/.test(t)) return "account";
-  if (/activity|history|log/.test(t)) return "activity";
+  if (/activity|history|log/.test(t)) return "settings"; // no Activity page; agent reads it aloud
   if (/install/.test(t)) return "install";
   if (/settings/.test(t)) return "settings";
   return null;

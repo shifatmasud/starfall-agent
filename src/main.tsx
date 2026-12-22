@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import { applyShadeTokens } from "./theme";
 import App from "./App";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { AuthGate } from "./components/AuthGate";
+import { McpConsent } from "./components/McpConsent";
 import "./styles.css";
 
 // Theme-aware from first paint: honor the saved mode (boot-theme.js
@@ -23,7 +25,9 @@ applyShadeTokens(
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ErrorBoundary>
-      <App />
+      {window.location.hash.startsWith("#/mcp-consent")
+        ? <McpConsent />
+        : <AuthGate><App /></AuthGate>}
     </ErrorBoundary>
   </StrictMode>,
 );

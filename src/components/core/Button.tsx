@@ -79,7 +79,6 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
   React.useImperativeHandle(ref, () => localRef.current!);
 
   const [isSuccess, setIsSuccess] = React.useState(false);
-  const [showGlow, setShowGlow] = React.useState(false);
   const [isTouchPress, setIsTouchPress] = React.useState(false);
   const [isClicking, setIsClicking] = React.useState(false);
   const successTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -175,10 +174,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
     // Standardize to 2 layers to prevent transition "snapping"
     const emptyShadow = '0 0 0 rgba(0,0,0,0)';
     
-    // Maintain glow as long as showGlow is true OR isSuccess is true
-    if (isSuccess || showGlow) {
-      return `0 0 24px ${theme.Color.Success.Surface['1']}, 0 0 6px ${theme.Color.Success.Content['1']}`;
-    }
+    // No success glow (Shifat 2026-12-22): the 24px halo clipped at
+    // accordion/scroller edges. SuccessLayer fill + check carry it.
 
     switch (variant) {
       case 'primary':
@@ -282,8 +279,6 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
     }
     return iconProp;
   };
-
-  const handleSuccessComplete = React.useCallback(() => setShowGlow(true), []);
 
   const resolvedRadius =
     customRadius === undefined
@@ -389,8 +384,6 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
         label={successLabel}
         size={size}
         zIndex={10}
-        onComplete={handleSuccessComplete}
-        onExitComplete={() => setShowGlow(false)}
         parentRef={localRef}
       />
     </motion.button>

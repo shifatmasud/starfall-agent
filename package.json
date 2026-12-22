@@ -3,17 +3,20 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Starfall Agent \u2014 humane voice agent: Gemini Live + deterministic tool router + MCP on Cloudflare.",
+  "description": "Starfall Agent \u2014 quiet voice agent on Cloudflare Free: Worker + Static Assets + Durable Object SQLite vault, Cloudflare OAuth, Gemini Live/text, remote MCP hands.",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/check-private.mjs && node scripts/generate-icons.mjs && node scripts/generate-og.mjs && node scripts/generate-loader.mjs && node scripts/generate-empty.mjs && tsc -b && vite build",
+    "build": "node scripts/check-private.mjs && node scripts/generate-icons.mjs && node scripts/generate-og.mjs && node scripts/generate-loader.mjs && node scripts/generate-empty.mjs && tsc -b && vite build && node scripts/build-release.mjs",
     "preview": "vite preview",
-    "test:mcp": "node scripts/test-mcp-state.mjs && node scripts/test-connecting.mjs && node scripts/test-oauth-refresh.mjs && node scripts/test-mobile-oauth.mjs",
+    "test:mcp": "node scripts/test-mcp-state.mjs && node scripts/test-connecting.mjs && node scripts/test-oauth-refresh.mjs && node scripts/test-mobile-oauth.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-mcp-parse.mjs",
     "check": "node scripts/check-tokens.mjs && node scripts/check-private.mjs",
-    "test": "node scripts/test-api-packaging.mjs && node scripts/test-route.mjs && node scripts/test-live-defaults.mjs && node scripts/test-background-live.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-dispatch-parallel.mjs && node scripts/test-memory-optimizer.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-memory-first.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-tool-discovery.mjs && node scripts/test-toasts.mjs && node scripts/test-edge.mjs && node scripts/test-thread.mjs && node scripts/test-connectors.mjs && node scripts/test-upsy-connect.mjs && node scripts/test-voice-ready.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-header-auth.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-bottlenecks.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-server-dispatch.mjs && npm run test:mcp",
+    "test": "node scripts/test-api-packaging.mjs && node scripts/test-route.mjs && node scripts/test-live-defaults.mjs && node scripts/test-background-live.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-dispatch-parallel.mjs && node scripts/test-memory-optimizer.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-memory-first.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-tool-discovery.mjs && node scripts/test-toasts.mjs && node scripts/test-ui-copy.mjs && node scripts/test-shade-exact.mjs && node scripts/test-segmented-toggle.mjs && node scripts/test-shade-polish.mjs && node scripts/test-shade-select-textarea.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-visual-behavior.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-avatar.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-cloud-prefs.mjs && node scripts/test-edge.mjs && node scripts/test-thread.mjs && node scripts/test-connectors.mjs && node scripts/test-backend.mjs && node scripts/test-computer.mjs && node scripts/test-owner-quota.mjs && node scripts/test-upsy-connect.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-upsy-never-disconnect.mjs && node scripts/test-voice-ready.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-cloudflare.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-provision.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-header-auth.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-bottlenecks.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-server-dispatch.mjs && npm run test:mcp && node --import ./scripts/register-ts-js.mjs scripts/test-scalability.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-memory-scale.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-instant.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-chatgpt.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-ai-settings.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-cloud-offline.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-api-control.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-genui-media.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-output.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-latency.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-harness.mjs && node scripts/test-wasm-eval.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-live-resume.mjs && node --import ./scripts/register-ts-js.mjs scripts/test-mcp-oauth-bearer.mjs",
     "verify": "npm run check && npm test && npm run build",
     "og:render": "node scripts/render-og-three.mjs",
-    "loader:render": "node scripts/render-loader-frames.mjs"
+    "loader:render": "node scripts/render-loader-frames.mjs",
+    "cf:dev": "npm run build && npx wrangler dev",
+    "cf:deploy": "npm run build && npx wrangler deploy",
+    "cf:cpu": "node --import ./scripts/register-ts-js.mjs scripts/measure-cpu.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
@@ -21,6 +24,7 @@
     "framer-motion": "^15.0.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "thinking-orbs": "0.3.2",
     "web-push": "^4.0.0"
   },
   "devDependencies": {

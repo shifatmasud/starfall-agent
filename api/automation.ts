@@ -1,4 +1,4 @@
-// 24/7 automation profile API — ON by default for every GitHub account
+// 24/7 automation profile API — ON by default for every Cloudflare account
 // (auto-provisioned, opt-out toggle); sync-code users upload from the PWA.
 // PUT: schedules + paired MCP servers (+ tokens) + push subscription +
 // optional BYOK cloud key vault. Secrets are encrypted at rest server
@@ -25,8 +25,8 @@ async function handler(req: Request): Promise<Response> {
   // automation here. Sync-code vaults may read/delete what exists,
   // never create new storage or schedules on the owner's quota.
   const isOwner = Boolean(identity.sub && identity.login
-    && isDeploymentOwner({ sub: identity.sub, login: identity.login }));
-  if (!isOwner && req.method !== "GET" && req.method !== "DELETE") {
+    && isDeploymentOwner({ sub: identity.sub, login: identity.login, email: identity.email, accountId: identity.accountId }));
+  if (!isOwner) {
     return ownerOnlyResponse();
   }
   if (rateLimited(`automation:${clientIp(req)}:${identity.vault}`)) {
@@ -34,7 +34,7 @@ async function handler(req: Request): Promise<Response> {
   }
   const authHash = await sha256Hex(identity.auth);
   let existing = await readProfile(identity.vault);
-  // Default-on: a GitHub account with no profile yet gets one now,
+  // Default-on: a Cloudflare account with no profile yet gets one now,
   // enabled, instead of an opt-in wall.
   if (!existing && identity.sub) {
     await ensureAccount(identity.sub, identity.login);
@@ -66,30 +66,32 @@ async function handler(req: Request): Promise<Response> {
     try { body = JSON.parse(raw) as Record<string, unknown>; } catch {
       return json({ error: "bad json" }, 400);
     }
+    // Clear one queued cloud confirm (Allow/Dismiss in Schedules UI)
+    // without a full profile upload overwriting server state.
+    if (typeof body.confirmDone === "string" && existing) {
+      existing.confirmQueue = existing.confirmQueue.filter((q) => q.id !== body.confirmDone);
+      await writeProfile(identity.vault, existing);
+      return json({ ok: true, confirmQueue: existing.confirmQueue });
+    }
     const serversIn = Array.isArray(body.servers) ? body.servers as Record<string, unknown>[] : [];
     if (existing) migrateUpsy(existing);
     const servers = await Promise.all(serversIn.slice(0, 20).map(async (s) => {
       const prior = existing?.servers.find((x) => x.id === String(s.id ?? ""));
-      const serverUrl = String(s.url ?? "").slice(0, 500);
-      const rawTools = Array.isArray(s.tools) ? s.tools as Record<string, unknown>[] : [];
-      const mappedTools = rawTools.slice(0, 200).map((t) => ({
+      return {
+      id: String(s.id ?? ""), name: String(s.name ?? "MCP server").slice(0, 80),
+      url: String(s.url ?? "").slice(0, 500),
+      // Server-side connectors: browser sends no token; keep stored secret.
+      tokenEnc: s.token ? await encryptSecret(String(s.token)) : prior?.tokenEnc,
+      headersEnc: s.headers ? await encryptSecret(String(s.headers)) : prior?.headersEnc,
+      scopes: Array.isArray(s.scopes) ? s.scopes.map(String) : ["read"],
+      paused: Boolean(s.paused),
+      tools: (Array.isArray(s.tools) ? s.tools as Record<string, unknown>[] : []).slice(0, 200).map((t) => ({
         name: String(t.name ?? ""), description: String(t.description ?? "").slice(0, 300),
         scope: String(t.scope ?? "read"), allowed: t.allowed !== false,
         inputSchema: (t.inputSchema && typeof t.inputSchema === "object"
           && JSON.stringify(t.inputSchema).length <= 4000)
           ? t.inputSchema as Record<string, unknown> : undefined,
-      }));
-      return {
-        id: String(s.id ?? ""), name: String(s.name ?? "MCP server").slice(0, 80),
-        url: serverUrl,
-        // Server-side connectors: browser sends no token; keep stored secret.
-        tokenEnc: s.token ? await encryptSecret(String(s.token)) : prior?.tokenEnc,
-        headersEnc: s.headers ? await encryptSecret(String(s.headers)) : prior?.headersEnc,
-        scopes: Array.isArray(s.scopes) ? s.scopes.map(String) : ["read"],
-        paused: Boolean(s.paused),
-        tools: mappedTools.length
-          ? mappedTools
-          : (prior && prior.url === serverUrl ? prior.tools : []),
+        })),
       };
     }));
     const profile: CloudProfile = {
@@ -114,9 +116,11 @@ async function handler(req: Request): Promise<Response> {
         : existing?.byokEnc ?? null,
       keyOvernight: typeof body.keyOvernight === "boolean"
         ? body.keyOvernight : existing?.keyOvernight,
-      // The one server-side Upsy grant and nested discovery cache survive client uploads.
+      // The one server-side Upsy grant survives client uploads.
       upsy: existing?.upsy,
+      chatgpt: existing?.chatgpt,
       nestedCache: existing?.nestedCache,
+      routeCache: existing?.routeCache,
       history: existing?.history ?? [],
       runs: existing?.runs ?? {},
       confirmQueue: existing?.confirmQueue ?? [],

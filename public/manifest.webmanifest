@@ -28,10 +28,10 @@
   ],
   "id": "/",
   "lang": "en",
-  "name": "Starfall Agent \u2014 humane voice agent",
+  "name": "Starfall",
   "orientation": "portrait-primary",
   "scope": "/",
-  "short_name": "Starfall Agent",
+  "short_name": "Starfall",
   "shortcuts": [
     {
       "icons": [
@@ -40,8 +40,18 @@
           "src": "/icons/icon-192.png"
         }
       ],
-      "name": "Talk to Starfall Agent",
+      "name": "Talk to Starfall",
       "url": "/?talk=1"
+    },
+    {
+      "icons": [
+        {
+          "sizes": "192x192",
+          "src": "/icons/icon-192.png"
+        }
+      ],
+      "name": "Ask Starfall",
+      "url": "/?ask="
     }
   ],
   "start_url": "/",
@@ -54,5 +64,14 @@
       "form_factor": "wide",
       "label": "Starfall Agent \u2014 talk, and it helps"
     }
-  ]
+  ],
+  "share_target": {
+    "action": "/",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
 }

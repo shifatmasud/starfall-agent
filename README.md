@@ -8,7 +8,7 @@ Starfall is a humane, voice-first agent and installable PWA. Tap the
 voice button and talk, or type — voice is never required for text.
 It answers in plain English, acts through remote MCP hands, remembers
 what helps, and keeps schedules running in your own cloud home even
-when your phone and browser are closed.
+when your phone and browser are closed — even with your machine off.
 
 - Private home (owner): https://starfall.shifatmasud.workers.dev
 - Entry (quota-split provisioning): https://starfall-entry.shifatmasud.workers.dev
@@ -47,7 +47,7 @@ OpenAI's open-source plan-usage flow does not include the Free plan,
 so Free cannot share usage; voice stays Gemini Live either way.
 There is no silent fallback between providers.
 
-## Architecture — everything server-side, Cloudflare Free only
+## Architecture — full server side, Cloudflare Free only
 
 No Netlify, no Vercel, no GitHub login, no shell, no client fallback,
 no duplicates, no cloud toggle, no guest mode. Signed out, you see
@@ -251,6 +251,22 @@ to improve its products; a paid key does not.** Say that plainly
 wherever privacy is claimed. No secrets or private endpoints belong
 in this repo; `scripts/check-private.mjs` fails the build on
 private-URL and secret patterns.
+
+## Starfall as an MCP server
+
+Settings → MCP shows the guide in-app. Auth is **OAuth 2.1 or an API
+key, only as `Authorization: Bearer`** — no sync code, no cookie auth.
+OAuth discovery lives at `/.well-known/oauth-protected-resource` and
+`/.well-known/oauth-authorization-server` (dynamic registration, PKCE
+S256, refresh rotation). API keys are created/revoked in Settings,
+shown once, stored hashed.
+
+Tools give other agents full platform access — more than the UI:
+memory recall/list/remember/forget, past chats, schedules,
+speak/confirm, connectors, run Starfall's agent with its hands, ask
+its models, computer files/browser, account/AI controls, and the
+full API catalog + call. Secrets are never returned or accepted;
+destructive calls need `confirmed:true`; cron/auth internals refused.
 
 ## Honest limits
 

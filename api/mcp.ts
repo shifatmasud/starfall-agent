@@ -1,5 +1,5 @@
 // Starfall MCP relay — adapted from Shifat's shade-mcp-lab pattern:
-// thin same-origin Vercel Edge relay (/api/mcp) so the browser PWA can use
+// thin same-origin Cloudflare Worker relay (/api/mcp) so the browser PWA can use
 // any remote MCP server without CORS blocks. Credit: github.com/shifatmasud/shade-mcp-lab
 // Tokens pass through only, never stored or logged. Same-origin only.
 export const config = { runtime: "edge" };

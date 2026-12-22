@@ -166,7 +166,7 @@ export default function SuccessLayer({
                 color: theme.Color.Success.Content['1'],
                 width: '100%',
                 height: '100%',
-                ...(size === 'S' ? theme.Type.Readable.Label.S : (size === 'L' ? theme.Type.Readable.Label.L : theme.Type.Readable.Label.M))
+                ...(size === 'S' ? theme.Type.Readable.Label.S : theme.Type.Readable.Label.L)
               }}
             >
               <AnimatedCheckIcon size={size === 'S' ? 14 : (size === 'L' ? 22 : 18)} color={theme.Color.Success.Content['1']} />

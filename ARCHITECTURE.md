@@ -4,13 +4,13 @@ Rule: small pure modules, one token source, App.tsx is composition only.
 
 **Full server side — architecture law (2026-12-22):** signed in,
 backend/memory/schedules/chat/history/MCP discovery/routing/
-execution/Gemini key/tool index all live server-side tied to GitHub
+execution/Gemini key/tool index all live server-side tied to Cloudflare
 OAuth (`api/_dispatch.ts` is the one routing/discovery/execution
 core, shared by cron and `/api/connector?action=dispatch|choose`).
 Browser is a thin shell only: mic, speaker, render, input, cache —
 no client-side agent logic, secrets, fallback or duplicates for
 signed-in work. Background schedules/agents run with the machine
-off and browser closed. Guest = labelled demo. Render-local app
+off and browser closed. Zero guest: signed out shows only the sign-in gate. Render-local app
 actions (theme/settings screens) are the only browser execution.
 **Remote MCP servers only — no local MCP:** public HTTPS only;
 localhost/private URLs rejected in UI, client and server. Auth is
@@ -29,8 +29,8 @@ stripped) → newest thread window (exchanges atomic, clear markers
 honoured) → current request last. Stable prefix (law + memories)
 is cacheable; dynamic thread goes last. Signed-in text/Decision/
 cron/dispatch assemble server-side from the account vault and
-ignore client-sent context; Live setup and guest demo use the same
-assembler over the device copy. No duplicate memory system.
+ignore client-sent context; Live setup uses the same
+assembler over the server-assembled context. No duplicate memory system.
 Memoh patterns adapted (never AGPL code): typed fragments
 (slot/trust/conflict/retention/budget/source ids), correction
 supersession + duplicate/budget drop reasons, BM25-style retrieval,
@@ -44,31 +44,18 @@ embeddings/pgvector, provider cache-hit telemetry.
 follows `main` only after deployment + live verification; do not call
 in-repo/planned work live before that proof.
 
-**Quota isolation (2026-12-22):** hosting is the only shared thing.
-Every Vercel feature (Sandbox/computer/browser, Blob vault, cron,
-server functions) is owner-only per deployment (`api/_owner.ts`);
-each GitHub account connects their own Vercel by one-click deploying
-their own copy, where repo-owner detection makes them the owner.
-The Deploy Button `stores` parameter provisions a private Blob store
-during deploy, so users never create one manually afterward.
-Sign-in on a deployed copy is brokered by the hosted instance
-(`api/_broker.ts`): identity only, signed state, 2-minute
-audience+challenge-bound assertion, public keys at
-`/api/auth/broker-keys`, return origins restricted to
-`https://*.vercel.app` / `https://*.netlify.app` (temporary test host). No GitHub OAuth app homework, no env form,
-no secret copying; custom domains use their own OAuth app.
-Nobody spends another account's Vercel quota.
-**Temporary Netlify host (2026-12-22):** until a great stable
-version passes e2e tests, Netlify may host Starfall; final deploy
-returns to Vercel. `netlify/functions/api.mts` routes every `/api/*`
-path to the same `api/*.ts` handlers (rewrites mirror `vercel.json`);
-`api/_store.ts` is the one vault adapter — Netlify Blobs (strong
-consistency) on Netlify, private Vercel Blob on Vercel, identical
-keys and ciphertext. Scheduled functions mirror cron (`*/5` run,
-daily health; 30s Netlify cap). Computer/Sandbox are Vercel-only and
-return a plain 503 on Netlify. Owner gate unchanged. Sign-in on
-Netlify needs its own GitHub OAuth app env or the hosted broker
-redeployed with the netlify.app allowlist; guest demo needs neither.
+**Quota isolation (2026-12-22):** private Cloudflare Free home,
+owner account pinned (`api/_owner.ts`); only Shifat is the user now.
+
+**Hosting law (2026-12-22, supersedes all earlier hosts):**
+Cloudflare Free only — no Netlify, no Vercel, no GitHub login.
+One Worker + Static Assets, Durable Object SQLite vault
+(`api/_store.ts`, binding `OWNER`), native Browser Run binding,
+Cron Triggers (`*/5` + daily) and the Durable Object alarm.
+Entry Worker provisions each user's own home on their quota;
+see QUOTA-SPLIT.md. Public signup is not open yet: the OAuth
+client stays private until domain verification and public
+promotion complete.
 
 New code goes in the module that owns the concern — never grow App.tsx.
 
@@ -91,7 +78,7 @@ New code goes in the module that owns the concern — never grow App.tsx.
 - `src/storage-keys.ts` every localStorage key (values frozen forever)
 - `src/thread.ts` persistent chats per account: every message carries
   chatId, sessions derived for sidebar Recents/search/open/delete,
-  active chat syncs last-write-wins, Vercel account vault + per-login
+  active chat syncs last-write-wins, Cloudflare account vault + per-login
   local cache, tombstone/chat-delete/legacy-clear merge, secrets
   refused, relevant past-chat snippets for memory-first context ·
   `scripts/test-thread.mjs` mocks
@@ -123,6 +110,8 @@ New code goes in the module that owns the concern — never grow App.tsx.
 - `src/components/SettingsView.tsx` lazy chunk (off home path)
 - `src/components/core/` exact Shade-DS clones (Button variants untouched)
 - `src/styles.css` + `styles.settings.css` — token vars only, no raw values
+
+Scalability law + ceilings/triggers: `SCALABILITY.md`.
 
 ## Verify before push
 `npm run verify` (= check + test + build), then live-verify bundle.

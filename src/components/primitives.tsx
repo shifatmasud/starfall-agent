@@ -3,9 +3,25 @@
  * 2026-12-21); markup, classes and motion identical.
  * AccordionBody: height only, fully opaque (blur/fade = page transition only).
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import Accordion from "./core/Accordion";
+import Toggle from "./core/Toggle";
+import StateLayer from "./core/sub-components/StateLayer";
+import { useTheme } from "./core/sub-components/theme-shim";
+import { shadeTokens } from "../theme";
+
+/** Exact Button StateLayer for hover surfaces that are not Shade Buttons
+ *  (disclosure triggers): Content 1 at Opacity.Hover, 300ms grow/shrink
+ *  inside StateLayer itself. Parent must be position:relative. */
+export function HoverState() {
+  const { theme } = useTheme();
+  return (
+    <span aria-hidden="true" style={{ position: "absolute", inset: 0, overflow: "hidden", borderRadius: "inherit", pointerEvents: "none" }}>
+      <StateLayer color={theme.Color.Base.Content[1]} opacity={shadeTokens.Opacity.Hover} />
+    </span>
+  );
+}
 import { accordionCloseTransition, accordionOpenTransition } from "../motion";
 import { isReducedMotion } from "../route-motion";
 
@@ -19,8 +35,12 @@ export function AccordionBody({ open, className = "settings-disclosure-body", ch
   children: ReactNode;
 }) {
   const reduced = isReducedMotion();
+  // Clip only while height animates; once settled, overflow visible so
+  // focus outlines / success fill at the body edge are never cut
+  // (Memory Save clip RCA 2026-12-22).
+  const [settled, setSettled] = useState(false);
   return (
-    <AnimatePresence initial={false}>
+    <AnimatePresence initial={false} onExitComplete={() => setSettled(false)}>
       {open && (
         <motion.div
           key="content"
@@ -28,7 +48,8 @@ export function AccordionBody({ open, className = "settings-disclosure-body", ch
           animate={{ height: "auto", transition: accordionOpenTransition }}
           exit={{ height: 0, transition: accordionCloseTransition }}
           transition={reduced ? { duration: 0 } : undefined}
-          style={{ overflow: "hidden" }}
+          onAnimationComplete={() => setSettled(true)}
+          style={{ overflow: settled ? "visible" : "hidden" }}
         >
           <div className={className}>
             {children}
@@ -82,13 +103,11 @@ export function SwitchRow({
   onToggle: () => void;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
+    <div
+      data-hover-row
       className="switch-row"
-      disabled={disabled}
-      onClick={onToggle}
+      aria-disabled={disabled || undefined}
+      onClick={() => { if (!disabled) onToggle(); }}
     >
       <span className="switch-copy">
         <span className="switch-label">{label}</span>
@@ -96,10 +115,8 @@ export function SwitchRow({
       </span>
       <span className="switch-meta">
         {stateText && <span className="switch-state">{stateText}</span>}
-        <span className={`switch-track ${checked ? "is-on" : ""}`} aria-hidden="true">
-          <span className="switch-thumb" />
-        </span>
+        <Toggle ariaLabel={label} isOn={checked} disabled={disabled} onToggle={onToggle} />
       </span>
-    </button>
+    </div>
   );
 }

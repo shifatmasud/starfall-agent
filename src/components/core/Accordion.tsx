@@ -30,6 +30,7 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
   const { theme } = useTheme();
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [isHovered, setIsHovered] = useState(false);
+  const [settled, setSettled] = useState(false);
 
   const containerStyle: React.CSSProperties = {
     marginBottom: theme.space['Space.S'],
@@ -93,7 +94,7 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
           <Plus size={parseInt(theme.space['Space.L'])} weight="bold" />
         </motion.div>
       </div>
-      <AnimatePresence initial={false}>
+      <AnimatePresence initial={false} onExitComplete={() => setSettled(false)}>
         {isOpen && (
           /* Height only: content is fully opaque and static; the clip grows. */
           <motion.div
@@ -101,7 +102,8 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
             initial={{ height: 0 }}
             animate={{ height: 'auto', transition: accordionOpenTransition }}
             exit={{ height: 0, transition: accordionCloseTransition }}
-            style={{ overflow: 'hidden' }}
+            onAnimationComplete={() => setSettled(true)}
+            style={{ overflow: settled ? 'visible' : 'hidden' }}
           >
             <div style={contentWrapperStyle}>
               {children}

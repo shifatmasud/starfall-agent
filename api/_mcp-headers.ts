@@ -1,4 +1,4 @@
-// Canonical shared module lives under api/ so Vercel packages it with
+// Canonical shared module lives under api/ so the Worker packages it with
 // serverless functions; src/mcp-headers.ts is only a re-export (no drift).
 // Custom MCP header auth (Shifat, 2026-12-22): any MCP server can
 // connect without OAuth — the form prefills `Authorization: Bearer`

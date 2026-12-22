@@ -5,31 +5,25 @@ import { Brain } from "@phosphor-icons/react/dist/csr/Brain";
 import { CaretDown } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretRight } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { Clock } from "@phosphor-icons/react/dist/csr/Clock";
-import { ClockCounterClockwise } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
 import { DownloadSimple } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { GearSix } from "@phosphor-icons/react/dist/csr/GearSix";
 import { Key } from "@phosphor-icons/react/dist/csr/Key";
 import { Link as LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
-import { SunDim } from "@phosphor-icons/react/dist/csr/SunDim";
 import { UserCircle } from "@phosphor-icons/react/dist/csr/UserCircle";
 import { Button } from "./core/Button";
 import { gentleSpring } from "../motion";
 import { McpIcon } from "./McpIcon";
-import {
-  shadeTokens,
-  type ShadeResolvedTheme,
-  type ShadeThemeMode,
-} from "../theme";
+import { HoverPillRows } from "./core/HoverPillRows";
+import { shadeTokens } from "../theme";
 
 export type SettingsDetailId =
   | "upsy"
   | "connectors"
-  | "appearance"
+  | "mcp"
   | "memory"
   | "schedules"
   | "key"
   | "account"
-  | "activity"
   | "install";
 
 type UpsyStatus = "not_connected" | "connecting" | "connected" | "error" | "disconnecting";
@@ -40,9 +34,6 @@ import type { ToastNotice, ToastTone } from "../toasts";
 export interface SettingsViewProps {
   /** Initial detail section when navigated via deep link; null = list-first. */
   initialDetail: SettingsDetailId | null;
-  themeMode: ShadeThemeMode;
-  resolvedTheme: ShadeResolvedTheme;
-  onChangeThemeMode: (mode: ShadeThemeMode) => void;
   onCloseSettings: () => void;
   onSelectDetail: (detail: SettingsDetailId | null) => void;
   onUpsyConnectionChange?: (connected: boolean) => void;
@@ -60,23 +51,21 @@ export interface SettingsViewProps {
     schedules: string;
     key: string;
     account: string;
-    activity: string;
     showInstall: boolean;
   };
   renderSectionContent: (
-    section: Exclude<SettingsDetailId, "upsy" | "appearance">,
+    section: Exclude<SettingsDetailId, "upsy">,
   ) => React.ReactNode;
 }
 
 const DETAIL_TITLES: Record<SettingsDetailId, string> = {
   upsy: "Upsy",
   connectors: "Connectors",
-  appearance: "Appearance",
+  mcp: "MCP",
   memory: "Memory",
   schedules: "Schedules",
   key: "AI key",
   account: "Account",
-  activity: "Activity",
   install: "Install",
 };
 
@@ -89,9 +78,6 @@ const DETAIL_TITLES: Record<SettingsDetailId, string> = {
  */
 export function SettingsView({
   initialDetail,
-  themeMode,
-  resolvedTheme,
-  onChangeThemeMode,
   onCloseSettings,
   onSelectDetail,
   onUpsyConnectionChange,
@@ -115,12 +101,6 @@ export function SettingsView({
   // browser only asks the server whether Upsy is connected.
   const [upsyStatus, setUpsyStatus] = useState<UpsyStatus>(upsyConnected ? "connected" : "not_connected");
   const [lastAction, setLastAction] = useState<"connect" | "test" | "disconnect" | null>(null);
-  useEffect(() => {
-    setUpsyStatus((prev) => {
-      if (prev === "connecting" || prev === "disconnecting") return prev;
-      return upsyConnected ? "connected" : "not_connected";
-    });
-  }, [upsyConnected]);
   useEffect(() => {
     if (detail !== "upsy") return;
     void fetch(UPSY_STATUS_PATH, { credentials: "same-origin" })
@@ -182,7 +162,7 @@ export function SettingsView({
     setUpsyStatus("connecting");
     setLastAction("connect");
     notifyUpsy("Opening Upsy sign-in…", "neutral", { record: false });
-    // Same server does the whole OAuth; chains GitHub sign-in if needed.
+    // Same server does the whole OAuth; chains Cloudflare sign-in if needed.
     window.location.href = UPSY_CONNECT_PATH;
   };
 
@@ -232,12 +212,6 @@ export function SettingsView({
               ? "Needs attention"
               : "Not connected";
 
-  const appearanceSummary =
-    themeMode === "system"
-      ? `System (${resolvedTheme === "light" ? "Light" : "Dark"})`
-      : themeMode === "light"
-        ? "Light"
-        : "Dark";
 
   return (
     <div className="settings-page settings-list-first" aria-labelledby="settings-title">
@@ -270,16 +244,16 @@ export function SettingsView({
         <motion.div key="list" layout="position" className="settings-groups settings-scroll" data-layout="position">
           <motion.section layout="position" className="settings-group" aria-labelledby="sg-connections">
             <h3 id="sg-connections" className="settings-group-heading">Connections</h3>
-            <ul className="settings-row-list">
+            <HoverPillRows as="ul" className="settings-row-list">
               <motion.li layout="position" className="settings-row-item">
                 <button
                   ref={(el) => { rowRefs.current.connectors = el; }}
                   type="button"
-                  className="settings-row-btn"
+                  data-hover-row className="settings-row-btn"
                   onClick={() => openDetail("connectors")}
                 >
                   <span className="settings-row-lead">
-                    <span className="settings-row-icon"><McpIcon size={18} aria-hidden="true" /></span>
+                    <span className="settings-row-icon plug-icon" aria-hidden="true">🔌</span>
                     <span className="settings-row-text">
                       <span className="settings-row-label">Connectors</span>
                       <span className="settings-row-helper">Upsy, pods and custom links.</span>
@@ -291,37 +265,37 @@ export function SettingsView({
                   </span>
                 </button>
               </motion.li>
-            </ul>
-          </motion.section>
-
-          <motion.section layout="position" className="settings-group" aria-labelledby="sg-preferences">
-            <h3 id="sg-preferences" className="settings-group-heading">Preferences</h3>
-            <ul className="settings-row-list">
               <motion.li layout="position" className="settings-row-item">
                 <button
-                  ref={(el) => { rowRefs.current.appearance = el; }}
+                  ref={(el) => { rowRefs.current.mcp = el; }}
                   type="button"
-                  className="settings-row-btn"
-                  onClick={() => openDetail("appearance")}
+                  data-hover-row className="settings-row-btn"
+                  onClick={() => openDetail("mcp")}
                 >
                   <span className="settings-row-lead">
-                    <span className="settings-row-icon"><SunDim size={18} aria-hidden="true" /></span>
+                    <span className="settings-row-icon"><McpIcon size={18} aria-hidden="true" /></span>
                     <span className="settings-row-text">
-                      <span className="settings-row-label">Appearance</span>
-                      <span className="settings-row-helper">Light, dark, or system.</span>
+                      <span className="settings-row-label">MCP</span>
+                      <span className="settings-row-helper">Let other agents use Starfall.</span>
                     </span>
                   </span>
                   <span className="settings-row-trail">
-                    <span className="settings-row-meta">{appearanceSummary}</span>
+                    <span className="settings-row-meta">Guide</span>
                     <CaretRight size={16} aria-hidden="true" />
                   </span>
                 </button>
               </motion.li>
+            </HoverPillRows>
+          </motion.section>
+
+          <motion.section layout="position" className="settings-group" aria-labelledby="sg-preferences">
+            <h3 id="sg-preferences" className="settings-group-heading">Preferences</h3>
+            <HoverPillRows as="ul" className="settings-row-list">
               <motion.li layout="position" className="settings-row-item">
                 <button
                   ref={(el) => { rowRefs.current.memory = el; }}
                   type="button"
-                  className="settings-row-btn"
+                  data-hover-row className="settings-row-btn"
                   onClick={() => openDetail("memory")}
                 >
                   <span className="settings-row-lead">
@@ -341,7 +315,7 @@ export function SettingsView({
                 <button
                   ref={(el) => { rowRefs.current.schedules = el; }}
                   type="button"
-                  className="settings-row-btn"
+                  data-hover-row className="settings-row-btn"
                   onClick={() => openDetail("schedules")}
                 >
                   <span className="settings-row-lead">
@@ -357,17 +331,17 @@ export function SettingsView({
                   </span>
                 </button>
               </motion.li>
-            </ul>
+            </HoverPillRows>
           </motion.section>
 
           <motion.section layout="position" className="settings-group" aria-labelledby="sg-account">
             <h3 id="sg-account" className="settings-group-heading">Account & App</h3>
-            <ul className="settings-row-list">
+            <HoverPillRows as="ul" className="settings-row-list">
               <motion.li layout="position" className="settings-row-item">
                 <button
                   ref={(el) => { rowRefs.current.key = el; }}
                   type="button"
-                  className="settings-row-btn"
+                  data-hover-row className="settings-row-btn"
                   onClick={() => openDetail("key")}
                 >
                   <span className="settings-row-lead">
@@ -387,7 +361,7 @@ export function SettingsView({
                 <button
                   ref={(el) => { rowRefs.current.account = el; }}
                   type="button"
-                  className="settings-row-btn"
+                  data-hover-row className="settings-row-btn"
                   onClick={() => openDetail("account")}
                 >
                   <span className="settings-row-lead">
@@ -403,32 +377,12 @@ export function SettingsView({
                   </span>
                 </button>
               </motion.li>
-              <motion.li layout="position" className="settings-row-item">
-                <button
-                  ref={(el) => { rowRefs.current.activity = el; }}
-                  type="button"
-                  className="settings-row-btn"
-                  onClick={() => openDetail("activity")}
-                >
-                  <span className="settings-row-lead">
-                    <span className="settings-row-icon"><ClockCounterClockwise size={18} aria-hidden="true" /></span>
-                    <span className="settings-row-text">
-                      <span className="settings-row-label">Activity</span>
-                      <span className="settings-row-helper">Recent actions and connection log.</span>
-                    </span>
-                  </span>
-                  <span className="settings-row-trail">
-                    <span className="settings-row-meta">{summaries.activity}</span>
-                    <CaretRight size={16} aria-hidden="true" />
-                  </span>
-                </button>
-              </motion.li>
               {summaries.showInstall && (
                 <motion.li layout="position" className="settings-row-item">
                   <button
                     ref={(el) => { rowRefs.current.install = el; }}
                     type="button"
-                    className="settings-row-btn"
+                    data-hover-row className="settings-row-btn"
                     onClick={() => openDetail("install")}
                   >
                     <span className="settings-row-lead">
@@ -444,7 +398,7 @@ export function SettingsView({
                   </button>
                 </motion.li>
               )}
-            </ul>
+            </HoverPillRows>
           </motion.section>
         </motion.div>
       ) : detail === "upsy" ? (
@@ -453,19 +407,15 @@ export function SettingsView({
               one Connect. No client token, no second step. */}
           <motion.section layout="position" className="settings-card">
             {(() => {
-              const testingOrDisconnecting =
-                (upsyStatus === "connecting" && lastAction === "test")
-                || upsyStatus === "disconnecting";
-              const isConnectedView = upsyStatus === "connected" || testingOrDisconnecting;
-              const state = upsyState(isConnectedView);
+              const state = upsyState(upsyStatus === "connected");
               const busy = upsyStatus === "connecting" || upsyStatus === "disconnecting";
               const pill = busy || upsyStatus === "error" ? upsySummary : state.pill;
               return (
                 <>
                   <div className="settings-card-head">
-                    <h3 className="settings-card-title">Upsy</h3>
+                    <h3 className="settings-card-title">Your apps and memory</h3>
                     <span
-                      className={`settings-status-pill ${state.pill === "Connected" && !busy ? "is-connected" : `is-${upsyStatus}`}`}
+                      className={`settings-status-pill ${state.pill === "Connected" ? "is-connected" : `is-${upsyStatus}`}`}
                       role="status"
                       aria-live="polite"
                     >
@@ -474,8 +424,8 @@ export function SettingsView({
                   </div>
                   <p className="settings-card-helper">
                     {state.action === "none"
-                      ? "Your apps and memory. Runs in the cloud, even when your machine is off."
-                      : "Connect once. Your apps and memory, in the cloud — even when your machine is off."}
+                      ? "Runs in the cloud, even when your machine is off."
+                      : "Connect once. Runs in the cloud, even when your machine is off."}
                   </p>
                   {state.action === "connect" && (
                     <Button transition={gentleSpring}
@@ -495,29 +445,25 @@ export function SettingsView({
                       </span>
                     </Button>
                   )}
-                  {isConnectedView && (
+                  {upsyStatus === "connected" && (
                     <div className="settings-card-actions">
                       <Button transition={gentleSpring}
                         type="button"
                         variant="secondary"
                         size="M"
                         customRadius={shadeTokens.Radius.L}
-                        disabled={busy}
                         onClick={() => void handleTestConnection()}
                       >
-                        {upsyStatus === "connecting" && lastAction === "test"
-                          ? "Testing…"
-                          : "Test connection"}
+                        Test connection
                       </Button>
                       <Button transition={gentleSpring}
                         type="button"
                         variant="destructive"
                         size="M"
                         customRadius={shadeTokens.Radius.L}
-                        disabled={busy}
                         onClick={() => void handleDisconnectUpsy()}
                       >
-                        {upsyStatus === "disconnecting" ? "Disconnecting…" : "Disconnect"}
+                        Disconnect
                       </Button>
                     </div>
                   )}
@@ -525,35 +471,6 @@ export function SettingsView({
               );
             })()}
           </motion.section>
-        </motion.div>
-      ) : detail === "appearance" ? (
-        <motion.div key={detail} layout="position" className="settings-detail-stack settings-scroll">
-          <fieldset className="settings-group">
-            <legend className="settings-group-heading">Theme</legend>
-            <div className="settings-row-list">
-              {(
-                [
-                  { value: "system", label: "System", helper: "Match your device light or dark mode." },
-                  { value: "light", label: "Light", helper: "Shade-DS light palette." },
-                  { value: "dark", label: "Dark", helper: "Shade-DS dark palette." },
-                ] as const
-              ).map((opt) => (
-                <label key={opt.value} className="settings-row-item settings-choice-row">
-                  <span className="settings-row-text">
-                    <span className="settings-row-label">{opt.label}</span>
-                    <span className="settings-row-helper">{opt.helper}</span>
-                  </span>
-                  <input
-                    type="radio"
-                    name="shade-theme-mode"
-                    className="settings-radio"
-                    checked={themeMode === opt.value}
-                    onChange={() => onChangeThemeMode(opt.value)}
-                  />
-                </label>
-              ))}
-            </div>
-          </fieldset>
         </motion.div>
       ) : (
         <motion.div key={detail} layout="position" className="settings-detail-stack settings-scroll">{renderSectionContent(detail)}</motion.div>

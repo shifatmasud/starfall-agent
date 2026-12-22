@@ -9,15 +9,15 @@
 // POST ?action=remove { id }
 // POST/GET/DELETE ?id=  -> MCP proxy with the stored credential
 import {
-  writeProfile, encryptSecret, decryptSecret, json,
-  rateLimited, clientIp, type CloudServer,
+  writeProfile, writeProfileRetry, encryptSecret, decryptSecret, json,
+  rateLimited, clientIp,
 } from "./_cloud.js";
 import { profileFor } from "./_profile.js";
 import { ownerOnlyResponse } from "./_owner.js";
-import { freshUpsyAccess, migrateUpsy, UPSY_SERVER_ID } from "./_upsy.js";
+import { migrateUpsy, UPSY_SERVER_ID, freshUpsyAccess, upsyConnected, withUpsyRetry } from "./_upsy.js";
 import { buildMcpHeaders, validateCustomHeaders } from "./_mcp-headers.js";
 import { chooseServerTool, routeAndExecuteServer } from "./_dispatch.js";
-import { mcpCallServer } from "./_mcp-call.js";
+import { mcpCallServer, mcpCallServerWithOutputs, mcpWarmServer } from "./_mcp-call.js";
 import { readAccount } from "./_account.js";
 import { assembleMemoryFirstContext } from "./_context-assembly.js";
 import { storeConfigured } from "./_store.js";
@@ -99,9 +99,29 @@ async function handler(req: Request): Promise<Response> {
   if (req.method === "POST" && action === "remove") {
     const body = await req.json().catch(() => null) as { id?: string } | null;
     const id = String(body?.id ?? "");
+    if (id === UPSY_SERVER_ID || id === "upsy-mcp") {
+      return json({ error: "Upsy disconnects from its own page" }, 400);
+    }
     ctx.profile.servers = ctx.profile.servers.filter((s) => s.id !== id);
     await writeProfile(ctx.vault, ctx.profile);
     return json({ ok: true });
+  }
+  // Never-disconnect: refresh the Upsy grant before dispatch/warm/
+  // proxy use its server entry. The entry token is a 15-minute access
+  // token; using it stale is what made Upsy look disconnected.
+  const refreshUpsyFirst = async (): Promise<void> => {
+    if (!upsyConnected(ctx.profile)) return;
+    const fresh = await freshUpsyAccess(ctx.profile);
+    if (fresh.changed) await writeProfileRetry(ctx.vault, ctx.profile);
+  };
+  if (req.method === "POST" && action === "warm") {
+    await refreshUpsyFirst();
+    // Voice-tap prewarm: MCP handshakes in parallel so the first
+    // function call is one trip. Bounded, fire-and-forget safe.
+    await Promise.all(ctx.profile.servers
+      .filter((srv) => !srv.paused && srv.url.startsWith("https://"))
+      .slice(0, 8).map((srv) => mcpWarmServer(srv)));
+    return json({ ok: true, warm: true });
   }
   if (req.method === "POST" && (action === "dispatch" || action === "choose")) {
     // Full-server law: signed-in routing/discovery/execution here,
@@ -112,37 +132,7 @@ async function handler(req: Request): Promise<Response> {
     } | null;
     const text = String(body?.text ?? "").slice(0, 2000).trim();
     if (!text) return json({ error: "Say or type what to do first." }, 400);
-    // Keep Upsy's 15-minute access token fresh before routing/calling,
-    // and retry once with a forced refresh if upstream still rejects.
-    let profileChanged = false;
-    if (ctx.profile.upsy?.refreshEnc) {
-      const refreshed = await freshUpsyAccess(ctx.profile);
-      if (refreshed.changed) profileChanged = true;
-    }
-    const callServer = async (
-      server: CloudServer,
-      tool: string,
-      args: Record<string, unknown>,
-    ): Promise<string> => {
-      try {
-        return await mcpCallServer(server, tool, args);
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "";
-        if (
-          server.id === UPSY_SERVER_ID
-          && ctx.profile.upsy?.refreshEnc
-          && /auth|key|sign-in|401|403|unauthorized/i.test(msg)
-        ) {
-          const forced = await freshUpsyAccess(ctx.profile, true);
-          if (forced.changed) profileChanged = true;
-          if (forced.token && ctx.profile.upsy?.accessEnc) {
-            server.tokenEnc = ctx.profile.upsy.accessEnc;
-            return await mcpCallServer(server, tool, args);
-          }
-        }
-        throw err;
-      }
-    };
+    await refreshUpsyFirst();
     // Memory-first law: server agent reads memories, then thread,
     // before acting. Assembled from the vault, never client-sent.
     const account = await readAccount(ctx.sub).catch(() => null);
@@ -153,19 +143,25 @@ async function handler(req: Request): Promise<Response> {
       memoryEnabled: account.settings.memoryEnabled !== false,
       activeChatId: account.activeChat?.id || undefined,
     }) : null;
+    const callText = (srv: never, tool: string, args: Record<string, unknown>) =>
+      withUpsyRetry(ctx.profile, (srv as { id: string }).id,
+        () => mcpCallServer(srv, tool, args));
+    const callOut = (srv: never, tool: string, args: Record<string, unknown>) =>
+      withUpsyRetry(ctx.profile, (srv as { id: string }).id,
+        () => mcpCallServerWithOutputs(srv, tool, args));
     const out = action === "choose"
       ? await chooseServerTool(ctx.profile, text, {
-        call: callServer,
+        call: callText,
         suggestedTool: body?.suggestedTool ? String(body.suggestedTool).slice(0, 120) : undefined,
       })
       : await routeAndExecuteServer(ctx.profile, text, {
-      call: callServer,
+      call: callOut,
       suggestedTool: body?.suggestedTool ? String(body.suggestedTool).slice(0, 120) : undefined,
       args: (body?.args && typeof body.args === "object") ? body.args : undefined,
       confirmed: body?.confirmed === true,
       contextText: memoryFirst?.combined,
     });
-    if (out.changed || profileChanged) await writeProfile(ctx.vault, ctx.profile);
+    await writeProfileRetry(ctx.vault, ctx.profile);
     return json({ ok: true, ...out, changed: undefined });
   }
   if (action) return json({ error: "unknown action" }, 400);
@@ -175,6 +171,7 @@ async function handler(req: Request): Promise<Response> {
     return json({ error: "method not allowed" }, 405);
   }
   const id = url.searchParams.get("id") ?? "";
+  if (id === UPSY_SERVER_ID) await refreshUpsyFirst();
   const server = ctx.profile.servers.find((s) => s.id === id);
   if (!server) return json({ error: "connector is not saved on the server yet" }, 404);
   if (server.paused) return json({ error: "connector is paused" }, 409);

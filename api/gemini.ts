@@ -1,4 +1,4 @@
-// Gemini key — server-side, per GitHub account (Shifat 2026-12-21:
+// Gemini key — server-side, per Cloudflare account (Shifat 2026-12-21:
 // backend all server cloud, GitHub OAuth). The key is stored AES-GCM
 // encrypted in the account profile and never returned to any browser.
 // Live voice gets a single-use ephemeral token minted here; Background classification
@@ -22,6 +22,12 @@ import { POST as decidePost } from "./_decide.js";
 import { readAccount } from "./_account.js";
 import { assembleMemoryFirstContext } from "./_context-assembly.js";
 import { storeConfigured } from "./_store.js";
+import {
+  chatgptRespond, hasPlanScope, pickModel, refreshTokens,
+} from "./_chatgpt.js";
+import { sanitizeAiSettings, geminiGeneration, chatgptParams } from "./_ai-settings.js";
+import { GENUI_INSTRUCTION } from "./_genui.js";
+import { sanitizeMediaParts } from "./_media.js";
 
 const GOOGLE = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -52,21 +58,26 @@ async function handler(req: Request): Promise<Response> {
 
   if (url.searchParams.get("action") === "text-reply") {
     const key = await decryptSecret(ctx.profile.byokEnc);
-    if (!key) return json({ error: "Add your free AI key in Settings first." }, 400);
+    const gpt = ctx.profile.chatgpt;
+    const gptReady = Boolean(gpt?.accessEnc && hasPlanScope(gpt.scopes));
+    if (!key && !gptReady) return json({ error: "Add your free AI key in Settings first." }, 400);
     const body = await req.json().catch(() => null) as {
       text?: string; context?: string;
       images?: { data?: string; mimeType?: string }[];
+      media?: unknown;
     } | null;
     const text = String(body?.text ?? "").trim().slice(0, 12_000);
     const images = (Array.isArray(body?.images) ? body.images : [])
       .filter((i) => typeof i?.data === "string" && i.data.length < 4_000_000
         && /^image\/(jpeg|png|webp)$/.test(String(i.mimeType ?? "")))
       .slice(0, 4);
-    if (!text && !images.length) return json({ error: "Type something first." }, 400);
+    const media = sanitizeMediaParts(body?.media);
+    if (!text && !images.length && !media.length) return json({ error: "Type something first." }, 400);
     // Memory-first law, full server-side: memories + thread are
     // assembled HERE from the account vault. Client-sent context is
     // ignored for signed-in lanes — the browser is a thin shell.
     const account = await readAccount(ctx.sub);
+    const ai = sanitizeAiSettings(account?.settings.prefs.ai);
     const memoryFirst = assembleMemoryFirstContext({
       records: (account?.records ?? []) as never[],
       thread: (account?.thread ?? []) as never[],
@@ -74,8 +85,53 @@ async function handler(req: Request): Promise<Response> {
       memoryEnabled: account?.settings.memoryEnabled !== false,
       activeChatId: account?.activeChat?.id || undefined,
     });
+    // Optional GPT lane: connected ChatGPT plan answers typed replies,
+    // memory-first assembled above exactly like Gemini. No silent
+    // fallback — a GPT failure is a plain error the person can act on.
+    if (gptReady && gpt && media.length) {
+      return json({ error: "Audio, video, and PDF need the Gemini lane. Disconnect ChatGPT in Settings, or send text/images." }, 400);
+    }
+    if (gptReady && gpt) {
+      let access = await decryptSecret(gpt.accessEnc);
+      if ((!access || (gpt.expiresAt ?? 0) < Date.now() + 60_000) && gpt.clientId) {
+        const refresh = await decryptSecret(gpt.refreshEnc);
+        const tokens = refresh ? await refreshTokens(gpt.clientId, refresh).catch(() => null) : null;
+        if (!tokens?.access_token) {
+          return json({ error: "ChatGPT sign-in expired. Reconnect it in Settings, or disconnect to use Gemini." }, 401);
+        }
+        access = tokens.access_token;
+        gpt.accessEnc = await encryptSecret(access);
+        if (tokens.refresh_token) gpt.refreshEnc = await encryptSecret(tokens.refresh_token);
+        if (tokens.id_token) gpt.idTokenEnc = await encryptSecret(tokens.id_token);
+        gpt.expiresAt = Date.now() + (tokens.expires_in ?? 3600) * 1000;
+        await writeProfile(ctx.vault, ctx.profile);
+      }
+      if (!gpt.model) {
+        const res = await fetch("https://api.openai.com/v1/models", {
+          headers: { Authorization: `Bearer ${access}` },
+          signal: AbortSignal.timeout(15_000),
+        }).catch(() => null);
+        const picked = res?.ok ? pickModel(await res.json().catch(() => null)) : null;
+        if (!picked) return json({ error: "ChatGPT has no model available for this plan yet." }, 502);
+        gpt.model = picked.slug; gpt.modelName = picked.display_name ?? picked.slug;
+        await writeProfile(ctx.vault, ctx.profile);
+      }
+      const out = await chatgptRespond({
+        accessToken: access,
+        model: ai.chatgptModel && (!gpt.models?.length || gpt.models.some((m) => m.slug === ai.chatgptModel)) ? ai.chatgptModel : gpt.model,
+        params: chatgptParams(ai),
+        instructions: "You are Starfall, a quiet, humane assistant. Answer in plain, "
+          + "warm, short sentences. The person typed this; reply in text. "
+          + "Actions on their apps/devices run through Starfall tools "
+          + "separately — never claim you did an action here.\n\n"
+          + GENUI_INSTRUCTION + "\n\n"
+          + memoryFirst.stablePrefix,
+        thread: memoryFirst.thread, text, images,
+      });
+      return "reply" in out ? json({ reply: out.reply }) : json({ error: out.error }, 502);
+    }
     try {
-      const res = await fetch(`${GOOGLE}/models/gemini-flash-latest:generateContent`, {
+      const res = await fetch(`${GOOGLE}/models/${ai.geminiModel}:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({
@@ -84,6 +140,7 @@ async function handler(req: Request): Promise<Response> {
             + "warm, short sentences. The person typed this; reply in text. "
             + "Actions on their apps/devices run through Starfall tools "
             + "separately — never claim you did an action here.\n\n"
+            + GENUI_INSTRUCTION + "\n\n"
             + memoryFirst.stablePrefix,
           }] },
           contents: [
@@ -94,10 +151,11 @@ async function handler(req: Request): Promise<Response> {
             })),
             { role: "user", parts: [
               ...images.map((i) => ({ inlineData: { mimeType: i.mimeType, data: i.data } })),
-              { text },
+              ...media.map((m) => ({ inlineData: { mimeType: m.mimeType, data: m.data } })),
+              { text: text || "Please look at the attached file and reply helpfully." },
             ] },
           ],
-          generationConfig: { maxOutputTokens: 1024 },
+          generationConfig: geminiGeneration(ai),
         }),
         signal: AbortSignal.timeout(30_000),
       });
@@ -109,7 +167,7 @@ async function handler(req: Request): Promise<Response> {
       if (!res.ok || !reply) {
         return json({ error: "Starfall could not answer just now. Try again." }, 502);
       }
-      return json({ reply: reply.slice(0, 8_000) });
+      return json({ reply: reply.slice(0, 12_000) });
     } catch {
       return json({ error: "Could not reach Google. Try again in a moment." }, 502);
     }

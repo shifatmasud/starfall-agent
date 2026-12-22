@@ -10,7 +10,7 @@
  */
 export {
   shadeTokens, shadeFonts, shadeBaseUnits, geminiBeamColors,
-  getBorder1px, getBorder1pxEdge, getOutline1px, diffusedBorderColor,
+  getBorder1px, getBorder1pxEdge, getOutline2px, diffusedBorderColor,
   applyShadeTokens, getShadeCssVars, getShadePalette,
   type ShadeThemeMode, type ShadeResolvedTheme,
 } from "./theme";

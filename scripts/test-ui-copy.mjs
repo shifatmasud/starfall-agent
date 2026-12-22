@@ -1,0 +1,98 @@
+// UI copy audit guards (2026-12-22 screenshot sweep): no literal
+// quotes in JSX text, no duplicate sign-in, no stale provider/voice copy.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+const settings = readFileSync(new URL("../src/components/SettingsView.tsx", import.meta.url), "utf8");
+assert.doesNotMatch(app, /^\s*"Private · Free"\s*$/m);
+assert.doesNotMatch(app, /^\s*"Computer workspace[^"]*"\s*$/m);
+assert.equal((app.match(/>\s*Sign in with Cloudflare\s*</g) || []).length, 1, "one sign-in button label");
+assert.doesNotMatch(app, /voice is ready/);
+assert.doesNotMatch(app, /GitHub profile|GitHub avatar/);
+assert.doesNotMatch(settings, /Shade-DS (light|dark) palette/);
+assert.doesNotMatch(settings, /<h3 className="settings-card-title">Upsy<\/h3>/);
+assert.match(app, /github\?\.user[\s\S]{0,200}Saved encrypted in your cloud/);
+const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+assert.match(css, /text-wrap:\s*balance/, "headings balance (optical hierarchy)");
+assert.match(css, /text-wrap:\s*pretty/, "body copy pretty wrap (no orphans)");
+assert.match(css, /@media \(pointer:\s*coarse\)/, "coarse-pointer targets (Fitts)");
+assert.match(css, /touch-action:\s*manipulation/, "no tap delay (Doherty/feedback)");
+const stateLayer = readFileSync(new URL("../src/components/core/sub-components/StateLayer.tsx", import.meta.url), "utf8");
+assert.match(stateLayer, /STATE_GROW_TRANSITION = \{\s*duration: shadeTokens\.Time\["3x"\] \/ 1000/);
+assert.match(stateLayer, /STATE_SHRINK_TRANSITION = \{\s*duration: shadeTokens\.Time\["3x"\] \/ 1000/);
+// Gentle motion audit: no snappy 100/150ms app transitions.
+for (const f of ["../src/styles.css", "../src/styles.settings.css"]) {
+  const css = readFileSync(new URL(f, import.meta.url), "utf8");
+  assert.doesNotMatch(css, /transition:[^;]*--shade-time-(1x|subtle-1)/, f);
+}
+const motion = readFileSync(new URL("../src/motion.ts", import.meta.url), "utf8");
+assert.match(motion, /departTransition = \{ duration: shadeTokens\.Time\.Subtle\[2\]/);
+assert.match(motion, /accordionOpenTransition = \{ height: \{ duration: shadeTokens\.Time\["3x"\]/);
+// Settings simplify 2026-12-22: cloud defaults on, toggle wall gone.
+for (const gone of ["Always-on schedules\"","Use your AI key overnight","Automatic (when","label=\"Cloud sync\"","label=\"Auto-remember\""]) assert.ok(!app.includes(gone), gone+" removed");
+assert.match(app,/label="Pause all schedules"/); assert.match(app,/label="Notifications"/);
+assert.ok(!settings.includes('openDetail("appearance")') && !settings.includes('openDetail("activity")'),"list essential only");
+// Bare-minimum everywhere (2026-12-22): sidebar matches Settings list —
+// no Appearance (Theme lives in Account Preferences), no Activity page.
+assert.doesNotMatch(app,/href="#\/settings\/(appearance|activity)"/,"sidebar bare-minimum");
+assert.doesNotMatch(app,/<span className="rail-label">(Appearance|Activity)<\/span>/,"sidebar labels bare-minimum");
+assert.doesNotMatch(settings,/\| "(appearance|activity)"/,"no appearance/activity detail ids");
+const routeSrc=readFileSync(new URL("../src/route.ts",import.meta.url),"utf8");
+assert.doesNotMatch(routeSrc,/SETTINGS_SECTIONS[^\]]*"(appearance|activity)"/,"routes bare-minimum");
+for (const keep of ["Connectors","Memory","Schedules","AI key"]) assert.match(app,new RegExp(`<span className="rail-label">${keep}</span>`),keep+" sidebar kept");
+console.log("test-sidebar-bare: ok");
+const mem=readFileSync(new URL("../src/memory.ts",import.meta.url),"utf8");
+assert.match(mem,/cloudKeyVault: true/);
+console.log("test-ui-copy: ok");
+// 0 guest (Shifat 2026-12-22): sign-in gate before App mounts.
+const main=readFileSync(new URL("../src/main.tsx",import.meta.url),"utf8");
+assert.match(main,/AuthGate/,"auth gate mounts before app");
+const gate=readFileSync(new URL("../src/components/AuthGate.tsx",import.meta.url),"utf8");
+assert.match(gate,/\/api\/auth\/me/); assert.match(gate,/Sign in with Cloudflare/);
+assert.match(gate,/user \? children/,"signed-in only renders app");
+assert.doesNotMatch(gate,/guest|Continue as|demo/i);
+// Button hierarchy (Shifat 2026-12-22): Primary one main, Secondary
+// supporting, Tertiary quiet/text, Destructive danger. No outline drift.
+assert.doesNotMatch(app, /variant="outline"/, "no outline actions");
+assert.doesNotMatch(app, /"outline"\}/, "no outline toggle states");
+assert.match(app, /variant="tertiary"[^>]*onClick=\{cancelPending\}>Cancel/);
+assert.match(app, /variant="destructive"[\s\S]{0,400}Remove saved key/);
+assert.match(app, /variant="destructive"[\s\S]{0,500}Forget everything/);
+console.log("test-button-hierarchy: ok");
+// Action order (Shifat 2026-12-22): Primary top/left first, then
+// Secondary, Tertiary, Destructive last in every action group.
+const before=(a,b,msg)=>assert.ok(app.indexOf(a)>-1&&app.indexOf(a)<app.indexOf(b),msg);
+before('onClick={() => setConfirmDeleteChatId(null)}>Keep','onClick={() => deleteChat(chat.id)}>Delete','chat Keep before Delete');
+before('onClick={() => setConfirmForgetAll(false)}','Yes, forget all','forget Keep before destructive');
+before('onClick={() => setConfirmDeleteAccount(false)}','Yes, delete','account Keep before destructive');
+assert.match(app,/variant="primary"[\s\S]{0,900}LabelSlot active=\{keyBusy[\s\S]{0,500}variant="secondary"[\s\S]{0,500}Get free key/,'AI key Save primary first, Get secondary');
+before('<MagneticGlowButton','className="composer-btn-mic"','composer primary before tertiary mic');
+console.log("test-action-order: ok");
+// Account preferences (Shifat 2026-12-22): Sound + Theme only, cloud
+// saved via prefs; name prefilled from signed-in name, never empty.
+assert.match(app,/label="Sound"/,"Sound preference");
+assert.match(app,/aria-label="Theme"/,"Theme preference");
+assert.doesNotMatch(app,/<HoverPillRows className="settings-row-list" role="group" aria-label="Preferences">\s*<\/HoverPillRows>/,"Preferences not empty");
+assert.match(app,/deriveFirstName\(\{ name: github/,"name prefill from account");
+console.log("test-account-preferences: ok");
+assert.doesNotMatch(app,/Your name \(for Hello\)/,"name field removed");
+assert.match(app,/lh3\.googleusercontent\.com/,"Google avatar allowed");
+assert.match(app,/avatarInitials/,"avatar fallback");
+console.log("test-avatar: ok");
+// Logo lockup (Shifat exact): logo 1.5 : text 1, text box trimmed to
+// cap-height top + baseline bottom, center-center alignment, scalable em.
+// Inter cap = 0.7275em; visible star = 1.5 x cap = 1.091em; SVG path is
+// inset 8% each side (visible = 0.84 x box), so box = 1.3em.
+assert.match(css,/\.logo \{[^}]*font-size: var\(--shade-label-l-size\)/,"logo em base = Label.L");
+assert.match(css,/\.brand-name \{[^}]*font-size: var\(--shade-label-l-size\)/,"logo text size = Label.L");
+assert.match(css,/\.brand-name \{[^}]*line-height: var\(--shade-label-l-lh\)/,"logo text line-height = Label.L");
+assert.match(css,/\.brand-name \{[^}]*font-weight: var\(--shade-label-l-weight\)/,"logo text weight = Label.L");
+assert.match(css,/\.brand-name \{[^}]*letter-spacing: var\(--shade-label-l-ls\)/,"logo text letter-spacing = Label.L");
+assert.match(css,/\.brand-star \{[^}]*width: 1\.3em/,"logo 1.5 vs text 1 (cap-trimmed)");
+assert.match(css,/\.brand-name \{[^}]*text-box-trim: trim-both/,"text box trimmed");
+assert.match(css,/\.brand-name \{[^}]*text-box-edge: cap alphabetic/,"cap top baseline bottom");
+assert.match(css,/@supports \(text-box-trim: trim-both\)[\s\S]{0,200}\.brand-star \{ transform: none; \}/,"center-center when trimmed");
+assert.match(app,/<span className="brand-name">Starfall<\/span>/,"wordmark is Starfall only");
+assert.doesNotMatch(app,/<span className="brand-name">Starfall Agent<\/span>/,"Agent removed from wordmark");
+assert.match(app,/<h1 className="sr-only">Starfall<\/h1>/,"accessible heading matches wordmark");
+console.log("test-logo-alignment: ok");

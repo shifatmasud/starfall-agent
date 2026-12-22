@@ -17,4 +17,6 @@ export const STORAGE_KEYS = {
   thinking: "starfall-thinking",
   /** Per-account thread cache prefix: starfall.thread.v1.<login|guest> (src/thread.ts). */
   threadPrefix: "starfall.thread.v1.",
+  connectVercelStarted: "starfall.connectVercelStarted",
+  accountSyncStamp: "starfall.accountSyncStamp.v1",
 } as const;

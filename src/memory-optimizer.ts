@@ -10,6 +10,7 @@
 // memory exactly as it was. Server-side ledger (PR #32 direction)
 // can reuse these pure rules behind api/server endpoints later.
 import type { MemoryKind, MemoryRecord } from "./memory.ts";
+import { memoryTokens, tokenSimilarity } from "./memory-policy.ts";
 
 export interface MemoryPair {
   older: MemoryRecord;
@@ -31,17 +32,8 @@ const KIND_WEIGHT: Record<MemoryKind, number> = {
   person: 0.75, place: 0.7, episode: 0.45,
 };
 
-function tokens(text: string): Set<string> {
-  return new Set(text.toLowerCase().split(/[^a-z0-9\u0980-\u09FF]+/)
-    .filter((w) => w.length > 2));
-}
-
 export function memorySimilarity(a: string, b: string): number {
-  const x = tokens(a); const y = tokens(b);
-  if (!x.size || !y.size) return 0;
-  let hit = 0;
-  for (const w of x) if (y.has(w)) hit += 1;
-  return hit / new Set([...x, ...y]).size;
+  return tokenSimilarity(memoryTokens(a), memoryTokens(b));
 }
 
 /** Deterministic importance: kind + confidence + recency + source. */
@@ -55,22 +47,54 @@ export function memoryImportance(r: MemoryRecord, now = Date.now()): number {
 }
 
 export function findMemoryPairs(records: MemoryRecord[]): MemoryPair[] {
-  const visible = records.filter((r) => !r.deleted && r.text.trim());
-  const pairs: MemoryPair[] = [];
-  for (let i = 0; i < visible.length; i += 1) {
-    for (let j = i + 1; j < visible.length; j += 1) {
-      const a = visible[i]; const b = visible[j];
-      if (a.kind !== b.kind && a.kind !== "correction" && b.kind !== "correction") continue;
-      const similarity = memorySimilarity(a.text, b.text);
-      if (similarity < 0.4) continue;
-      const [older, newer] = a.updatedAt <= b.updatedAt ? [a, b] : [b, a];
-      pairs.push({
-        older, newer, similarity,
-        verdict: similarity >= 0.82 ? "duplicate" : "ambiguous",
-      });
+  const visible = records.filter((r) => !r.deleted && r.text.trim()
+    && !(r.validUntil !== undefined && r.validUntil <= Date.now()));
+  // Inverted index, never O(n^2) tokenization (measured 423ms at 500
+  // records before; weak phones + 10ms Worker CPU cannot afford it).
+  // Token sets computed once; candidate pairs share >=1 token, exact
+  // duplicates also bucket by normalized text so a token shared by
+  // every record cannot hide them.
+  const sets = visible.map((r) => memoryTokens(r.text));
+  const postings = new Map<string, number[]>();
+  sets.forEach((set, i) => {
+    for (const w of set) {
+      const list = postings.get(w);
+      if (list) list.push(i); else postings.set(w, [i]);
+    }
+  });
+  const candidates = new Set<string>();
+  const addPair = (i: number, j: number) => {
+    if (i !== j) candidates.add(i < j ? `${i}:${j}` : `${j}:${i}`);
+  };
+  for (const list of postings.values()) {
+    if (list.length > 120) continue; // ubiquitous token: no signal
+    for (let a = 0; a < list.length; a += 1) {
+      for (let b = a + 1; b < list.length; b += 1) addPair(list[a], list[b]);
     }
   }
-  return pairs.sort((x, y) => y.similarity - x.similarity);
+  const exact = new Map<string, number[]>();
+  visible.forEach((r, i) => {
+    const key = r.text.trim().toLowerCase();
+    const list = exact.get(key);
+    if (list) list.push(i); else exact.set(key, [i]);
+  });
+  for (const list of exact.values()) {
+    for (let a = 1; a < list.length; a += 1) addPair(list[0], list[a]);
+  }
+  const pairs: MemoryPair[] = [];
+  for (const key of candidates) {
+    const [i, j] = key.split(":").map(Number);
+    const a = visible[i]; const b = visible[j];
+    if (a.kind !== b.kind && a.kind !== "correction" && b.kind !== "correction") continue;
+    const similarity = tokenSimilarity(sets[i], sets[j]);
+    if (similarity < 0.4) continue;
+    const [older, newer] = a.updatedAt <= b.updatedAt ? [a, b] : [b, a];
+    pairs.push({
+      older, newer, similarity,
+      verdict: similarity >= 0.82 ? "duplicate" : "ambiguous",
+    });
+  }
+  return pairs.sort((x, y) => y.similarity - x.similarity).slice(0, 200);
 }
 
 /**

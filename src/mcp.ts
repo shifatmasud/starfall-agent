@@ -13,6 +13,7 @@ import {
 } from "./connecting";
 import { buildMcpHeaders, validateCustomHeaders } from "./mcp-headers";
 import { POD_PRESETS, UPSY_MCP_URL, remoteMcpUrlError } from "./connectors";
+import { outputsFromMcpContent, type OutputPart } from "./output";
 
 type McpRequestOptions = { timeout?: number; maxTotalTimeout?: number };
 type McpClient = {
@@ -95,24 +96,23 @@ export function preloadMcpSdk(): void {
     import("@modelcontextprotocol/sdk/client/streamableHttp.js"),
   ]).catch(() => null);
 }
-const toolsCache = new Map<string, { at: number; identity: string; tools: McpToolInfo[] }>();
-const serverIdentity = (server: McpServerConfig) =>
-  JSON.stringify([server.url, server.token, server.headers, server.proxyUrl, Boolean(server.serverSide)]);
-/** Warm a persistent session in background; tools cached 60s per config identity. */
+const toolsCache = new Map<string, { at: number; tools: McpToolInfo[] }>();
+/** Warm a persistent session in background; tools cached 60s. */
 export async function warmMcp(server: McpServerConfig): Promise<McpToolInfo[] | null> {
   if (!server.url || server.paused) return null;
-  const identity = serverIdentity(server);
-  const cached = toolsCache.get(server.id);
-  if (cached && cached.identity === identity && Date.now() - cached.at < 60_000) return cached.tools;
+  const identity = JSON.stringify([server.url, server.token, server.headers, server.proxyUrl, Boolean(server.serverSide)]);
+  const cached = toolsCache.get(`${server.id}\n${identity}`);
+  if (cached && Date.now() - cached.at < 60_000) return cached.tools;
   try {
     const tools = await listMcpTools(server);
-    toolsCache.set(server.id, { at: Date.now(), identity, tools });
+    toolsCache.set(`${server.id}\n${identity}`, { at: Date.now(), tools });
+    void identity;
     return tools;
   } catch { return null; }
 }
 
 async function connect(server: McpServerConfig): Promise<McpClient> {
-  const identity = serverIdentity(server);
+  const identity = JSON.stringify([server.url, server.token, server.headers, server.proxyUrl, Boolean(server.serverSide)]);
   const existing = clients.get(server.id);
   if (existing?.identity === identity) return existing.client;
   // Duplicate taps / startup + Settings hydration share one attempt.
@@ -227,10 +227,10 @@ async function connectOnce(server: McpServerConfig, identity: string): Promise<M
 }
 
 export async function disconnectMcp(serverId: string): Promise<void> {
+  for (const k of [...toolsCache.keys()]) if (k.startsWith(`${serverId}\n`)) toolsCache.delete(k);
   connectGeneration.set(serverId, (connectGeneration.get(serverId) ?? 0) + 1);
   const entry = clients.get(serverId);
   clients.delete(serverId);
-  toolsCache.delete(serverId);
   try { await entry?.client.close(); } catch { /* already gone */ }
 }
 
@@ -263,12 +263,23 @@ export async function listMcpTools(server: McpServerConfig): Promise<McpToolInfo
   }));
 }
 
+export interface McpToolResult { text: string; outputs: OutputPart[] }
+
 /** Realtime tool call. Caller must run router + trust gate first. */
 export async function callMcpTool(
   server: McpServerConfig,
   toolName: string,
   args: Record<string, unknown>,
 ): Promise<string> {
+  return (await callMcpToolWithOutputs(server, toolName, args)).text;
+}
+
+/** Same call, keeping image/video/audio/file content for chat. */
+export async function callMcpToolWithOutputs(
+  server: McpServerConfig,
+  toolName: string,
+  args: Record<string, unknown>,
+): Promise<McpToolResult> {
   try {
     const client = await connect(server);
     const result = await client.callTool(
@@ -278,7 +289,9 @@ export async function callMcpTool(
     const content = (result.content ?? []) as { type: string; text?: string }[];
     const text = content.filter((c) => c.type === "text").map((c) => c.text ?? "").join("\n").trim();
     if (result.isError) throw new Error(text || "That action reported an error.");
-    return text || "Done.";
+    const outputs = outputsFromMcpContent(content);
+    const prose = outputs.length && text.startsWith("{") ? "" : text;
+    return { text: prose || (outputs.length ? "Here it is." : "Done."), outputs };
   } catch (err) {
     if (isAuthError(err)) {
       throw new Error(server.id === "upsy-mcp"
@@ -303,7 +316,9 @@ export async function callMcpTool(
     const content = (result.content ?? []) as { type: string; text?: string }[];
     const text = content.filter((c) => c.type === "text").map((c) => c.text ?? "").join("\n").trim();
     if (result.isError) throw new Error(text || (err instanceof Error ? err.message : "Action error"));
-    return text || "Done.";
+    const outputs = outputsFromMcpContent(content);
+    const prose = outputs.length && text.startsWith("{") ? "" : text;
+    return { text: prose || (outputs.length ? "Here it is." : "Done."), outputs };
   }
 }
 

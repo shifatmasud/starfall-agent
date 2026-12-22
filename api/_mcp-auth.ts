@@ -1,0 +1,118 @@
+// Starfall MCP auth — OAuth 2.1 + Authorization: Bearer API key ONLY.
+// No sync code, no cookie auth for MCP calls. The signed-in session is
+// used only to consent to OAuth and to create/revoke API keys in
+// Settings. Secrets are stored hashed (SHA-256) + encrypted at rest in
+// the owner vault; plaintext keys/tokens are shown exactly once.
+import { del, get, put } from "./_store.js";
+import { sha256Hex, type SessionUser } from "./_auth.js";
+import { decryptSecret, encryptSecret } from "./_cloud.js";
+import { isDeploymentOwner } from "./_owner.js";
+
+export const MCP_SCOPE = "starfall.full";
+const b64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+export const randomToken = (prefix: string, bytes = 32) =>
+  prefix + b64url(crypto.getRandomValues(new Uint8Array(bytes)));
+
+async function save(path: string, value: unknown) {
+  await put(path, JSON.stringify({ enc: await encryptSecret(JSON.stringify(value)), updatedAt: Date.now(), version: 1 }));
+}
+async function load<T>(path: string): Promise<T | null> {
+  try {
+    const r = await get(path);
+    if (!r?.stream) return null;
+    const stored = JSON.parse(await new Response(r.stream).text()) as { enc?: string };
+    const plain = stored.enc ? await decryptSecret(stored.enc) : "";
+    return plain ? JSON.parse(plain) as T : null;
+  } catch { return null; }
+}
+const hashPath = async (kind: string, secret: string) =>
+  `mcp-auth/${kind}/${(await sha256Hex(`starfall-mcp:${kind}:${secret}`)).slice(0, 48)}.json`;
+
+export interface McpIdentity { sub: string; login: string; email?: string; accountId?: string; via: "oauth" | "api-key"; scope: string }
+interface TokenRecord { sub: string; login: string; email?: string; accountId?: string; scope: string; exp: number; clientId?: string }
+interface ClientRecord { clientId: string; name: string; redirectUris: string[]; createdAt: number }
+interface CodeRecord extends TokenRecord { clientId: string; redirectUri: string; challenge: string; resource: string }
+export interface ApiKeyMeta { id: string; name: string; prefix: string; createdAt: number; lastUsedAt?: number }
+
+export async function registerClient(name: string, redirectUris: string[]): Promise<ClientRecord> {
+  const client: ClientRecord = { clientId: randomToken("sf_client_", 18), name: name.slice(0, 80) || "MCP agent", redirectUris, createdAt: Date.now() };
+  await save(`mcp-auth/clients/${client.clientId}.json`, client);
+  return client;
+}
+export const readClient = (id: string) =>
+  /^sf_client_[A-Za-z0-9_-]+$/.test(id) ? load<ClientRecord>(`mcp-auth/clients/${id}.json`) : Promise.resolve(null);
+
+export async function createCode(user: SessionUser, clientId: string, redirectUri: string, challenge: string, resource: string): Promise<string> {
+  const code = randomToken("sf_code_", 32);
+  const rec: CodeRecord = { sub: user.sub, login: user.login, email: user.email, accountId: user.accountId, scope: MCP_SCOPE, exp: Date.now() + 10 * 60_000, clientId, redirectUri, challenge, resource };
+  await save(await hashPath("codes", code), rec);
+  return code;
+}
+export async function redeemCode(code: string, clientId: string, redirectUri: string, verifier: string): Promise<TokenRecord | null> {
+  const path = await hashPath("codes", code);
+  const rec = await load<CodeRecord>(path);
+  if (!rec) return null;
+  await del(path).catch(() => undefined); // one-time, even on failure
+  if (rec.exp < Date.now() || rec.clientId !== clientId || rec.redirectUri !== redirectUri) return null;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  if (b64url(new Uint8Array(digest)) !== rec.challenge) return null;
+  return rec;
+}
+export async function issueTokens(rec: TokenRecord) {
+  const access = randomToken("sf_at_", 32), refresh = randomToken("sf_rt_", 32);
+  await save(await hashPath("access", access), { ...rec, exp: Date.now() + 3600_000 });
+  await save(await hashPath("refresh", refresh), { ...rec, exp: Date.now() + 90 * 86_400_000 });
+  return { access_token: access, token_type: "Bearer", expires_in: 3600, refresh_token: refresh, scope: MCP_SCOPE };
+}
+export async function rotateRefresh(refresh: string, clientId: string) {
+  const path = await hashPath("refresh", refresh);
+  const rec = await load<TokenRecord>(path);
+  if (!rec) return null;
+  await del(path).catch(() => undefined);
+  if (rec.exp < Date.now() || (rec.clientId && rec.clientId !== clientId)) return null;
+  return issueTokens(rec);
+}
+export async function revokeToken(token: string) {
+  await del(await hashPath("access", token)).catch(() => undefined);
+  await del(await hashPath("refresh", token)).catch(() => undefined);
+}
+
+/** API keys: index per user (metadata only) + hashed key records. */
+const indexPath = async (sub: string) => `mcp-auth/keys-index/${(await sha256Hex(`starfall-mcp-user:${sub}`)).slice(0, 40)}.json`;
+export async function listApiKeys(sub: string): Promise<ApiKeyMeta[]> {
+  return (await load<ApiKeyMeta[]>(await indexPath(sub))) ?? [];
+}
+export async function createApiKey(user: SessionUser, name: string): Promise<{ meta: ApiKeyMeta; key: string }> {
+  const key = randomToken("sf_", 32);
+  const meta: ApiKeyMeta = { id: randomToken("key_", 9), name: name.slice(0, 60) || "API key", prefix: key.slice(0, 10), createdAt: Date.now() };
+  const rec: TokenRecord & { keyId: string } = { sub: user.sub, login: user.login, email: user.email, accountId: user.accountId, scope: MCP_SCOPE, exp: Number.MAX_SAFE_INTEGER, keyId: meta.id };
+  await save(await hashPath("keys", key), rec);
+  const keys = [meta, ...(await listApiKeys(user.sub))].slice(0, 20);
+  await save(await indexPath(user.sub), keys);
+  return { meta, key };
+}
+export async function revokeApiKey(sub: string, id: string): Promise<boolean> {
+  const keys = await listApiKeys(sub);
+  const meta = keys.find((k) => k.id === id);
+  if (!meta) return false;
+  // Key records are addressed by key hash; scan is impossible by design,
+  // so revocation marks the id in a deny record checked on every call.
+  await save(`mcp-auth/revoked/${id}.json`, { at: Date.now() });
+  await save(await indexPath(sub), keys.filter((k) => k.id !== id));
+  return true;
+}
+
+/** The ONLY MCP credential check: Authorization: Bearer <oauth|api-key>. */
+export async function authenticateMcp(req: Request): Promise<McpIdentity | null> {
+  const header = req.headers.get("authorization") ?? "";
+  const match = header.match(/^Bearer\s+(\S+)$/i);
+  if (!match) return null;
+  const token = match[1];
+  const kind = token.startsWith("sf_at_") ? "access" : token.startsWith("sf_") ? "keys" : null;
+  if (!kind) return null;
+  const rec = await load<TokenRecord & { keyId?: string }>(await hashPath(kind, token));
+  if (!rec || rec.exp < Date.now()) return null;
+  if (rec.keyId && await load(`mcp-auth/revoked/${rec.keyId}.json`)) return null;
+  if (!isDeploymentOwner(rec)) return null;
+  return { sub: rec.sub, login: rec.login, email: rec.email, accountId: rec.accountId, via: kind === "access" ? "oauth" : "api-key", scope: rec.scope };
+}

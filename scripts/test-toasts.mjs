@@ -6,6 +6,7 @@ import {
   classifyActivityToast,
   classifyStatusToast,
   enqueueToast,
+  homeStatusOrbState,
   homeStatusText,
   isHomepageStatusSurface,
   makeToast,
@@ -149,4 +150,15 @@ assert.equal(
   "voice-status",
 );
 
-console.log("toast mock tests passed (57)");
+
+// Libraries.dev Thinking Orbs adaptation: only ongoing home status gets
+// one quiet orb; outcomes/errors/idle never animate.
+assert.equal(homeStatusOrbState("Working"), "working");
+assert.equal(homeStatusOrbState("Connecting"), "connecting");
+assert.equal(homeStatusOrbState("Connecting voice chat…"), "connecting");
+assert.equal(homeStatusOrbState("Listening — 96 actions ready."), "listening");
+assert.equal(homeStatusOrbState("Connectors connected."), null);
+assert.equal(homeStatusOrbState("Could not start voice chat."), null);
+assert.equal(homeStatusOrbState(""), null);
+
+console.log("toast mock tests passed (64)");

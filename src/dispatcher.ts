@@ -388,7 +388,10 @@ export class Dispatcher {
     };
     this.emit(intent, "heard", `Live called ${name.replaceAll("_", " ")}.`);
     if (isInternalAction(name)) {
-      return compactToolResult(await this.executeInternalPlanned(intent, name, gen));
+      const raw = await this.executeInternalPlanned(intent, name, gen);
+      // Outputs ride beside the compact result for chat rendering;
+      // App strips them before anything reaches Live (no base64).
+      return { ...compactToolResult(raw), ...(raw.outputs ? { outputs: raw.outputs } : {}) };
     }
     let candidate = this.findCandidate(name);
     if (!candidate) {
@@ -405,7 +408,8 @@ export class Dispatcher {
     if (result.needs_clarification) {
       return { status: "needs_detail", question: result.question };
     }
-    return compactToolResult(result);
+    return { ...compactToolResult(result),
+      ...(result.outputs ? { outputs: result.outputs } : {}) };
   }
 
   /** Internal actions as routable candidates beside MCP tools. */

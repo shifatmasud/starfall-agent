@@ -2,7 +2,7 @@
 // "It should be same server. No need extra cloud. No need client side.").
 //
 // Zero split: a single OAuth grant lives on Starfall's server, encrypted
-// per GitHub account. The live app reaches Upsy through /api/upsy (the
+// per Cloudflare account. The live app reaches Upsy through /api/upsy (the
 // browser never holds a token) and the 24/7 executor uses the very same
 // grant, so Upsy works identically with the machine on or off.
 import {
@@ -69,7 +69,21 @@ export function migrateUpsy(profile: CloudProfile): boolean {
 }
 
 export function upsyConnected(profile: CloudProfile): boolean {
-  return Boolean((profile.upsy ?? profile.upsyCloud)?.refreshEnc);
+  const g = profile.upsy ?? profile.upsyCloud;
+  return Boolean(g?.refreshEnc && !g.disconnected);
+}
+
+/** Keepalive cadence: prove + rotate the grant at least this often,
+ * even if nobody opens Starfall, so refresh tokens never rot idle. */
+export const UPSY_KEEPALIVE_MS = 6 * 60 * 60_000;
+export function upsyHealthDue(profile: CloudProfile, now = Date.now()): boolean {
+  const g = profile.upsy ?? profile.upsyCloud;
+  if (!g?.refreshEnc || g.disconnected) return false;
+  if (g.nextRetryAt && g.nextRetryAt > now) return false;
+  if (g.failCount || g.needsReconnect) return true;
+  if (!g.expiresAt || g.expiresAt <= now + 5 * 60_000) return true;
+  if (!g.lastOkAt) return true;
+  return g.lastOkAt <= now - UPSY_KEEPALIVE_MS;
 }
 
 function inferScope(toolName: string): string {
@@ -88,7 +102,7 @@ export async function fetchUpsyTools(accessToken: string) {
     Accept: "application/json, text/event-stream",
     Authorization: `Bearer ${accessToken}`,
   };
-  const rpc = async (payload: { id?: number; [k: string]: unknown }, session?: string) => {
+  const rpc = async (payload: unknown, session?: string) => {
     const res = await fetch(UPSY_CONNECT_URL, {
       method: "POST",
       headers: { ...headers, ...(session ? { "Mcp-Session-Id": session } : {}) },
@@ -96,9 +110,10 @@ export async function fetchUpsyTools(accessToken: string) {
       signal: AbortSignal.timeout(20_000),
     });
     const text = await res.text();
-    const parsed = parseMcpHttpResponse(res.status, res.ok, text, payload.id);
     return {
-      parsed,
+      parsed: parseMcpHttpResponse<{
+        result?: { tools?: { name: string; description?: string; inputSchema?: Record<string, unknown> }[] };
+      }>(res.status, text, (payload as { id?: number }).id),
       session: res.headers.get("mcp-session-id") ?? session,
     };
   };
@@ -123,13 +138,17 @@ export async function storeUpsyGrant(
   grant: { clientId: string; access: string; refresh?: string; expiresIn?: number },
 ): Promise<void> {
   migrateUpsy(profile);
+  const now = Date.now();
   profile.upsy = {
     clientId: grant.clientId,
     accessEnc: await encryptSecret(grant.access),
     refreshEnc: grant.refresh
       ? await encryptSecret(grant.refresh)
       : profile.upsy?.refreshEnc,
-    expiresAt: Date.now() + (grant.expiresIn ?? 900) * 1000,
+    expiresAt: now + (grant.expiresIn ?? 900) * 1000,
+    updatedAt: now, pendingAt: now,
+    lastOkAt: now, healthAt: now, failCount: 0,
+    nextRetryAt: undefined, needsReconnect: false,
   };
   const tools = await fetchUpsyTools(grant.access).catch(() => []);
   const server = {
@@ -146,44 +165,163 @@ export async function storeUpsyGrant(
  * A fresh access token for the one grant, refreshing (and rotating the
  * refresh token) when expiring or when forced after an upstream 401.
  * Caller persists the profile when `changed` is true.
+ *
+ * Never-disconnect rules:
+ * - Concurrent refreshes are single-flight per refresh token: one
+ *   provider call, every caller adopts the rotated grant. Replaying
+ *   a just-rotated refresh token is how grants die.
+ * - A stale clone arriving after rotation adopts the recent rotation
+ *   from memory instead of replaying the dead token.
+ * - Failures never clear the grant. Transient failures record a
+ *   bounded retry; invalid_grant marks needsReconnect so the client
+ *   auto-reconnects once (loop-guarded) instead of asking.
  */
+interface RefreshOutcome {
+  ok: boolean; token: string;
+  accessEnc?: string; refreshEnc?: string; expiresAt?: number;
+  updatedAt: number; invalidGrant?: boolean;
+}
+const inflight = new Map<string, Promise<RefreshOutcome>>();
+const recentRotations = new Map<string, { outcome: RefreshOutcome; at: number }>();
+const RECENT_TTL = 30 * 60_000;
+
+function applyOutcome(profile: CloudProfile, outcome: RefreshOutcome): void {
+  const grant = profile.upsy;
+  if (!grant || !outcome.ok) return;
+  grant.accessEnc = outcome.accessEnc;
+  if (outcome.refreshEnc) grant.refreshEnc = outcome.refreshEnc;
+  grant.expiresAt = outcome.expiresAt;
+  grant.updatedAt = outcome.updatedAt;
+  grant.lastOkAt = outcome.updatedAt;
+  grant.healthAt = outcome.updatedAt;
+  grant.failCount = 0;
+  grant.nextRetryAt = undefined;
+  grant.needsReconnect = false;
+  const server = profile.servers.find((x) => x.id === UPSY_SERVER_ID);
+  if (server) server.tokenEnc = grant.accessEnc;
+  else if (grant.refreshEnc) {
+    profile.servers.push({
+      id: UPSY_SERVER_ID, name: "Upsy", url: UPSY_CONNECT_URL,
+      tokenEnc: grant.accessEnc,
+      scopes: ["read", "click", "type", "send", "delete"],
+      paused: false, tools: [],
+    });
+  }
+}
+
+/** Adopt a rotation another request just made; true if adopted. */
+export function adoptRecentRotation(profile: CloudProfile): boolean {
+  migrateUpsy(profile);
+  const grant = profile.upsy;
+  if (!grant?.refreshEnc || grant.disconnected) return false;
+  const hit = recentRotations.get(grant.refreshEnc);
+  if (!hit || Date.now() - hit.at > RECENT_TTL) return false;
+  if ((grant.updatedAt ?? 0) >= hit.outcome.updatedAt) return false;
+  applyOutcome(profile, hit.outcome);
+  return true;
+}
+
+async function refreshOnce(
+  clientId: string, refreshEnc: string, refresh: string,
+): Promise<RefreshOutcome> {
+  const existing = inflight.get(refreshEnc);
+  if (existing) return existing;
+  const run = (async (): Promise<RefreshOutcome> => {
+    const now = Date.now();
+    try {
+      const res = await fetch(UPSY_TOKEN, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "refresh_token", refresh_token: refresh,
+          client_id: clientId, resource: UPSY_CONNECT_URL,
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const data = await res.json().catch(() => null) as
+        { access_token?: string; refresh_token?: string; expires_in?: number; error?: string } | null;
+      if (!res.ok || !data?.access_token) {
+        return {
+          ok: false, token: "", updatedAt: now,
+          invalidGrant: data?.error === "invalid_grant"
+            || res.status === 400 || res.status === 401,
+        };
+      }
+      const outcome: RefreshOutcome = {
+        ok: true, token: data.access_token,
+        accessEnc: await encryptSecret(data.access_token),
+        refreshEnc: data.refresh_token
+          ? await encryptSecret(data.refresh_token) : undefined,
+        expiresAt: now + (data.expires_in ?? 900) * 1000,
+        updatedAt: now,
+      };
+      if (recentRotations.size >= 32) {
+        recentRotations.delete(recentRotations.keys().next().value as string);
+      }
+      recentRotations.set(refreshEnc, { outcome, at: now });
+      return outcome;
+    } catch {
+      return { ok: false, token: "", updatedAt: now };
+    } finally {
+      inflight.delete(refreshEnc);
+    }
+  })();
+  inflight.set(refreshEnc, run);
+  return run;
+}
+
 export async function freshUpsyAccess(
   profile: CloudProfile,
   force = false,
 ): Promise<{ token: string; changed: boolean }> {
   let changed = migrateUpsy(profile);
+  if (adoptRecentRotation(profile)) changed = true;
   const grant = profile.upsy;
-  if (!grant?.refreshEnc) return { token: "", changed };
-  if (!force && grant.expiresAt && grant.expiresAt > Date.now() + 60_000) {
+  if (!grant?.refreshEnc || grant.disconnected) return { token: "", changed };
+  if (!force && grant.expiresAt && grant.expiresAt > Date.now() + 120_000) {
     return { token: await decryptSecret(grant.accessEnc), changed };
   }
   const refresh = await decryptSecret(grant.refreshEnc);
   if (!refresh) return { token: "", changed };
+  const outcome = await refreshOnce(grant.clientId, grant.refreshEnc, refresh);
+  if (outcome.ok) {
+    applyOutcome(profile, outcome);
+    return { token: outcome.token, changed: true };
+  }
+  // Failure: grant stays. Record health + bounded retry so cron and
+  // status keep trying without hammering, and the client knows when
+  // a true auto-reconnect is needed.
+  const now = Date.now();
+  grant.failCount = (grant.failCount ?? 0) + 1;
+  grant.healthAt = now;
+  grant.needsReconnect = Boolean(outcome.invalidGrant);
+  grant.nextRetryAt = now + Math.min(
+    6 * 60 * 60_000, 5 * 60_000 * 2 ** Math.min(grant.failCount - 1, 6));
+  const accessStillValid = grant.expiresAt && grant.expiresAt > now + 30_000;
+  return {
+    token: !force && accessStillValid
+      ? await decryptSecret(grant.accessEnc) : "",
+    changed: true,
+  };
+}
+
+/**
+ * Run a server-side Upsy call; on an auth failure (access revoked
+ * early, expiry clock skew) force-refresh once and replay. A 401
+ * means the call never ran upstream, so replay cannot duplicate it.
+ * Caller persists the profile afterwards (grant may have rotated).
+ */
+export async function withUpsyRetry<T>(
+  profile: CloudProfile, serverId: string, run: () => Promise<T>,
+): Promise<T> {
   try {
-    const res = await fetch(UPSY_TOKEN, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        grant_type: "refresh_token", refresh_token: refresh,
-        client_id: grant.clientId, resource: UPSY_CONNECT_URL,
-      }),
-      signal: AbortSignal.timeout(15_000),
-    });
-    const data = await res.json().catch(() => null) as
-      { access_token?: string; refresh_token?: string; expires_in?: number } | null;
-    if (!res.ok || !data?.access_token) {
-      // Refresh refused: fall back to the stored access token if it may
-      // still work; upstream 401 will surface plainly to the caller.
-      return { token: force ? "" : await decryptSecret(grant.accessEnc), changed };
-    }
-    grant.accessEnc = await encryptSecret(data.access_token);
-    if (data.refresh_token) grant.refreshEnc = await encryptSecret(data.refresh_token);
-    grant.expiresAt = Date.now() + (data.expires_in ?? 900) * 1000;
-    const server = profile.servers.find((x) => x.id === UPSY_SERVER_ID);
-    if (server) server.tokenEnc = grant.accessEnc;
-    changed = true;
-    return { token: data.access_token, changed };
-  } catch {
-    return { token: force ? "" : await decryptSecret(grant.accessEnc), changed };
+    return await run();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (serverId !== UPSY_SERVER_ID
+      || !/401|403|unauthorized|sign-in|needs a key/i.test(msg)) throw err;
+    const fresh = await freshUpsyAccess(profile, true);
+    if (!fresh.token) throw err;
+    return run();
   }
 }

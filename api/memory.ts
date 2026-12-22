@@ -1,4 +1,4 @@
-// Starfall cloud memory — Vercel Blob (private store "starfall-memory").
+// Starfall cloud memory — owner Durable Object SQLite vault.
 //
 // The browser encrypts memory with a key derived from the user's sync
 // secret before upload. This function only ever sees ciphertext + an auth
@@ -69,17 +69,17 @@ async function handler(req: Request): Promise<Response> {
   // Two identity routes, same encrypted store:
   //  - sync code: vault + auth derived client-side from the code.
   //  - GitHub session (?mode=github): vault derived server-side from the
-  //    GitHub account id; ciphertext still needs the sync code to read.
+  //    Cloudflare account id; ciphertext still needs the sync code to read.
   let vault = url.searchParams.get("vault") ?? "";
   let auth = req.headers.get("x-starfall-auth") ?? "";
   // Owner-quota isolation: writes create Blob storage on the owner's
   // project, so only the deployment owner may write. Others may read
   // or delete a vault they already have, never create new storage.
-  if (req.method !== "GET" && req.method !== "DELETE"
-    && url.searchParams.get("mode") !== "account") return ownerOnlyResponse();
-  if (url.searchParams.get("mode") === "account") {
+  const sessionUser = await readSession(req);
+  if (!sessionUser || !isDeploymentOwner(sessionUser)) return ownerOnlyResponse();
+  if (url.searchParams.get("mode") === "github") {
     const user = await readSession(req);
-    if (!user) return json({ error: "sign in first" }, 401);
+    if (!user) return json({ error: "sign in with Cloudflare first" }, 401);
     if (!isDeploymentOwner(user) && req.method !== "GET" && req.method !== "DELETE") {
       return ownerOnlyResponse();
     }

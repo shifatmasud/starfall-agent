@@ -29,7 +29,8 @@ assert.match(app, /textReply/);
 // and the ephemeral WebSocket uses v1beta (same surface that mints it).
 const live = readFileSync(new URL("../src/live.ts", import.meta.url), "utf8");
 const gemini = readFileSync(new URL("../src/gemini.ts", import.meta.url), "utf8");
-assert.match(app, /setLiveState\("connecting"\);[\s\S]{0,600}fetchLiveToken/);
+assert.match(app, /setLiveState\("connecting"\);[\s\S]{0,600}liveTokenPrewarmRef\.current!\.take\(\)/);
+assert.match(app, /onPointerDown=\{\(\) => \{ if \(!typed\.trim\(\) && liveState === "off"\) void liveTokenPrewarmRef\.current\?\.warm\(\); \}\}/);
 assert.match(gemini, /fetchWithTimeout\("\/api\/gemini\?action=live-token"/);
 assert.match(live, /v1beta\.GenerativeService\.BidiGenerateContentConstrained/);
 assert.doesNotMatch(live, /v1alpha\.GenerativeService\.BidiGenerateContentConstrained/);

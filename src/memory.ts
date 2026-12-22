@@ -1,8 +1,8 @@
 // Starfall memory — portable & persistent, ON by default.
 //
-// Every GitHub account is auto-provisioned a cloud vault on login:
+// Every Cloudflare account is auto-provisioned a cloud vault on login:
 // persistent memory + 24/7 scheduling default ON, opt-out toggles.
-// Account memory is AES-GCM encrypted at rest in Vercel Blob with a
+// Account memory is AES-GCM encrypted at rest in the owner Durable Object SQLite vault with a
 // server key (not end-to-end — the server syncs devices and runs
 // schedules; UI says so plainly). This device keeps an encrypted
 // IndexedDB cache for instant/offline recall. Portable extras:
@@ -11,11 +11,15 @@
 //   3. Optional sync through the user's own MCP memory server.
 // Secrets are refused at the door: keys, tokens, passwords, codes and
 // card-like numbers are never saved as memories. The chat thread itself
-// persists per account in the same Vercel vault (src/thread.ts).
+// persists per account in the same Durable Object SQLite vault (src/thread.ts).
 import { loadSecret, saveSecret, removeSecret } from "./byok";
 import { winsOver } from "./auto-sync";
 import type { McpServerConfig, McpToolInfo } from "./mcp";
+import { mergeCloudPrefs, readLocalPrefs, writeLocalPrefs, type CloudPrefs } from "./cloud-prefs.ts";
 import { mergeThreadMessages, sanitizeThread, type ThreadMessage } from "./thread";
+import { STORAGE_KEYS } from "./storage-keys";
+import { capMemoryRecords, capTombstoned, forgottenTokenHashes, memoryTokens, tokenSimilarity } from "./memory-policy.ts";
+import { selectMemories } from "./context-assembly.ts";
 
 export type MemoryKind =
   | "profile" | "preference" | "routine" | "person" | "place" | "episode" | "correction";
@@ -48,6 +52,11 @@ export interface MemoryRecord {
   /** Form-after-chat provenance: where this memory came from. */
   sourceMessageId?: string;
   sourceChatId?: string;
+  /** Temporal validity (Zep pattern): fact ends at validUntil. */
+  validFrom?: number;
+  validUntil?: number;
+  supersededBy?: string;
+  forgottenTokens?: string[];
 }
 
 export interface MemorySettings {
@@ -62,7 +71,7 @@ export interface MemorySettings {
   defaultsV2: boolean;
   pendingSync: boolean;
   schedulesPaused: boolean;
-  /** Optional MCP memory server sync (separate from Vercel cloud). */
+  /** Optional MCP memory server sync (separate from Cloudflare cloud). */
   syncServerId: string; // "" = no sync server chosen
   syncRead: boolean;
   syncWrite: boolean;
@@ -87,7 +96,7 @@ export const DEFAULT_MEMORY_SETTINGS: MemorySettings = {
   syncWrite: false,
   lastSyncAt: null,
   cloud24: true,
-  cloudKeyVault: false,
+  cloudKeyVault: true,
 };
 
 export function deviceId(): string {
@@ -105,7 +114,8 @@ export function deviceId(): string {
 
 /** Records the person can see/use — tombstones stay hidden. */
 export const visibleRecords = (records: MemoryRecord[]): MemoryRecord[] =>
-  records.filter((r) => !r.deleted);
+  records.filter((r) => !r.deleted
+    && !(r.validUntil !== undefined && r.validUntil <= Date.now()));
 
 const STORE_NAME = "starfall-memory-v1";
 const MAX_RECORDS = 500;
@@ -178,7 +188,7 @@ export async function loadMemory(): Promise<MemoryState> {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<MemoryState>;
       if (Array.isArray(parsed.records)) {
-        state.records = parsed.records.filter(isRecord).slice(0, MAX_RECORDS);
+        state.records = capMemoryRecords(parsed.records.filter(isRecord), MAX_RECORDS);
       }
       if (Array.isArray((parsed as { messages?: unknown[] }).messages)) {
         state.messages = ((parsed as { messages: PendingMessage[] }).messages)
@@ -198,6 +208,8 @@ export async function loadMemory(): Promise<MemoryState> {
           // under the old defaults. New toggles record explicit opt-outs.
           state.settings.cloudEnabled = true;
           state.settings.cloud24 = true;
+          state.settings.cloudKeyVault = true;
+          state.settings.autoSave = true;
           state.settings.defaultsV2 = true;
           state.schedules = state.schedules.map((s) => ({ ...s, cloud: s.cloud !== false }));
         }
@@ -258,6 +270,27 @@ export async function addMemory(
     (r) => !r.deleted && r.kind === kind && r.text.toLowerCase() === clean.toLowerCase(),
   );
   if (dupe) return { state, record: dupe, reason: "I already remember that." };
+  // Mem0 ADD/UPDATE at the write door: a near-duplicate updates the
+  // existing record instead of filling the 500 cap with copies that
+  // later evict real memories. Deterministic, zero model tokens.
+  const cleanTokens = memoryTokens(clean);
+  const nearDuplicate = visibleRecords(state.records)
+    .filter((r) => r.kind === kind)
+    .map((r) => ({ r, sim: tokenSimilarity(cleanTokens, memoryTokens(r.text)) }))
+    .filter((x) => x.sim >= 0.82)
+    .sort((a, b) => b.sim - a.sim)[0]?.r;
+  if (nearDuplicate && kind !== "correction") {
+    const updated: MemoryRecord = {
+      ...nearDuplicate, text: clean, updatedAt: Date.now(), deviceId: deviceId(),
+      confidence: Math.max(nearDuplicate.confidence, confidence),
+      sourceMessageId: provenance.sourceMessageId?.slice(0, 100) ?? nearDuplicate.sourceMessageId,
+      sourceChatId: provenance.sourceChatId?.slice(0, 100) ?? nearDuplicate.sourceChatId,
+      validUntil: undefined, supersededBy: undefined,
+    };
+    const next = { ...state, records: state.records.map((r) => r.id === updated.id ? updated : r) };
+    await persist(next);
+    return { state: next, record: updated, reason: "Updated what I remembered." };
+  }
   const record: MemoryRecord = {
     id: newId(), kind, text: clean,
     createdAt: Date.now(), updatedAt: Date.now(), source,
@@ -266,7 +299,19 @@ export async function addMemory(
     sourceMessageId: provenance.sourceMessageId?.slice(0, 100),
     sourceChatId: provenance.sourceChatId?.slice(0, 100),
   };
-  const next = { ...state, records: [record, ...state.records].slice(0, MAX_RECORDS) };
+  // A correction ends overlapping older facts temporally (history kept,
+  // injection stopped) instead of relying on overlap heuristics forever.
+  const base = kind === "correction"
+    ? state.records.map((r) => {
+        if (r.deleted || r.kind === "correction") return r;
+        const sim = tokenSimilarity(cleanTokens, memoryTokens(r.text));
+        const shared = [...cleanTokens].filter((w) => memoryTokens(r.text).has(w)).length;
+        return sim >= 0.35 && shared >= 2
+          ? { ...r, validUntil: record.createdAt, supersededBy: record.id, updatedAt: record.createdAt }
+          : r;
+      })
+    : state.records;
+  const next = { ...state, records: capMemoryRecords([record, ...base], MAX_RECORDS) };
   await persist(next);
   return { state: next, record };
 }
@@ -278,7 +323,7 @@ export async function updateMemory(id: string, text: string): Promise<MemoryStat
   const next = {
     ...state,
     records: state.records.map((r) =>
-      r.id === id ? { ...r, text: clean, updatedAt: Date.now(), deviceId: deviceId() } : r),
+      r.id === id && !r.deleted ? { ...r, text: clean, updatedAt: Date.now(), deviceId: deviceId() } : r),
   };
   await persist(next);
   return next;
@@ -290,7 +335,8 @@ export async function deleteMemory(id: string): Promise<MemoryState> {
   const next = {
     ...state,
     records: state.records.map((r) =>
-      r.id === id ? { ...r, deleted: true, text: "", updatedAt: now, deviceId: deviceId() } : r),
+      r.id === id ? { ...r, deleted: true, text: "", updatedAt: now, deviceId: deviceId(),
+        forgottenTokens: forgottenTokenHashes(r.text) } : r),
   };
   await persist(next);
   return next;
@@ -302,7 +348,8 @@ export async function forgetEverything(): Promise<MemoryState> {
   const next = {
     ...state,
     records: state.records.map((r) =>
-      r.deleted ? r : { ...r, deleted: true, text: "", updatedAt: now, deviceId: deviceId() }),
+      r.deleted ? r : { ...r, deleted: true, text: "", updatedAt: now, deviceId: deviceId(),
+        forgottenTokens: forgottenTokenHashes(r.text) }),
   };
   await persist(next);
   return next;
@@ -315,23 +362,30 @@ export function mergeRecords(local: MemoryRecord[], remote: MemoryRecord[]): Mem
     const existing = byId.get(r.id);
     if (!existing || winsOver(r, existing)) byId.set(r.id, r);
   }
-  return [...byId.values()]
-    .sort((a, b) => b.updatedAt - a.updatedAt)
-    .slice(0, MAX_RECORDS);
+  return capMemoryRecords([...byId.values()], MAX_RECORDS);
 }
 
-/** Keyword recall — local, instant, no model call needed. */
+/**
+ * Forget auto-undo RCA (2026-12-22): a sync round snapshots local state,
+ * then spends seconds on network. A Forget tapped mid-round wrote a
+ * newer tombstone to the cache, but the round then persist()ed its
+ * stale merged snapshot over it — the memory came back by itself.
+ * Before any sync persist, re-merge the LATEST local cache: the newer
+ * tombstone (or any newer local edit) always wins over the snapshot.
+ */
+export function remergeLatest(
+  merged: { records: MemoryRecord[]; schedules: ScheduleRecord[] },
+  latest: MemoryState,
+): { records: MemoryRecord[]; schedules: ScheduleRecord[] } {
+  return {
+    records: mergeRecords(merged.records, latest.records),
+    schedules: mergeSchedules(merged.schedules, latest.schedules),
+  };
+}
+
+/** Ranked recall — same BM25 + relevance gate as every model lane. */
 export function recallMemories(all: MemoryRecord[], query: string, limit = 6): MemoryRecord[] {
-  const records = visibleRecords(all);
-  const words = query.toLowerCase().split(/[^a-z0-9\u0980-\u09FF]+/).filter((w) => w.length > 2);
-  if (!words.length) return records.slice(0, limit);
-  const scored = records.map((r) => {
-    const hay = `${r.kind} ${r.text}`.toLowerCase();
-    let score = words.filter((w) => hay.includes(w)).length;
-    if (r.kind === "profile" || r.kind === "preference") score += 0.25;
-    return { r, score };
-  }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
-  return scored.slice(0, limit).map((x) => x.r);
+  return selectMemories(all, query, { limit }) as MemoryRecord[];
 }
 
 /**
@@ -340,21 +394,8 @@ export function recallMemories(all: MemoryRecord[], query: string, limit = 6): M
  * last, hard-capped so the voice loop stays lite.
  */
 export function memorySummary(all: MemoryRecord[]): string {
-  const records = visibleRecords(all);
-  if (!records.length) return "";
-  const order: MemoryKind[] = ["profile", "preference", "routine", "person", "place", "correction", "episode"];
-  const lines: string[] = [];
-  let used = 0;
-  for (const kind of order) {
-    for (const r of records.filter((x) => x.kind === kind)
-      .sort((a, b) => (b.importance ?? 0) - (a.importance ?? 0) || b.updatedAt - a.updatedAt)) {
-      const line = `- (${kind}) ${r.text}`;
-      if (used + line.length > SUMMARY_CHAR_CAP) break;
-      lines.push(line);
-      used += line.length + 1;
-    }
-  }
-  return lines.join("\n");
+  return selectMemories(all, "", { charBudget: SUMMARY_CHAR_CAP, limit: 12 })
+    .map((r) => `- (${r.kind}) ${r.text}`).join("\n");
 }
 
 /** Portable export — one JSON file the user owns. */
@@ -402,7 +443,7 @@ export async function importMemory(json: string): Promise<{ state: MemoryState; 
     .map((s) => ({ ...s, cloud: s.cloud !== false }));
   const next = {
     ...state,
-    records: [...incoming, ...state.records].slice(0, MAX_RECORDS),
+    records: capMemoryRecords([...incoming, ...state.records], MAX_RECORDS),
     schedules: mergeSchedules(state.schedules, incomingSchedules),
   };
   await persist(next);
@@ -504,8 +545,8 @@ export function parseSyncedMemory(text: string): { kind: MemoryKind; text: strin
     .map((line) => ({ kind: "preference" as MemoryKind, text: line }));
 }
 
-/* ---- Vercel cloud memory (ciphertext only) ----
- * Memory lives in your Vercel cloud, encrypted. Only your devices can
+/* ---- Cloudflare cloud memory (ciphertext only) ----
+ * Memory lives in your Cloudflare cloud, encrypted. Only your devices can
  * read it. The sync code derives both the vault address and the
  * encryption key on-device; the server stores ciphertext + an auth hash.
  * Same code on another device = same memory, portable everywhere.
@@ -568,12 +609,14 @@ export interface CloudSyncResult {
  * server failure keeps local memory and marks pendingSync for retry.
  */
 export async function syncCloudMemory(
-  secret: string, opts: { account?: boolean } = {},
+  secret: string, opts: { github?: boolean } = {},
 ): Promise<CloudSyncResult> {
   const state = await loadMemory();
   const { vault, auth, key } = await cloudKeys(normalizeSyncCode(secret));
   const headers = { "x-starfall-auth": auth };
-  const endpoint = opts.account ? "/api/memory?mode=account" : `/api/memory?vault=${vault}`;
+  // GitHub mode: server derives the vault from the signed-in account;
+  // the sync code remains the encryption key only your devices hold.
+  const endpoint = opts.github ? "/api/memory?mode=github" : `/api/memory?vault=${vault}`;
   let remote: MemoryRecord[] = [];
   let remoteSchedules: ScheduleRecord[] = [];
   let remoteMessages: PendingMessage[] = [];
@@ -592,8 +635,11 @@ export async function syncCloudMemory(
   } else if (getRes.status !== 404) {
     throw new Error(`Could not reach cloud memory (${getRes.status}). Everything on this device is safe.`);
   }
-  const merged = mergeRecords(state.records, remote);
-  const mergedSchedules = mergeSchedules(state.schedules, remoteSchedules);
+  let merged = mergeRecords(state.records, remote);
+  let mergedSchedules = mergeSchedules(state.schedules, remoteSchedules);
+  // A Forget during the network round must win over this snapshot.
+  ({ records: merged, schedules: mergedSchedules } =
+    remergeLatest({ records: merged, schedules: mergedSchedules }, await loadMemory()));
   const mergedMessages = [...state.messages, ...remoteMessages]
     .filter((m, i, all) => all.findIndex((x) => x.id === m.id) === i)
     .sort((a, b) => b.createdAt - a.createdAt).slice(0, 50);
@@ -608,6 +654,8 @@ export async function syncCloudMemory(
     body: JSON.stringify({ iv: b64(iv), ciphertext: b64(new Uint8Array(cipher)) }),
   });
   if (!putRes.ok) throw new Error(`Could not save to cloud memory (${putRes.status}). Everything on this device is safe.`);
+  ({ records: merged, schedules: mergedSchedules } =
+    remergeLatest({ records: merged, schedules: mergedSchedules }, await loadMemory()));
   const next: MemoryState = {
     records: merged,
     schedules: mergedSchedules,
@@ -626,9 +674,9 @@ export async function syncCloudMemory(
 }
 
 /** Delete the cloud copy (local memory stays). Used by forget-cloud + tests. */
-export async function deleteCloudMemory(secret: string, opts: { account?: boolean } = {}): Promise<void> {
+export async function deleteCloudMemory(secret: string, opts: { github?: boolean } = {}): Promise<void> {
   const { vault, auth } = await cloudKeys(normalizeSyncCode(secret));
-  const endpoint = opts.account ? "/api/memory?mode=account" : `/api/memory?vault=${vault}`;
+  const endpoint = opts.github ? "/api/memory?mode=github" : `/api/memory?vault=${vault}`;
   const res = await fetch(endpoint, {
     method: "DELETE", headers: { "x-starfall-auth": auth }, credentials: "same-origin",
   });
@@ -641,7 +689,7 @@ export function mergeSchedules(local: ScheduleRecord[], remote: ScheduleRecord[]
     const existing = byId.get(r.id);
     if (!existing || winsOver(r, existing)) byId.set(r.id, r);
   }
-  return [...byId.values()].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 200);
+  return capTombstoned([...byId.values()], 200);
 }
 
 export async function saveSchedules(schedules: ScheduleRecord[]): Promise<MemoryState> {
@@ -653,16 +701,16 @@ export async function saveSchedules(schedules: ScheduleRecord[]): Promise<Memory
 
 /** Vault + auth for the 24/7 automation profile (same sync-code identity). */
 export async function automationIdentity(
-  secret: string, account: boolean,
+  secret: string, github: boolean,
 ): Promise<{ endpoint: string; headers: Record<string, string> }> {
   const { vault, auth } = await cloudKeys(normalizeSyncCode(secret));
   return {
-    endpoint: account ? "/api/automation?mode=account" : `/api/automation?vault=${vault}`,
+    endpoint: github ? "/api/automation?mode=github" : `/api/automation?vault=${vault}`,
     headers: { "x-starfall-auth": auth },
   };
 }
 
-/* ---- GitHub account vault sync (default-on, no sync code needed) ---- */
+/* ---- Cloudflare account vault sync (default-on, no sync code needed) ---- */
 
 /** Connector config as synced through the account vault (encrypted at rest). */
 export type SyncedConnector = Omit<McpServerConfig, "status"> & {
@@ -680,7 +728,7 @@ export function mergeConnectors(
     const existing = byId.get(c.id);
     if (!existing || winsOver(c, existing)) byId.set(c.id, c);
   }
-  return [...byId.values()].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 50);
+  return capTombstoned([...byId.values()], 50);
 }
 
 export interface AccountSyncResult {
@@ -691,11 +739,12 @@ export interface AccountSyncResult {
   thread: ThreadMessage[];
   /** Open chat, last-write-wins across devices. */
   activeChat: { id: string; updatedAt: number };
+  prefs: CloudPrefs;
   message: string;
 }
 
 /**
- * Sync with the auto-provisioned GitHub account vault: pull → merge
+ * Sync with the auto-provisioned Cloudflare account vault: pull → merge
  * (last-write-wins, tombstones included) → push. Server settings win
  * for explicit opt-outs made on another device; local explicit opt-out
  * is pushed up. Account memory is server-side encrypted at rest.
@@ -706,11 +755,34 @@ export async function syncAccountMemory(
   localActiveChat: { id: string; updatedAt: number } = { id: "", updatedAt: 0 },
 ): Promise<AccountSyncResult> {
   const state = await loadMemory();
-  const getRes = await fetch("/api/account", { credentials: "same-origin" });
+  // Scalability: remember last pushed hash + server stamp. Local
+  // unchanged -> conditional pull only; server unchanged -> no PUT,
+  // no whole-vault decrypt/encrypt on either side.
+  const hashOf = (v: unknown) => { const t = JSON.stringify(v); let h = 2166136261;
+    for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return `${t.length}:${(h >>> 0).toString(36)}`; };
+  const stampOf = (rows: {id?:unknown;updatedAt?:unknown;createdAt?:unknown;deleted?:unknown}[]) =>
+    rows.map(r=>[String(r.id??""),Number(r.updatedAt??r.createdAt??0),r.deleted?1:0]).sort();
+  const localHash = hashOf({ r: stampOf(state.records), s: stampOf(state.schedules),
+    m: stampOf(state.messages), c: stampOf(localConnectors), t: stampOf(localThread),
+    a: localActiveChat, p: readLocalPrefs(), ti: toolIndex?.cards ?? null,
+    e: state.settings.enabled, c24: state.settings.cloud24, paused: state.settings.schedulesPaused });
+  let stamp: { hash: string; updatedAt: number } | null = null;
+  try { stamp = JSON.parse(localStorage.getItem(STORAGE_KEYS.accountSyncStamp) ?? "null"); } catch { stamp = null; }
+  const lastAccountSync = stamp && stamp.hash === localHash && stamp.updatedAt > 0 ? stamp : null;
+  const getRes = await fetch(lastAccountSync ? `/api/account?since=${lastAccountSync.updatedAt}` : "/api/account",
+    { credentials: "same-origin" });
+  if (getRes.ok && lastAccountSync) {
+    const peek = await getRes.clone().json().catch(() => null) as { notModified?: boolean } | null;
+    if (peek?.notModified) {
+      return { state, pulled: 0, connectors: localConnectors, thread: localThread,
+        activeChat: localActiveChat, prefs: readLocalPrefs(), message: "Memory synced." };
+    }
+  }
   if (getRes.status === 401) throw new Error("Sign in to sync your memory.");
   if (!getRes.ok) throw new Error(`Could not load your synced memory (${getRes.status}). Everything on this device is safe.`);
   const data = (await getRes.json()) as {
-    settings: { memoryEnabled: boolean; scheduling24Enabled: boolean; schedulesPaused: boolean; timezone: string };
+    settings: { memoryEnabled: boolean; scheduling24Enabled: boolean; schedulesPaused: boolean; timezone: string; prefs?: unknown };
     records: unknown[]; schedules: unknown[]; messages: PendingMessage[];
     connectors?: SyncedConnector[]; thread?: unknown;
     activeChat?: { id: string; updatedAt: number };
@@ -718,9 +790,12 @@ export async function syncAccountMemory(
   const remote = (data.records ?? []).filter(isRecord);
   const remoteSchedules = (data.schedules ?? []).filter(isSchedule)
     .map((s) => ({ ...s, cloud: s.cloud !== false }));
-  const merged = mergeRecords(state.records, remote);
-  const mergedSchedules = mergeSchedules(
+  let merged = mergeRecords(state.records, remote);
+  let mergedSchedules = mergeSchedules(
     state.schedules.map((s) => ({ ...s, cloud: s.cloud !== false })), remoteSchedules);
+  // A Forget during the network round must win over this snapshot.
+  ({ records: merged, schedules: mergedSchedules } =
+    remergeLatest({ records: merged, schedules: mergedSchedules }, await loadMemory()));
   const mergedMessages = [...state.messages, ...(data.messages ?? [])]
     .filter((m, i, all) => m && typeof m.text === "string" && all.findIndex((x) => x.id === m.id) === i)
     .sort((a, b) => b.createdAt - a.createdAt).slice(0, 50);
@@ -743,6 +818,8 @@ export async function syncAccountMemory(
     schedulesPaused: state.settings.schedulesPaused || Boolean(data.settings.schedulesPaused),
     pendingSync: false, lastSyncAt: Date.now(), defaultsV2: true,
   };
+  const prefs = mergeCloudPrefs(readLocalPrefs(), data.settings.prefs);
+  writeLocalPrefs(prefs);
   const putRes = await fetch("/api/account", {
     method: "PUT", credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
@@ -752,21 +829,33 @@ export async function syncAccountMemory(
         scheduling24Enabled: settings.cloud24,
         schedulesPaused: settings.schedulesPaused,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Dhaka",
-        quietStart: "21:30", quietEnd: "06:30",
+        quietStart: "21:30", quietEnd: "06:30", prefs,
       },
       records: merged, schedules: mergedSchedules, messages: mergedMessages,
-      connectors: mergedConnectors, thread: mergedThread, activeChat,
+      connectors: mergedConnectors, thread: mergedThread, activeChat, prefs,
       ...(toolIndex ? { toolIndex } : {}),
     }),
   });
   if (!putRes.ok) throw new Error(`Could not save your synced memory (${putRes.status}). Everything on this device is safe.`);
+  try {
+    const saved = await putRes.clone().json().catch(() => null) as { updatedAt?: number } | null;
+    const mergedHash = hashOf({ r: stampOf(merged), s: stampOf(mergedSchedules),
+      m: stampOf(mergedMessages), c: stampOf(mergedConnectors), t: stampOf(mergedThread),
+      a: activeChat, p: prefs,
+      ti: toolIndex?.cards ?? null, e: settings.enabled, c24: settings.cloud24,
+      paused: settings.schedulesPaused });
+    if (saved?.updatedAt) localStorage.setItem(STORAGE_KEYS.accountSyncStamp,
+      JSON.stringify({ hash: mergedHash, updatedAt: saved.updatedAt }));
+  } catch { /* stamp is an optimization only */ }
+  ({ records: merged, schedules: mergedSchedules } =
+    remergeLatest({ records: merged, schedules: mergedSchedules }, await loadMemory()));
   const next: MemoryState = {
     records: merged, schedules: mergedSchedules, messages: mergedMessages, settings,
   };
   await persist(next);
   return {
     state: next, pulled: remote.filter((r) => !r.deleted).length,
-    connectors: mergedConnectors, thread: mergedThread, activeChat,
+    connectors: mergedConnectors, thread: mergedThread, activeChat, prefs,
     message: "Memory synced.",
   };
 }

@@ -1,5 +1,8 @@
 /**
  * Starfall motion language (Shifat 2026-12-21 18:06 Dhaka):
+ * - Gentle motion must (Shifat 2026-12-22): never snappy, never slow.
+ *   App transitions live in the 200–300ms Shade Time band; hover state
+ *   layer exactly 300ms (Time["3x"]).
  * - Click + drag inertia: gentle spring (soft settle, tiny overshoot,
  *   never stiff/robotic). Damping ratio ~0.85.
  * - Appear: easeOutBack. Departure: easeInBack.
@@ -29,6 +32,6 @@ export const easeInBackSoft = [0.36, 0, 0.66, -0.25] as const;
 import { shadeTokens } from "./theme";
 /** Durations are exact Shade-DS Theme.tsx Time tokens, never invented. */
 export const appearTransition = { duration: shadeTokens.Time["3x"] / 1000, ease: easeOutBack } as const;
-export const departTransition = { duration: shadeTokens.Time["2x"] / 1000, ease: easeInBack } as const;
-export const accordionOpenTransition = { height: { duration: shadeTokens.Time["4x"] / 1000, ease: easeOutBackSoft } } as const;
-export const accordionCloseTransition = { height: { duration: shadeTokens.Time["3x"] / 1000, ease: easeInBackSoft } } as const;
+export const departTransition = { duration: shadeTokens.Time.Subtle[2] / 1000, ease: easeInBackSoft } as const;
+export const accordionOpenTransition = { height: { duration: shadeTokens.Time["3x"] / 1000, ease: easeOutBackSoft } } as const;
+export const accordionCloseTransition = { height: { duration: shadeTokens.Time.Subtle[2] / 1000, ease: easeInBackSoft } } as const;
