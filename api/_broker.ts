@@ -17,7 +17,8 @@
 // only a few tiny sign-in calls, the hosting exception.
 //
 // Safety rails:
-// - return origins: https *.vercel.app only, fixed callback path,
+// - return origins: https *.vercel.app / *.netlify.app only (temporary
+//   Netlify test host, Shifat 2026-12-22), fixed callback path,
 //   no credentials, no open redirect. Custom domains use their own
 //   GitHub OAuth app (documented), never a loosened broker.
 // - state is HMAC-signed + expiring; assertion is ECDSA-signed,
@@ -59,7 +60,7 @@ export function validBrokerReturnOrigin(raw: string | null | undefined): string 
   try {
     const url = new URL(raw);
     if (url.protocol !== "https:" || url.username || url.password) return null;
-    if (!/^[a-z0-9][a-z0-9-]*\.vercel\.app$/i.test(url.hostname)) return null;
+    if (!/^[a-z0-9][a-z0-9-]*\.(vercel|netlify)\.app$/i.test(url.hostname)) return null;
     return url.origin;
   } catch { return null; }
 }

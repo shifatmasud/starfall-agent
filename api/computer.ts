@@ -11,7 +11,7 @@
 // sandbox. Hobby is hard-capped: quota exhaustion pauses creation with
 // no charge and no paid overage path is enabled anywhere here.
 import { Sandbox } from "@vercel/sandbox";
-import { del, get, put } from "@vercel/blob";
+import { del, get, put, storeConfigured, isNetlify } from "./_store.js";
 import { readSession, sha256Hex } from "./_auth.js";
 import { isDeploymentOwner, ownerOnlyResponse } from "./_owner.js";
 import {
@@ -41,7 +41,7 @@ async function computerVault(sub: string): Promise<string> {
 async function loadWorkspace(sub: string): Promise<ComputerWorkspace> {
   const vault = await computerVault(sub);
   try {
-    const result = await get(`computer/${vault}.json`, { access: "private" });
+    const result = await get(`computer/${vault}.json`);
     if (result?.statusCode === 200 && result.stream) {
       const stored = JSON.parse(await new Response(result.stream).text()) as { enc?: string };
       const plain = stored.enc ? await decryptSecret(stored.enc) : "";
@@ -54,10 +54,7 @@ async function loadWorkspace(sub: string): Promise<ComputerWorkspace> {
 async function saveWorkspace(sub: string, ws: ComputerWorkspace): Promise<void> {
   const vault = await computerVault(sub);
   const enc = await encryptSecret(JSON.stringify(ws));
-  await put(`computer/${vault}.json`, JSON.stringify({ enc, updatedAt: ws.updatedAt, version: 1 }), {
-    access: "private", allowOverwrite: true, addRandomSuffix: false,
-    contentType: "application/json", cacheControlMaxAge: 0,
-  });
+  await put(`computer/${vault}.json`, JSON.stringify({ enc, updatedAt: ws.updatedAt, version: 1 }));
 }
 
 export async function deleteComputer(sub: string): Promise<void> {
@@ -88,6 +85,7 @@ const SANDBOX_CONFIG = {
  * preinstalled browser for every future fork. Idempotent.
  */
 export async function provisionComputerTemplate(): Promise<boolean> {
+  if (isNetlify()) return false; // Sandbox is Vercel-only; temporary Netlify host has no Computer.
   let template: Box | null = null;
   try {
     template = await Sandbox.getOrCreate({
@@ -332,7 +330,10 @@ async function handler(req: Request): Promise<Response> {
   const user = await readSession(req);
   if (!user) return json({ error: "sign in with GitHub first" }, 401);
   if (!isDeploymentOwner(user)) return ownerOnlyResponse();
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+  if (isNetlify()) {
+    return json({ error: "Computer runs on the final Vercel deployment. This temporary test host has no cloud computer yet." }, 503);
+  }
+  if (!storeConfigured()) {
     return json({ error: "cloud computer store is not connected yet" }, 503);
   }
   if (rateLimited(`computer:${user.sub}:${clientIp(req)}`, 30)) {

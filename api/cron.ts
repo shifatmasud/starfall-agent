@@ -8,7 +8,7 @@
 // It also pre-provisions the Chromium Lite computer template so the
 // cloud browser is preinstalled before first use (no live install
 // during a user task, Shifat hard rule 2026-12-22 01:28 Dhaka).
-import { list } from "@vercel/blob";
+import { list, storeConfigured } from "./_store.js";
 import { provisionComputerTemplate } from "./computer.js";
 import { GET as runGet, POST as runPost } from "./cron/_run.js";
 
@@ -27,7 +27,7 @@ async function handler(req: Request): Promise<Response> {
   let vaults: number | null = null;
   let storeOk = false;
   try {
-    if (process.env.BLOB_READ_WRITE_TOKEN) {
+    if (storeConfigured()) {
       const [memory, accounts, automation] = await Promise.all([
         list({ prefix: "memory/", limit: 1000 }),
         list({ prefix: "accounts/", limit: 1000 }),

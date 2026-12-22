@@ -11,7 +11,7 @@
 // cloud key vault are AES-GCM encrypted at rest with a key derived
 // from AUTH_SECRET; plain values exist only in function memory during
 // a run, never logged, never returned by any API.
-import { del, get, list, put } from "@vercel/blob";
+import { del, get, list, put } from "./_store.js";
 import { readSession, serverSecret, sha256Hex } from "./_auth.js";
 
 export interface CloudSchedule {
@@ -131,7 +131,7 @@ export async function readProfile(vault: string): Promise<CloudProfile | null> {
     return structuredClone(cached.profile);
   }
   try {
-    const result = await get(`automation/${vault}.json`, { access: "private" });
+    const result = await get(`automation/${vault}.json`);
     if (!result || result.statusCode !== 200 || !result.stream) return null;
     const profile = JSON.parse(
       await new Response(result.stream).text()) as CloudProfile;
@@ -143,10 +143,7 @@ export async function writeProfile(vault: string, profile: CloudProfile): Promis
   profileCache.delete(vault);
   profile.updatedAt = Date.now();
   profile.history = profile.history.slice(-100);
-  await put(`automation/${vault}.json`, JSON.stringify(profile), {
-    access: "private", allowOverwrite: true, addRandomSuffix: false,
-    contentType: "application/json", cacheControlMaxAge: 0,
-  });
+  await put(`automation/${vault}.json`, JSON.stringify(profile));
 }
 export async function deleteProfile(vault: string): Promise<void> {
   profileCache.delete(vault);

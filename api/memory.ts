@@ -7,7 +7,7 @@
 // logged. One blob per vault: memory/<vaultId>.json
 // Guards: same-origin only, size cap, per-IP/vault rate limit (best
 // effort, per instance), no-store responses.
-import { del, get, put } from "@vercel/blob";
+import { del, get, put, storeConfigured} from "./_store.js";
 import { readSession } from "./_auth.js";
 import { isDeploymentOwner, ownerOnlyResponse } from "./_owner.js";
 
@@ -48,7 +48,7 @@ interface StoredVault {
 
 async function readVault(pathname: string): Promise<StoredVault | null> {
   try {
-    const result = await get(pathname, { access: "private" });
+    const result = await get(pathname);
     if (!result || result.statusCode !== 200 || !result.stream) return null;
     const text = await new Response(result.stream).text();
     const parsed = JSON.parse(text) as StoredVault;
@@ -63,7 +63,7 @@ async function handler(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const origin = req.headers.get("origin");
   if (origin && origin !== url.origin) return json({ error: "same-origin only" }, 403);
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+  if (!storeConfigured()) {
     return json({ error: "cloud memory store is not connected yet" }, 503);
   }
   // Two identity routes, same encrypted store:
@@ -124,13 +124,7 @@ async function handler(req: Request): Promise<Response> {
       updatedAt: Date.now(),
       version: 1,
     };
-    await put(pathname, JSON.stringify(stored), {
-      access: "private",
-      allowOverwrite: true,
-      addRandomSuffix: false,
-      contentType: "application/json",
-      cacheControlMaxAge: 0,
-    });
+    await put(pathname, JSON.stringify(stored));
     return json({ ok: true, updatedAt: stored.updatedAt });
   }
 

@@ -21,6 +21,7 @@ import { decryptSecret } from "./_cloud.js";
 import { POST as decidePost } from "./_decide.js";
 import { readAccount } from "./_account.js";
 import { assembleMemoryFirstContext } from "./_context-assembly.js";
+import { storeConfigured } from "./_store.js";
 
 const GOOGLE = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -29,7 +30,7 @@ async function handler(req: Request): Promise<Response> {
   // /api/decide rewrites here (?__route=decide): Background classifier already reads
   // the key stored by this endpoint, and Hobby allows 12 functions max.
   if (url.searchParams.get("__route") === "decide") return decidePost(req);
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+  if (!storeConfigured()) {
     return json({ error: "server not configured" }, 503);
   }
   if (rateLimited(`gemini:${clientIp(req)}`, 120)) return json({ error: "slow down" }, 429);

@@ -10,6 +10,7 @@ import { Sandbox } from "@vercel/sandbox";
 import { readSession } from "./_auth.js";
 import { isDeploymentOwner, ownerOnlyResponse } from "./_owner.js";
 import { json, rateLimited, clientIp } from "./_cloud.js";
+import { isNetlify } from "./_store.js";
 
 const MAX_CODE = 20_000;
 const MAX_OUTPUT = 8_000;
@@ -22,6 +23,7 @@ async function handler(req: Request): Promise<Response> {
   const user = await readSession(req);
   if (!user) return json({ error: "sign in with GitHub first" }, 401);
   if (!isDeploymentOwner(user)) return ownerOnlyResponse();
+  if (isNetlify()) return json({ error: "Code runner runs on the final Vercel deployment. This temporary test host has no sandbox yet." }, 503);
   if (rateLimited(`sandbox:${user.sub}:${clientIp(req)}`, 20)) {
     return json({ error: "slow down" }, 429);
   }

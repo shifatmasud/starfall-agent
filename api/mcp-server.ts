@@ -7,7 +7,7 @@
 // x-starfall-sync-code header (optional end-to-end copy; decrypts in
 // memory for that call only — honest tradeoff, stated in README).
 // Rate limited, size capped, nothing plain is logged.
-import { get, put } from "@vercel/blob";
+import { get, put, storeConfigured} from "./_store.js";
 import { readSession, sha256Hex } from "./_auth.js";
 import { ensureAccount, syncAutomationFromAccount, writeAccount } from "./_account.js";
 import { isDeploymentOwner, OWNER_ONLY_MESSAGE } from "./_owner.js";
@@ -98,7 +98,7 @@ async function handler(req: Request): Promise<Response> {
     return rpc(id, textResult("Sign in with GitHub or send x-starfall-sync-code so Starfall knows whose memory this is."));
   }
   if (!isDeploymentOwner(user)) return rpc(id, textResult(OWNER_ONLY_MESSAGE));
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return rpc(id, textResult("Cloud memory store is not connected yet."));
+  if (!storeConfigured()) return rpc(id, textResult("Cloud memory store is not connected yet."));
 
   // Default-on account lane: GitHub session alone is enough. Memory +
   // 24/7 scheduling were auto-provisioned at login; no sync code needed.
@@ -180,7 +180,7 @@ async function handler(req: Request): Promise<Response> {
 
   let payload: Payload = { records: [], schedules: [], messages: [] };
   try {
-    const existing = await get(pathname, { access: "private" });
+    const existing = await get(pathname);
     if (existing?.stream) {
       const stored = JSON.parse(await new Response(existing.stream).text()) as {
         authHash: string; iv: string; ciphertext: string;
@@ -203,10 +203,7 @@ async function handler(req: Request): Promise<Response> {
     await put(pathname, JSON.stringify({
       authHash, iv: b64(iv), ciphertext: b64(new Uint8Array(cipher)),
       updatedAt: Date.now(), version: 1,
-    }), {
-      access: "private", allowOverwrite: true, addRandomSuffix: false,
-      contentType: "application/json", cacheControlMaxAge: 0,
-    });
+    }));
   };
 
   const visible = payload.records.filter((r) => !r.deleted);

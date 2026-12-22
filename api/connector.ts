@@ -20,6 +20,7 @@ import { chooseServerTool, routeAndExecuteServer } from "./_dispatch.js";
 import { mcpCallServer } from "./_mcp-call.js";
 import { readAccount } from "./_account.js";
 import { assembleMemoryFirstContext } from "./_context-assembly.js";
+import { storeConfigured } from "./_store.js";
 
 function isPrivateHost(host: string): boolean {
   const h = host.toLowerCase();
@@ -39,7 +40,7 @@ function isPrivateHost(host: string): boolean {
 
 async function handler(req: Request): Promise<Response> {
   const url = new URL(req.url);
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+  if (!storeConfigured()) {
     return json({ error: "server not configured" }, 503);
   }
   if (rateLimited(`connector:${clientIp(req)}`, 480)) return json({ error: "slow down" }, 429);

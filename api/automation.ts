@@ -12,12 +12,13 @@ import { ensureAccount } from "./_account.js";
 import { isDeploymentOwner, ownerOnlyResponse } from "./_owner.js";
 import { sha256Hex } from "./_auth.js";
 import { UPSY_SERVER_ID, migrateUpsy } from "./_upsy.js";
+import { storeConfigured } from "./_store.js";
 
 async function handler(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const origin = req.headers.get("origin");
   if (origin && origin !== url.origin) return json({ error: "same-origin only" }, 403);
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return json({ error: "cloud store not connected" }, 503);
+  if (!storeConfigured()) return json({ error: "cloud store not connected" }, 503);
   const identity = await resolveVault(req);
   if (!identity) return json({ error: "bad vault or sign in first" }, 401);
   // Owner-quota isolation: only the deployment owner writes/runs 24/7

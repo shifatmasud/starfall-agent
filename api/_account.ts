@@ -11,7 +11,7 @@
 // sync code remains an extra end-to-end encrypted copy only the user's
 // devices can read. Nothing plain is logged; accounts are isolated by
 // GitHub account id (vault name is a hash of it, never the raw id).
-import { del, get, put } from "@vercel/blob";
+import { del, get, put } from "./_store.js";
 import { sha256Hex } from "./_auth.js";
 import {
   decryptSecret, encryptSecret, readProfile, writeProfile,
@@ -96,7 +96,7 @@ export function defaultAccount(now = Date.now()): AccountData {
 export async function readAccount(sub: string): Promise<AccountData | null> {
   try {
     const vault = await accountVault(sub);
-    const result = await get(`accounts/${vault}.json`, { access: "private" });
+    const result = await get(`accounts/${vault}.json`);
     if (!result || result.statusCode !== 200 || !result.stream) return null;
     const stored = JSON.parse(await new Response(result.stream).text()) as { enc?: string };
     if (!stored.enc) return null;
@@ -130,10 +130,7 @@ export async function writeAccount(sub: string, data: AccountData): Promise<Acco
   data.toolIndex = sanitizeToolIndex(data.toolIndex, { updatedAt: 0, cards: [] });
   const vault = await accountVault(sub);
   const enc = await encryptSecret(JSON.stringify(data));
-  await put(`accounts/${vault}.json`, JSON.stringify({ enc, updatedAt: data.updatedAt, version: 1 }), {
-    access: "private", allowOverwrite: true, addRandomSuffix: false,
-    contentType: "application/json", cacheControlMaxAge: 0,
-  });
+  await put(`accounts/${vault}.json`, JSON.stringify({ enc, updatedAt: data.updatedAt, version: 1 }));
   return data;
 }
 

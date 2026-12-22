@@ -23,6 +23,7 @@ import {
   UPSY_SERVER_ID, migrateUpsy, upsyConnected, storeUpsyGrant, freshUpsyAccess,
   clientMetadata, upsyClientId,
 } from "./_upsy.js";
+import { storeConfigured } from "./_store.js";
 
 const b64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
@@ -34,7 +35,7 @@ async function handler(req: Request): Promise<Response> {
   if (url.searchParams.get("action") === "client-metadata") {
     return json(clientMetadata(url.origin));
   }
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+  if (!storeConfigured()) {
     return json({ error: "server not configured" }, 503);
   }
   if (rateLimited(`upsy:${clientIp(req)}`, 240)) return json({ error: "slow down" }, 429);

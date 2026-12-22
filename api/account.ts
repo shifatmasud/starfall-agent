@@ -15,6 +15,7 @@ import {
   ACCOUNT_DEFAULTS, deleteAccount, ensureAccount, sanitizeAccountInput,
   syncAutomationFromAccount, writeAccount,
 } from "./_account.js";
+import { storeConfigured } from "./_store.js";
 
 async function handler(req: Request): Promise<Response> {
   const url = new URL(req.url);
@@ -22,7 +23,7 @@ async function handler(req: Request): Promise<Response> {
   if (origin && origin !== url.origin) return json({ error: "same-origin only" }, 403);
   const user = await readSession(req);
   if (!user) return json({ error: "sign in with GitHub first" }, 401);
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+  if (!storeConfigured()) {
     return json({ error: "cloud account store is not connected yet" }, 503);
   }
   if (rateLimited(`account:${clientIp(req)}:${user.sub}`)) {
