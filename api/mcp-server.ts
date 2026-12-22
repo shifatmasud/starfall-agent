@@ -51,7 +51,7 @@ export const API_CATALOG_TEXT = [
   "/api/connector GET POST DELETE — connectors, ?action=dispatch|choose|warm agent routing",
   "/api/gemini GET POST DELETE — key status, ?action=text-reply model, ?action=live-token",
   "/api/mcp POST — MCP client relay to a connector server",
-  "/api/mcp-server GET POST — this MCP server; ?action=keys API-key management (session)",
+  "/mcp GET POST — this MCP server (OAuth/Bearer); API-key management is session-only in Settings → MCP",
   "/api/memory GET PUT POST DELETE — encrypted memory vault blob (vault auto-resolved; memory tools for records)",
   "/api/oauth/* — OAuth 2.1 register/authorize/token/revoke for MCP agents",
   "/api/push-key GET — web-push public key",
@@ -311,7 +311,7 @@ async function handler(req: Request): Promise<Response> {
     return jsonRes({ error: "method not allowed" }, 405);
   }
 
-  const challenge = { "WWW-Authenticate": `Bearer resource_metadata="${url.origin}/.well-known/oauth-protected-resource/api/mcp-server", scope="starfall.full"` };
+  const challenge = { "WWW-Authenticate": `Bearer resource_metadata="${url.origin}/.well-known/oauth-protected-resource/mcp", scope="starfall.full"` };
   if (req.method !== "POST") {
     return rpcError(null, -32000, "Starfall MCP server: POST JSON-RPC with Authorization: Bearer (OAuth token or API key).", 401, challenge);
   }

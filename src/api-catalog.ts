@@ -14,7 +14,7 @@ export const API_CATALOG: ApiEntry[] = [
   { route: "/api/cron", methods: "GET POST", does: "cron internals (refused to model)" },
   { route: "/api/gemini", methods: "GET POST DELETE", does: "Gemini key status, text reply, live token; key paste/delete gated" },
   { route: "/api/mcp", methods: "POST", does: "MCP client call to a connector server" },
-  { route: "/api/mcp-server", methods: "GET POST", does: "Starfall as MCP server: OAuth/Bearer only, full platform tools" },
+  { route: "/mcp", methods: "GET POST", does: "Starfall as MCP server: OAuth/Bearer only, full platform tools" },
   { route: "/api/oauth", methods: "GET POST", does: "MCP OAuth 2.1 register/authorize/token/revoke" },
   { route: "/api/memory", methods: "GET PUT POST DELETE", does: "encrypted memory vault blob read/write (vault auto-resolved; use memory tools for records)" },
   { route: "/api/push-key", methods: "GET", does: "web-push public key/configured" },

@@ -26,7 +26,7 @@ interface AuthorizeParams { clientId: string; redirectUri: string; challenge: st
 const paramsOf = (q: URLSearchParams, origin: string): AuthorizeParams => ({
   clientId: q.get("client_id") ?? "", redirectUri: q.get("redirect_uri") ?? "",
   challenge: q.get("code_challenge") ?? "", state: q.get("state") ?? "",
-  resource: q.get("resource") ?? `${origin}/api/mcp-server`,
+  resource: (q.get("resource") ?? `${origin}/mcp`).replace(/\/api\/mcp-server$/, "/mcp"),
 });
 const consentHash = (p: AuthorizeParams) =>
   sha256Hex(`starfall-consent:${p.clientId}|${p.redirectUri}|${p.challenge}|${p.state}`);
@@ -71,7 +71,7 @@ async function handler(req: Request): Promise<Response> {
     "Access-Control-Allow-Headers": "Authorization,Content-Type,Mcp-Session-Id,MCP-Protocol-Version" } });
 
   if (path.startsWith("/.well-known/oauth-protected-resource")) {
-    return json({ resource: `${origin}/api/mcp-server`, authorization_servers: [origin],
+    return json({ resource: `${origin}/mcp`, authorization_servers: [origin],
       scopes_supported: [MCP_SCOPE], bearer_methods_supported: ["header"],
       resource_name: "Starfall" });
   }

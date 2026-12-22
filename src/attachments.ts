@@ -5,6 +5,8 @@
 // person's own model key (Antigravity/ADK Content pattern). Word docs
 // are never read. Never log file contents or base64 data.
 
+import { shadeLightColors } from "./theme.ts";
+
 export const MAX_FILES = 5;
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_TOTAL_BYTES = 20 * 1024 * 1024;
@@ -177,7 +179,7 @@ export async function downscaleImageToJpegBase64(
     canvas.height = height;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = shadeLightColors.Base.Surface[1];
     ctx.fillRect(0, 0, width, height);
     ctx.drawImage(img, 0, 0, width, height);
     const dataUrl = canvas.toDataURL("image/jpeg", 0.82);

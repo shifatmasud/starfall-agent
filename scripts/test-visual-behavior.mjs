@@ -21,6 +21,7 @@ const segmented = read("src/components/core/SegmentedTab.tsx");
 const theme = read("src/theme.ts");
 const hoverRows = read("src/components/core/HoverPillRows.tsx");
 const select = read("src/components/core/Select.tsx");
+const settingsView = read("src/components/SettingsView.tsx");
 const segmentedTab = read("src/components/core/SegmentedTab.tsx");
 const stateLayer = read("src/components/core/sub-components/StateLayer.tsx");
 const { beginScrub, moveScrub, endScrubSuppressesClick } = await import("../src/touch-scrub.ts");
@@ -134,30 +135,91 @@ check("updateMemory cannot resurrect a forgotten record", () => {
   assert.match(upd, /!r\.deleted/);
 });
 
-check("connectors plug emoji in rail + settings, MCP guide present", () => {
-  assert.ok((app.match(/🔌/g) ?? []).length >= 1, "rail plug missing");
+check("connectors Phosphor Plug icon in rail + settings, no emoji, MCP guide present", () => {
+  assert.ok(!app.includes("🔌"), "rail must not use plug emoji");
+  assert.match(app, /@phosphor-icons\/react\/dist\/csr\/Plug/, "rail Phosphor Plug import");
+  assert.match(app, /<Plug className="rail-icon" size=\{18\}/, "rail Phosphor Plug icon");
   const sv = read("src/components/SettingsView.tsx");
-  assert.ok(sv.includes("🔌"), "settings plug missing");
+  assert.ok(!sv.includes("🔌"), "settings must not use plug emoji");
+  assert.match(sv, /@phosphor-icons\/react\/dist\/csr\/Plug/, "settings Phosphor Plug import");
+  assert.match(sv, /<Plug size=\{20\} weight="bold"/, "settings Phosphor Plug icon");
+  assert.match(app, /window\.location\.origin\}\/mcp`/, "MCP guide link is /mcp");
+  assert.ok(!app.includes("origin}/api/mcp-server"), "MCP guide must not advertise /api/mcp-server");
   assert.ok(sv.includes('settings-row-label">MCP</span>'), "mcp row missing");
   assert.ok(sv.includes("McpIcon"), "official MCP icon missing");
   assert.match(app, /Your MCP link/);
   assert.match(app, /Authorization: Bearer/); assert.doesNotMatch(app, /x-starfall-sync-code/);
   assert.match(read("src/route.ts"), /"mcp"/);
 });
+
+check("icon/text visual weight balanced in settings + sidebar", () => {
+  const sv = read("src/components/SettingsView.tsx");
+  // Settings label is Title M 16/600: icons 20 bold (stroke ~ label stem), MCP filled mark 20.
+  for (const icon of ["Plug","Brain","Clock","Key","UserCircle","DownloadSimple"]) {
+    assert.match(sv, new RegExp(`<${icon} size=\\{20\\} weight="bold"`), `${icon} 20 bold pairs Title M 600`);
+  }
+  assert.match(sv, /<McpIcon size=\{20\}/, "MCP filled mark 20");
+  assert.match(sv, /<GearSix className="settings-title-icon" size=\{22\} weight="bold"/, "gear stroke pairs Bebas title");
+  assert.ok(!/CaretRight size=\{16\} aria-hidden/.test(sv), "caret must not be thin regular");
+  assert.match(sv, /CaretRight size=\{16\} weight="bold"/, "caret bold pairs meta 500");
+  const settingsCss = read("src/styles.settings.css");
+  assert.match(settingsCss, /\.settings-row-icon \{[\s\S]{0,200}width: var\(--shade-space-xl\);[\s\S]{0,80}height: var\(--shade-title-m-lh\);/, "icon box 24 wide, title-line tall, optically centred on label");
+  assert.match(settingsCss, /\.settings-row-meta \{[\s\S]{0,200}font-weight: var\(--shade-label-l-weight\);/, "meta uses Label L weight");
+  // Sidebar label is Label L 14/500: icons 18 regular idle, bold active (fill overpowers 500).
+  assert.ok(!/className="rail-icon" size=\{20\}/.test(app), "rail icons must not be 20 vs 14/500 label");
+  assert.ok(!/\? "fill" : "regular"/.test(app.slice(app.indexOf("rail-nav"), app.indexOf("rail-bottom"))), "rail active must not fill");
+  assert.match(app, /\? "bold" : "regular"/, "rail active bold pairs label");
+  const css = read("src/styles.css");
+  assert.match(css, /\.rail-icon \{\s*width: var\(--layout-icon\);\s*height: var\(--layout-icon\);/, "rail icon token");
+  assert.match(css, /\.account-avatar \{[\s\S]{0,160}width: var\(--shade-label-l-lh\);\s*height: var\(--shade-label-l-lh\);/, "avatar aligns icon column, pairs label");
+});
+check("primary button variant = exact Shade Accent, no invented fill", () => {
+  const btn = read("src/components/core/Button.tsx");
+  assert.match(btn, /variant === 'primary'[\s\S]{0,120}theme\.Color\.Accent\.Surface\['1'\]/, "primary fill is Accent Surface 1");
+  assert.match(btn, /variant === 'primary'[\s\S]{0,120}theme\.Color\.Accent\.Content\['1'\]/, "primary text is Accent Content 1");
+  assert.match(btn, /case 'primary':[\s\S]{0,160}Effect\.Shadow\.Drop\.1/, "primary shadow token");
+  const theme = read("src/theme.ts");
+  assert.match(theme, /Accent: \{\s*Surface: \{ 1: "#0f0f0f" \},\s*Content: \{ 1: "#f0f0f0" \}/, "light primary black on white");
+  assert.match(theme, /Accent: \{\s*Surface: \{ 1: "#f0f0f0" \},\s*Content: \{ 1: "#0f0f0f" \}/, "dark primary white on black");
+});
 check("every hover = one free StateLayer layer, smooth move, grow/shrink, no retrigger", () => {
   const hover = read("src/components/core/HoverPillRows.tsx");
   assert.match(hover, /Opacity\.Hover/);
-  assert.match(hover, /key="hover-state-layer"/);
+  assert.match(hover, /key=\{`hover-state-layer-\$\{generation\}`\}/);
   assert.ok(!/createPortal/.test(hover), "per-row portal retriggers");
   assert.match(hover, /stiffness: 500, damping: 38/);
-  assert.match(hover, /scale: visible \? 1 : 0\.96/);
-  const select = read("src/components/core/Select.tsx");
+  // List hover = exact Button StateLayer grow/shrink (Shifat 2026-12-23):
+  // circle grows from pointer, shrinks to pointer, constant opacity.
+  // No fade, no blur, no scale.
+  assert.ok(!/opacity: visible/.test(hover), "list hover fades");
+  assert.ok(!/scale:/.test(hover), "list hover scales instead of growing");
+  assert.ok(!/blur\(/.test(hover), "list hover blurs");
+  assert.match(hover, /Math\.hypot\(rect\.width, rect\.height\) \* 2/, "circle diameter must match Button StateLayer");
+  assert.match(hover, /borderRadius: '50%'/, "grow layer must be the Button circle");
+  assert.match(hover, /ease: \[0\.22, 1, 0\.36, 1\]/, "grow ease must match Button StateLayer");
+  assert.match(hover, /ease: \[0\.4, 0, 1, 1\]/, "shrink ease must match Button StateLayer");
+  assert.equal((select.match(/opacity: hoveredIdx/g) || []).length, 1, "select list hover fades (only grid floating label may)");
+  assert.ok(!/scale: hoveredIdx === -1 \? 0\.96/.test(select), "select list hover scales");
+  assert.match(select, /Math\.hypot/, "select circle grow missing");
   assert.ok(!/onMouseEnter=\{\(e\) => handleItemHover/.test(select), "duplicate enter retriggers pill");
   assert.ok(!/setPillRect\(null\)/.test(select), "pill unmounts and snaps back");
   assert.ok(!/select-hover-pill/.test(hover), "old pill still renders");
   assert.ok(!/\.settings-row-btn:hover[^}]*background/.test(settings));
   assert.ok(!/\.rail-item:hover \{ background/.test(styles));
   assert.match(read("src/components/primitives.tsx"), /export function HoverState/);
+});
+check("full Button StateLayer on touch press (MCP consent, Shifat 2026-12-23)", () => {
+  const consent = read("src/components/McpConsent.tsx");
+  assert.match(consent, /from ".\/core\/Button"/, "consent must use exact Button");
+  assert.ok(!/<button/.test(consent), "invented button in consent");
+  assert.ok(!/variant="(?!primary|secondary)/.test(consent), "invented variant in consent");
+  const btn = read("src/components/core/Button.tsx");
+  assert.match(btn, /<StateLayer/, "Button must render StateLayer");
+  // Touch press grows the same layer; lift/cancel shrinks it.
+  assert.ok(!/pointerType === 'touch'\) return/.test(stateLayer), "StateLayer ignores touch");
+  assert.match(stateLayer, /pointerdown:[\s\S]*?setIsActive\(true\)/, "touch press must grow StateLayer");
+  assert.match(stateLayer, /pointerup:/, "lift must shrink StateLayer");
+  assert.match(stateLayer, /pointercancel:/, "cancel must shrink StateLayer");
 });
 // --- Touch scrub: hover rows only, never buttons, never block scroll ---
 check("touch scrub: tap opens, drag suppresses click, lift restores", () => {
@@ -168,7 +230,8 @@ check("touch scrub: tap opens, drag suppresses click, lift restores", () => {
   assert.equal(sc.scrubbing, true);
   assert.equal(endScrubSuppressesClick(sc), true, "drag must never navigate");
   assert.match(hoverRows, /onPointerDown: handleTouchDown/);
-  assert.match(hoverRows, /onPointerMove: handleTouchMove/);
+  assert.match(hoverRows, /onPointerMove: handlePointerMove/);
+  assert.match(hoverRows, /pointerType === .touch..*handleTouchMove|handleTouchMove\(e\)/, "touch move must scrub");
   assert.match(hoverRows, /onPointerUp: handleTouchEnd/);
   assert.match(hoverRows, /onPointerCancel: handleTouchEnd/, "scroll-cancel must restore");
   assert.match(hoverRows, /elementFromPoint/, "layer must move to row under finger");
@@ -190,5 +253,37 @@ check("selector + sidebar + columns scrub, scroll blocked while scrubbing", () =
   assert.match(segmentedTab, /data-segmented-tab/, "columns do not scrub");
   assert.match(segmentedTab, /touchAction: 'none'/, "columns scroll not blocked");
   assert.match(segmentedTab, /elementFromPoint/);
+});
+check("sidebar: MCP present, all controls + avatar fixed bottom, history scrolls", () => {
+  const rail = app.slice(app.indexOf('className="rail-chats"'), app.indexOf('className={`app'));
+  assert.match(rail, /href="#\/settings\/mcp"/, "sidebar MCP missing");
+  assert.match(rail, /<McpIcon className="rail-icon" size=\{18\}/, "sidebar MCP official icon");
+  assert.match(rail, /<span className="rail-label">MCP<\/span>/, "sidebar MCP label");
+  const controls = rail.indexOf('className="rail-controls"');
+  assert.ok(controls > rail.indexOf('className="rail-chats"'), "controls must follow history");
+  for (const label of ["Connectors", "MCP", "Memory", "Schedules", "AI key"]) {
+    assert.ok(rail.indexOf(`>${label}<`) > controls, `${label} not in fixed bottom controls`);
+  }
+  assert.ok(rail.indexOf("rail-account") > controls, "avatar/account not with controls");
+  assert.match(styles, /\.rail \{[^}]*overflow: hidden;/s, "rail itself must not scroll");
+  assert.match(styles, /\.rail-chats \{[^}]*flex: 1;[^}]*min-height: 0;/s, "history must take leftover room");
+  assert.match(styles, /\.rail-chat-list \{[^}]*flex: 1;[^}]*min-height: 0;[^}]*overflow-y: auto;/s, "history list must scroll");
+  assert.ok(!/\.rail-chat-list \{[^}]*max-height:/s.test(styles), "history capped instead of filling");
+  assert.match(styles, /\.rail-controls \{[^}]*flex: none;[^}]*margin-top: auto;/s, "controls+avatar must pin bottom");
+});
+check("hover always starts new from new touch drag point", () => {
+  assert.match(hoverRows, /const \[generation, setGeneration\]/, "no fresh-start generation");
+  assert.match(hoverRows, /key=\{`hover-state-layer-\$\{generation\}`\}/, "layer must remount fresh per touch");
+  const down = hoverRows.slice(hoverRows.indexOf("const handleTouchDown"), hoverRows.indexOf("const handleTouchMove"));
+  assert.match(down, /setGeneration\(\(g\) => g \+ 1\)/, "touch down must start new layer");
+  assert.match(down, /rowRef\.current = null/, "touch down must forget previous row");
+  assert.match(down, /trackPointer\(e\.clientX, e\.clientY\)/, "grow origin must be touch point");
+});
+check("settings single StateLayer moves across every grouped list", () => {
+  assert.match(hoverRows, /export const HoverLayerGroup/, "no shared layer group");
+  assert.match(hoverRows, /createContext/, "nested lists cannot share layer");
+  assert.match(settingsView, /<HoverLayerGroup className="settings-groups settings-scroll">/, "settings groups not under one layer");
+  assert.equal((settingsView.match(/<HoverLayerGroup/g) ?? []).length, 1, "exactly one settings layer");
+  assert.match(hoverRows, /relatedTarget/, "leaving one group for another must not shrink/retrigger");
 });
 console.log(`visual-behavior: ${n} checks passed`);

@@ -9,6 +9,7 @@ import {
   encryptSecret, decryptSecret, type CloudProfile,
 } from "./_cloud.js";
 import { parseMcpHttpResponse } from "./_mcp-call.js";
+import { currentVault } from "./_store.js";
 
 export const UPSY_CONNECT_URL = "https://upsy.ai/connect";
 export const UPSY_AUTHORIZE = "https://upsy.ai/oauth/authorize";
@@ -75,13 +76,15 @@ export function upsyConnected(profile: CloudProfile): boolean {
 
 /** Keepalive cadence: prove + rotate the grant at least this often,
  * even if nobody opens Starfall, so refresh tokens never rot idle. */
-export const UPSY_KEEPALIVE_MS = 6 * 60 * 60_000;
+export const UPSY_KEEPALIVE_MS = 24 * 60 * 60_000; // refresh lives 30d (upstash/upsy docs); daily rotation is ample, hourly churn races reuse-cancellation
 export function upsyHealthDue(profile: CloudProfile, now = Date.now()): boolean {
   const g = profile.upsy ?? profile.upsyCloud;
   if (!g?.refreshEnc || g.disconnected) return false;
   if (g.nextRetryAt && g.nextRetryAt > now) return false;
   if (g.failCount || g.needsReconnect) return true;
-  if (!g.expiresAt || g.expiresAt <= now + 5 * 60_000) return true;
+  // Access expiry (15m) is NOT health due: forcing refresh on every
+  // status/cron made parallel isolates replay one refresh token;
+  // Upsy reuse within 5m cancels the first rotation -> grant dies.
   if (!g.lastOkAt) return true;
   return g.lastOkAt <= now - UPSY_KEEPALIVE_MS;
 }
@@ -221,7 +224,7 @@ export function adoptRecentRotation(profile: CloudProfile): boolean {
   return true;
 }
 
-async function refreshOnce(
+async function refreshProvider(
   clientId: string, refreshEnc: string, refresh: string,
 ): Promise<RefreshOutcome> {
   const existing = inflight.get(refreshEnc);
@@ -243,8 +246,7 @@ async function refreshOnce(
       if (!res.ok || !data?.access_token) {
         return {
           ok: false, token: "", updatedAt: now,
-          invalidGrant: data?.error === "invalid_grant"
-            || res.status === 400 || res.status === 401,
+          invalidGrant: data?.error === "invalid_grant",
         };
       }
       const outcome: RefreshOutcome = {
@@ -252,8 +254,8 @@ async function refreshOnce(
         accessEnc: await encryptSecret(data.access_token),
         refreshEnc: data.refresh_token
           ? await encryptSecret(data.refresh_token) : undefined,
-        expiresAt: now + (data.expires_in ?? 900) * 1000,
-        updatedAt: now,
+        expiresAt: Date.now() + (data.expires_in ?? 900) * 1000,
+        updatedAt: Date.now(), // completion stamp: latest rotation wins merge
       };
       if (recentRotations.size >= 32) {
         recentRotations.delete(recentRotations.keys().next().value as string);
@@ -268,6 +270,66 @@ async function refreshOnce(
   })();
   inflight.set(refreshEnc, run);
   return run;
+}
+
+/**
+ * Bridge lesson (shifatmasud/upsy-oauth-bridge): tokens live in ONE
+ * Durable Object store and refresh is lazy (expiry-90s). Starfall
+ * keeps that, plus what the bridge lacks: a CAS lease in the owner
+ * DO vault so parallel isolates (tabs/cron/proxy) can never replay
+ * one rotating refresh token. Holder publishes the rotation
+ * (encrypted fields only) before releasing; waiters adopt it.
+ */
+const LEASE_KEY = "upsy:refresh-lease";
+const ROTATION_KEY = "upsy:last-rotation";
+async function refreshHash(refreshEnc: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(refreshEnc));
+  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+async function refreshOnce(
+  clientId: string, refreshEnc: string, refresh: string,
+): Promise<RefreshOutcome> {
+  const vault = currentVault();
+  if (!vault) return refreshProvider(clientId, refreshEnc, refresh);
+  const hash = await refreshHash(refreshEnc);
+  const readRotation = async (): Promise<RefreshOutcome | null> => {
+    try {
+      const raw = await vault.get(ROTATION_KEY);
+      if (!raw) return null;
+      const rec = JSON.parse(raw) as { hash?: string; outcome?: RefreshOutcome; at?: number };
+      if (rec.hash !== hash || !rec.outcome || Date.now() - (rec.at ?? 0) > RECENT_TTL) return null;
+      const o = rec.outcome;
+      return { ...o, token: o.ok && o.accessEnc ? await decryptSecret(o.accessEnc) : "" };
+    } catch { return null; }
+  };
+  const prior = await readRotation();
+  if (prior) return prior;
+  const mine = `${Date.now()}:${Math.random().toString(36).slice(2)}`;
+  const deadline = Date.now() + 25_000;
+  for (;;) {
+    const current = await vault.get(LEASE_KEY).catch(() => null);
+    const heldAt = current ? Number(current.split(":")[0]) || 0 : 0;
+    const free = !current || Date.now() - heldAt > 30_000;
+    if (free && await vault.cas(LEASE_KEY, current, mine).catch(() => false)) break;
+    const adopted = await readRotation();
+    if (adopted) return adopted;
+    if (Date.now() > deadline) {
+      // Another isolate owns rotation; never replay. Bounded retry
+      // in freshUpsyAccess will adopt or retry after lease expiry.
+      return { ok: false, token: "", updatedAt: Date.now() };
+    }
+    await new Promise(r => setTimeout(r, 250));
+  }
+  try {
+    const again = await readRotation();
+    if (again) return again;
+    const outcome = await refreshProvider(clientId, refreshEnc, refresh);
+    const { token: _t, ...stored } = outcome;
+    await vault.put(ROTATION_KEY, JSON.stringify({ hash, outcome: stored, at: Date.now() })).catch(() => undefined);
+    return outcome;
+  } finally {
+    await vault.cas(LEASE_KEY, mine, "").catch(() => false);
+  }
 }
 
 export async function freshUpsyAccess(

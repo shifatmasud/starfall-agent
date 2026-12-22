@@ -34,7 +34,7 @@ export function provisionMetadata(input: { assetsJwt: string; accountId: string;
     main_module: "worker.js",
     compatibility_date: "2026-12-22",
     compatibility_flags: ["nodejs_compat"],
-    assets: { jwt: input.assetsJwt, config: { run_worker_first: ["/api/*"] } },
+    assets: { jwt: input.assetsJwt, config: { run_worker_first: ["/api/*", "/mcp", "/.well-known/*"] } },
     bindings: [
       { type: "assets", name: "ASSETS" },
       { type: "durable_object_namespace", name: "OWNER", class_name: "StarfallOwner" },

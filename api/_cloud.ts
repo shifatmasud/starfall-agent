@@ -163,7 +163,7 @@ export function upsyHealthAt(profile: CloudProfile): number | null {
   if (g.nextRetryAt && g.nextRetryAt > Date.now()) return g.nextRetryAt;
   if (g.failCount || g.needsReconnect) return g.nextRetryAt ?? Date.now();
   if (!g.lastOkAt) return Date.now();
-  return g.lastOkAt + 6 * 60 * 60_000;
+  return g.lastOkAt + 24 * 60 * 60_000;
 }
 export function nextDueAt(profile: CloudProfile): number | null {
   // Upsy keepalive wakes cron even when schedules are paused/off:

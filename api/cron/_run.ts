@@ -163,7 +163,7 @@ async function handler(req: Request): Promise<Response> {
     // in the cloud so it never rots while the app is closed.
     let changed = migrateUpsy(profile);
     if (upsyConnected(profile) && upsyHealthDue(profile, now)) {
-      const fresh = await freshUpsyAccess(profile, true);
+      const fresh = await freshUpsyAccess(profile);
       changed = changed || fresh.changed;
       notes.push(fresh.token ? "upsy-keepalive:ok" : "upsy-keepalive:retry-scheduled");
     }

@@ -28,6 +28,7 @@ import { NotePencil } from "@phosphor-icons/react/dist/csr/NotePencil";
 import { Pause } from "@phosphor-icons/react/dist/csr/Pause";
 import { PencilSimple } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { Play } from "@phosphor-icons/react/dist/csr/Play";
+import { Plug } from "@phosphor-icons/react/dist/csr/Plug";
 import { Plus } from "@phosphor-icons/react/dist/csr/Plus";
 import { SidebarSimple } from "@phosphor-icons/react/dist/csr/SidebarSimple";
 import { SignOut } from "@phosphor-icons/react/dist/csr/SignOut";
@@ -98,6 +99,10 @@ import {
   releaseSyncLock, type SyncJobKind,
 } from "./auto-sync";
 import {
+  SYNC_AFTER_LIVE_MS, createSyncFence, projectionChanged,
+  shouldDeferSyncForRealtime, syncDrainAfterLive,
+} from "./sync-realtime";
+import {
   FILE_ACCEPT,
   buildContextPayload,
   formatFileSize,
@@ -113,7 +118,7 @@ import { AnimatedCopyIcon } from "./components/core/AnimatedCopyIcon";
 import ShadeInput from "./components/core/Input";
 import ShadeSelect from "./components/core/Select";
 import ShadeTextArea from "./components/core/TextArea";
-import { HoverPillRows } from "./components/core/HoverPillRows";
+import { HoverLayerGroup, HoverPillRows } from "./components/core/HoverPillRows";
 import { MagneticGlowButton } from "./components/MagneticGlowButton";
 import { McpIcon } from "./components/McpIcon";
 import { MorphIcon } from "./components/MorphIcon";
@@ -723,6 +728,14 @@ export default function App() {
   const memoryOptimizingRef = useRef(false);
   const syncRunningRef = useRef(false);
   const syncRerunRef = useRef(false);
+  // Realtime lane wins over cloud sync (sync-realtime.ts): rounds
+  // defer while Live connects/is live, one drain runs after talk.
+  const liveStateRef = useRef(liveState);
+  liveStateRef.current = liveState;
+  const syncDeferredRef = useRef(false);
+  // Memoh-style runtime fence: local mutations bump the generation;
+  // a sync snapshot captured before a bump is stale and dropped.
+  const syncFenceRef = useRef(createSyncFence());
   const syncOwnerRef = useRef(`${deviceId()}-${Math.random().toString(36).slice(2, 8)}`);
   const runAutoSyncRef = useRef<(reason: string) => Promise<void>>(async () => {});
   const connectorHashSeenRef = useRef<string>("");
@@ -1652,6 +1665,7 @@ export default function App() {
   const queueCloudSync = useCallback((kinds: SyncJobKind[] = ["memory", "automation", "mcp-memory"]) => {
     const state = memoryRef.current;
     if (state?.settings.cloudMemoryExplicitOff && kinds.length === 1 && kinds[0] === "memory") return;
+    syncFenceRef.current.bump();
     for (const kind of kinds) enqueueSync(kind);
     void registerBackgroundSync();
     if (cloudTimerRef.current) window.clearTimeout(cloudTimerRef.current);
@@ -2993,7 +3007,9 @@ export default function App() {
 
   const prefsSigRef = useRef("");
   const applyCloudPrefs = useCallback((prefs: CloudPrefs) => {
-    prefsSigRef.current = JSON.stringify([prefs.preferredName,prefs.themeMode,prefs.voice,prefs.thinking,prefs.sounds,prefs.avatarUrl,prefs.ai]);
+    const sig = JSON.stringify([prefs.preferredName,prefs.themeMode,prefs.voice,prefs.thinking,prefs.sounds,prefs.avatarUrl,prefs.ai]);
+    if (!projectionChanged(prefsSigRef.current, sig)) return;
+    prefsSigRef.current = sig;
     setPreferredName(prefs.preferredName); setThemeMode(prefs.themeMode);
     setVoice(prefs.voice); setThinking(prefs.thinking as ThinkingLevel);
     setSoundsOn(prefs.sounds); setSoundsEnabled(prefs.sounds); if (prefs.avatarUrl) setCloudAvatar(prefs.avatarUrl); setAi(prefs.ai);
@@ -3019,6 +3035,13 @@ export default function App() {
   queueCloudSyncRef.current = queueCloudSync;
   const runAutoSync = useCallback(async (reason: string) => {
     if (syncRunningRef.current) { syncRerunRef.current = true; return; }
+    // Realtime first: never start a sync round while talk connects
+    // or is live, whatever triggered it. Jobs stay queued; the
+    // after-talk drain below runs one coalesced round.
+    if (shouldDeferSyncForRealtime(liveStateRef.current) || liveStartingRef.current) {
+      syncDeferredRef.current = true;
+      return;
+    }
     const state = memoryRef.current;
     if (!state) return;
     if (!serversHydratedRef.current) {
@@ -3035,17 +3058,39 @@ export default function App() {
       // Periodic/focus runs always pull, so other-device changes arrive.
       if (reason !== "change") { jobs.add("memory"); jobs.add("automation"); jobs.add("mcp-memory"); }
       for (const kind of jobs) {
+        // Talk started mid-round: stop here, remaining jobs stay
+        // queued for the after-talk drain.
+        if (shouldDeferSyncForRealtime(liveStateRef.current)) {
+          syncDeferredRef.current = true;
+          break;
+        }
         try {
           if (kind === "memory") {
             if (!state.settings.cloudEnabled || state.settings.cloudMemoryExplicitOff) {
               completeSyncJob(kind); continue;
             }
             if (githubRef.current?.user) {
+              const fenceAtStart = syncFenceRef.current.capture();
               const result = await syncAccountMemory(
                 buildSyncedConnectors(), currentThreadAll(),
                 buildCloudToolIndex(toolCandidates()),
                 { id: activeChatRef.current, updatedAt: activeChatStampRef.current },
               );
+              // Never apply a pre-talk snapshot into a live session:
+              // no re-render/reconnect/declaration churn mid-talk.
+              // The after-talk round re-merges from latest local.
+              if (shouldDeferSyncForRealtime(liveStateRef.current)) {
+                syncDeferredRef.current = true;
+                break;
+              }
+              // Local state moved during the round: snapshot is stale.
+              // Drop it (records already re-merged latest in memory.ts)
+              // and re-run from latest local instead of applying
+              // prefs/connectors/thread over newer realtime state.
+              if (syncFenceRef.current.isStale(fenceAtStart)) {
+                syncRerunRef.current = true;
+                break;
+              }
               applyMemory(result.state);
               applyCloudPrefs(result.prefs);
               applySyncedConnectors(result.connectors);
@@ -3065,6 +3110,10 @@ export default function App() {
               const secret = await loadSyncSecret();
               if (!secret) { completeSyncJob(kind); continue; }
               const result = await syncCloudMemory(secret, { github: false });
+              if (shouldDeferSyncForRealtime(liveStateRef.current)) {
+                syncDeferredRef.current = true;
+                break;
+              }
               applyMemory(result.state);
             }
           } else if (kind === "automation") {
@@ -3086,7 +3135,8 @@ export default function App() {
         } catch {
           const retryAt = failSyncJob(kind);
           const cur = memoryRef.current;
-          if (cur && !cur.settings.pendingSync) {
+          if (cur && !cur.settings.pendingSync
+            && !shouldDeferSyncForRealtime(liveStateRef.current)) {
             applyMemory(await saveMemorySettings({ ...cur.settings, pendingSync: true }));
           }
           log("Auto sync will retry by itself. Everything on this device is safe.", "memory");
@@ -3095,7 +3145,8 @@ export default function App() {
         }
       }
       const cur = memoryRef.current;
-      if (cur?.settings.pendingSync && !loadSyncQueue().length) {
+      if (cur?.settings.pendingSync && !loadSyncQueue().length
+        && !shouldDeferSyncForRealtime(liveStateRef.current)) {
         applyMemory(await saveMemorySettings({ ...cur.settings, pendingSync: false }));
       }
     } finally {
@@ -3147,6 +3198,22 @@ export default function App() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /* Talk ending drains deferred sync once, after a short quiet
+     delay so the final transcript saves locally first. Restarting
+     talk inside the delay keeps the deferred flag for next time. */
+  const prevLiveStateRef = useRef(liveState);
+  useEffect(() => {
+    const prev = prevLiveStateRef.current;
+    prevLiveStateRef.current = liveState;
+    if (!syncDrainAfterLive(prev, liveState)) return;
+    if (!syncDeferredRef.current && !loadSyncQueue().length) return;
+    const timer = window.setTimeout(() => {
+      syncDeferredRef.current = false;
+      void runAutoSyncRef.current("after-live");
+    }, SYNC_AFTER_LIVE_MS);
+    return () => window.clearTimeout(timer);
+  }, [liveState]);
 
   /* Connector edits sync themselves (hash guard stops status-only loops). */
   useEffect(() => {
@@ -3280,14 +3347,14 @@ export default function App() {
       .old(
         {
           opacity: [1, 0],
-          filter: ["blur(0px)", "blur(4px)"],
+          filter: ["blur(0px)", `blur(${shadeTokens.Space.XS}px)`],
         },
         { duration: VIEW_OUT_S, ease: MOTION_EASE },
       )
       .new(
         {
           opacity: [0, 1],
-          filter: ["blur(4px)", "blur(0px)"],
+          filter: [`blur(${shadeTokens.Space.XS}px)`, "blur(0px)"],
         },
         { duration: VIEW_IN_S, ease: MOTION_EASE },
       );
@@ -3462,7 +3529,7 @@ export default function App() {
       ta.setAttribute("readonly", "");
       ta.style.position = "fixed";
       ta.style.top = "0";
-      ta.style.left = "-9999px";
+      ta.style.left = `-${shadeTokens.Space["14XL"] * 25}px`;
       ta.style.opacity = "0";
       document.body.appendChild(ta);
       try {
@@ -3776,6 +3843,9 @@ export default function App() {
       case "internal_account_sync": {
         queueCloudSync();
         await runAutoSyncRef.current("voice");
+        if (shouldDeferSyncForRealtime(liveState)) {
+          return { result: "Sync is queued and runs right after we finish talking, so it never fights the conversation. Everything on this device is safe." };
+        }
         const mem = memoryRef.current;
         return { result: mem?.settings.pendingSync
           ? "Sync is queued and will retry automatically. Everything on this device is safe."
@@ -4292,7 +4362,7 @@ export default function App() {
         >
           <span className="rail-btn-inner">
             <span className="rail-icon-box">
-              <NotePencil className="rail-icon" size={20} weight="regular" aria-hidden="true" />
+              <NotePencil className="rail-icon" size={18} weight="regular" aria-hidden="true" />
             </span>
             <span className="rail-label">New chat</span>
           </span>
@@ -4360,6 +4430,7 @@ export default function App() {
           )}
         </div>
 
+        <div className="rail-controls">
         <HoverPillRows as="nav" scrubBlocksScroll className="rail-nav" aria-label="Sections" pillRadius={`${shadeTokens.Radius.M}px`}>
           <a
             data-hover-row className={`rail-item ${route.page === "settings" && (route.section === "connectors" || route.section === "upsy") ? "active" : ""}`}
@@ -4373,13 +4444,33 @@ export default function App() {
             <span className="rail-icon-box">
               <MorphIcon
                 iconKey={`connectors-${route.page === "settings" && (route.section === "connectors" || route.section === "upsy") ? "active" : "idle"}`}
-                size={20}
+                size={18}
                 rotate={8}
               >
-                <span className="rail-icon plug-icon" aria-hidden="true">🔌</span>
+                <Plug className="rail-icon" size={18} weight={route.page === "settings" && (route.section === "connectors" || route.section === "upsy") ? "bold" : "regular"} aria-hidden="true" />
               </MorphIcon>
             </span>
             <span className="rail-label">Connectors</span>
+          </a>
+          <a
+            data-hover-row className={`rail-item ${route.page === "settings" && route.section === "mcp" ? "active" : ""}`}
+            href="#/settings/mcp"
+            aria-current={route.page === "settings" && route.section === "mcp" ? "page" : undefined}
+            onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "mcp" }); }}
+          >
+            {railSection === "mcp" && (
+              <motion.span layout="position" layoutId="rail-active-bg" className="rail-active-bg" data-layout="position" data-layout-id="rail-active-bg" aria-hidden="true" />
+            )}
+            <span className="rail-icon-box">
+              <MorphIcon
+                iconKey={`mcp-${route.page === "settings" && route.section === "mcp" ? "active" : "idle"}`}
+                size={18}
+                rotate={8}
+              >
+                <McpIcon className="rail-icon" size={18} aria-hidden="true" />
+              </MorphIcon>
+            </span>
+            <span className="rail-label">MCP</span>
           </a>
           <a
             data-hover-row className={`rail-item ${route.page === "settings" && (route.section === "memory") ? "active" : ""}`}
@@ -4393,10 +4484,10 @@ export default function App() {
             <span className="rail-icon-box">
               <MorphIcon
                 iconKey={`memory-${route.page === "settings" && (route.section === "memory") ? "active" : "idle"}`}
-                size={20}
+                size={18}
                 rotate={8}
               >
-                <Brain className="rail-icon" size={20} weight={route.page === "settings" && (route.section === "memory") ? "fill" : "regular"} aria-hidden="true" />
+                <Brain className="rail-icon" size={18} weight={route.page === "settings" && (route.section === "memory") ? "bold" : "regular"} aria-hidden="true" />
               </MorphIcon>
             </span>
             <span className="rail-label">Memory</span>
@@ -4413,10 +4504,10 @@ export default function App() {
             <span className="rail-icon-box">
               <MorphIcon
                 iconKey={`schedules-${route.page === "settings" && (route.section === "schedules") ? "active" : "idle"}`}
-                size={20}
+                size={18}
                 rotate={8}
               >
-                <Clock className="rail-icon" size={20} weight={route.page === "settings" && (route.section === "schedules") ? "fill" : "regular"} aria-hidden="true" />
+                <Clock className="rail-icon" size={18} weight={route.page === "settings" && (route.section === "schedules") ? "bold" : "regular"} aria-hidden="true" />
               </MorphIcon>
             </span>
             <span className="rail-label">Schedules</span>
@@ -4433,10 +4524,10 @@ export default function App() {
             <span className="rail-icon-box">
               <MorphIcon
                 iconKey={`key-${route.page === "settings" && (route.section === "key") ? "active" : "idle"}`}
-                size={20}
+                size={18}
                 rotate={8}
               >
-                <Key className="rail-icon" size={20} weight={route.page === "settings" && (route.section === "key") ? "fill" : "regular"} aria-hidden="true" />
+                <Key className="rail-icon" size={18} weight={route.page === "settings" && (route.section === "key") ? "bold" : "regular"} aria-hidden="true" />
               </MorphIcon>
             </span>
             <span className="rail-label">AI key</span>
@@ -4454,11 +4545,11 @@ export default function App() {
               <span className="rail-icon-box">
                 <MorphIcon
                   iconKey={`install-${route.page === "settings" && route.section === "install" ? "active" : "idle"}`}
-                  size={20}
+                  size={18}
                  
                   rotate={8}
                 >
-                  <DownloadSimple className="rail-icon" size={20} weight={route.page === "settings" && route.section === "install" ? "fill" : "regular"} aria-hidden="true" />
+                  <DownloadSimple className="rail-icon" size={18} weight={route.page === "settings" && route.section === "install" ? "bold" : "regular"} aria-hidden="true" />
                 </MorphIcon>
               </span>
               <span className="rail-label">Install</span>
@@ -4479,7 +4570,7 @@ export default function App() {
             {github?.user ? (
               <>
                 <span className="account-avatar" aria-hidden="true">
-                  {avatarUrl ? <img src={avatarUrl} alt="" width={24} height={24} referrerPolicy="no-referrer" /> : <span className="avatar-initials">{avatarInitials}</span>}
+                  {avatarUrl ? <img src={avatarUrl} alt="" width={20} height={20} referrerPolicy="no-referrer" /> : <span className="avatar-initials">{avatarInitials}</span>}
                 </span>
                 <span className="rail-account-label">{github.user.name || github.user.login}</span>
               </>
@@ -4488,17 +4579,18 @@ export default function App() {
                 <span className="rail-icon-box">
                   <MorphIcon
                     iconKey={`account-${route.page === "settings" && route.section === "account" ? "active" : "idle"}`}
-                    size={20}
+                    size={18}
                    
                     rotate={8}
                   >
-                    <UserCircle className="rail-icon" size={20} weight={route.page === "settings" && route.section === "account" ? "fill" : "regular"} aria-hidden="true" />
+                    <UserCircle className="rail-icon" size={18} weight={route.page === "settings" && route.section === "account" ? "bold" : "regular"} aria-hidden="true" />
                   </MorphIcon>
                 </span>
                 <span className="rail-label">{github?.configured ? "Sign in" : "Account"}</span>
               </>
             )}
           </a>
+        </div>
         </div>
       </aside>
 
@@ -4742,6 +4834,7 @@ export default function App() {
           </motion.div>
           ) : (
           <Suspense fallback={null}>
+          <HoverLayerGroup className="settings-hover-group">
           <SettingsView
             initialDetail={route.section}
             onCloseSettings={() => navigate({ page: "main" })}
@@ -5176,7 +5269,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               <div className="settings-subblock">
                                 <h3 className="settings-card-title">For builders</h3>
                                 <p className="settings-card-helper">
-                                  Connect your own tools or agents using the Starfall link: <span className="mono">/api/mcp-server</span>.
+                                  Connect your own tools or agents using the Starfall link: <span className="mono">/mcp</span>.
                                 </p>
                               </div>
                           </AccordionBody>
@@ -5199,9 +5292,9 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                         <div className="settings-group">
                           <h3 className="settings-group-heading">Your MCP link</h3>
                           <div className="settings-input-row">
-                            <span className="mono mcp-guide-url">{`${window.location.origin}/api/mcp-server`}</span>
+                            <span className="mono mcp-guide-url">{`${window.location.origin}/mcp`}</span>
                             <Button transition={gentleSpring} type="button" variant="secondary" size="M" customRadius={btnRadius} className="btn-auto btn-tap" style={BTN_M_STYLE} enableSuccess successLabel="Copied"
-                              onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/api/mcp-server`); setCopiedMcp(true); }}>
+                              onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/mcp`); setCopiedMcp(true); }}>
                               <AnimatedCopyIcon isCopied={copiedMcp} /><span>Copy link</span>
                             </Button>
                           </div>
@@ -5217,7 +5310,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                         <div className="settings-group">
                           <h3 className="settings-group-heading">Or use an API key</h3>
                           <p className="settings-card-helper">Create a key, copy it once, send it as Authorization: Bearer. Revoke anytime.</p>
-                          {mcpKeyOnce && <pre className="mcp-guide-code">{JSON.stringify({mcpServers:{starfall:{url:`${window.location.origin}/api/mcp-server`,headers:{Authorization:`Bearer ${mcpKeyOnce}`}}}},null,2)}</pre>}
+                          {mcpKeyOnce && <pre className="mcp-guide-code">{JSON.stringify({mcpServers:{starfall:{url:`${window.location.origin}/mcp`,headers:{Authorization:`Bearer ${mcpKeyOnce}`}}}},null,2)}</pre>}
                           <div className="settings-card-actions">
                             <Button transition={gentleSpring} type="button" variant="primary" size="M" customRadius={btnRadius} className="btn-auto btn-tap" style={BTN_M_STYLE}
                               onClick={() => { void fetch("/api/mcp-server?action=keys",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"API key"})}).then(r=>r.json()).then(j=>{setMcpKeyOnce(j.key??"");loadMcpKeys();}); }}>
@@ -6189,6 +6282,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
               );
             }}
           />
+          </HoverLayerGroup>
           </Suspense>
           )}
         </main>

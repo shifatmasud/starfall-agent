@@ -63,11 +63,11 @@ export default function StateLayer({
 
   useHostEvents(activeTarget, {
     pointerenter: (e: PointerEvent) => {
-      // Buttons do not scrub (Shifat correction); touch press feedback
-      // stays with Ripple/tap. Scrub is for hover rows only.
-      if (e.pointerType === 'touch') return;
+      // Full Button StateLayer must (Shifat 2026-12-23): touch press
+      // grows the same layer, lift shrinks it. Buttons do not scrub —
+      // no drag-across; this is press feedback only.
       if (activeTarget?.getAttribute('disabled') !== null) return;
-      setIsActive(true);
+      if (e.pointerType !== 'touch') setIsActive(true);
     },
     pointerleave: () => setIsActive(false),
     pointermove: (e: PointerEvent) => {
@@ -79,7 +79,12 @@ export default function StateLayer({
       if (!activeTarget || activeTarget.getAttribute('disabled') !== null) return;
       const r = activeTarget.getBoundingClientRect();
       setMousePos({ x: e.clientX - r.left, y: e.clientY - r.top });
-    }
+      setIsActive(true);
+    },
+    pointerup: (e: PointerEvent) => {
+      if (e.pointerType === 'touch') setIsActive(false);
+    },
+    pointercancel: () => setIsActive(false)
   });
 
   useEffect(() => {

@@ -15,6 +15,9 @@ export interface VaultBackend {
   put(key: string, value: string): Promise<void>;
   delete(key: string): Promise<void>;
   list(prefix: string, limit: number): Promise<string[]>;
+  /** Atomic compare-and-swap (bridge lesson: one DO token store).
+   * expected null = key absent/empty. Returns true if swapped. */
+  cas(key: string, expected: string | null, value: string): Promise<boolean>;
 }
 
 // --- Durable Object SQLite backend (runs inside StarfallOwner) ---
@@ -96,6 +99,28 @@ export function createSqliteVault(storage: DurableStorageLike): VaultBackend {
         storage.sql.exec("DELETE FROM vault_keys WHERE key = ?", key);
       });
     },
+    async cas(key, expected, value) {
+      ensure();
+      // Synchronous read-check-write inside the DO: no await between
+      // check and swap, so parallel isolates cannot both win.
+      const meta = storage.sql.exec("SELECT chunks FROM vault_keys WHERE key = ?", key).toArray()[0];
+      const current = !meta ? null : storage.sql.exec(
+        "SELECT chunk FROM vault_chunks WHERE key = ? ORDER BY idx", key,
+      ).toArray().map((r) => String(r.chunk)).join("");
+      if ((current || null) !== (expected || null)) return false;
+      const chunks: string[] = [];
+      for (let i = 0; i < value.length; i += CHUNK_CHARS) chunks.push(value.slice(i, i + CHUNK_CHARS));
+      if (!chunks.length) chunks.push("");
+      storage.transactionSync(() => {
+        storage.sql.exec("DELETE FROM vault_chunks WHERE key = ?", key);
+        storage.sql.exec(
+          "INSERT OR REPLACE INTO vault_keys (key, chunks, updated_at, hash, bytes) VALUES (?, ?, ?, NULL, ?)",
+          key, chunks.length, Date.now(), value.length);
+        chunks.forEach((chunk, idx) => storage.sql.exec(
+          "INSERT INTO vault_chunks (key, idx, chunk) VALUES (?, ?, ?)", key, idx, chunk));
+      });
+      return true;
+    },
     async list(prefix, limit) {
       ensure();
       return storage.sql
@@ -131,6 +156,10 @@ export function createDurableObjectVault(stub: OwnerStubLike): VaultBackend {
     },
     async put(key, value) { await call({ op: "put", key, value }); },
     async delete(key) { await call({ op: "delete", key }); },
+    async cas(key, expected, value) {
+      const r = await call({ op: "cas", key, expected, value });
+      return r.ok === true;
+    },
     async list(prefix, limit) {
       const r = await call({ op: "list", prefix, limit });
       return Array.isArray(r.keys) ? r.keys.map(String) : [];
@@ -154,6 +183,11 @@ export async function serveVaultRequest(vault: VaultBackend, req: Request): Prom
         await vault.put(key, body.value);
         return json({ ok: true });
       case "delete": await vault.delete(key); return json({ ok: true });
+      case "cas": {
+        if (typeof body.value !== "string") return json({ error: "value must be a string" }, 400);
+        const expected = typeof body.expected === "string" ? body.expected : null;
+        return json({ ok: await vault.cas(key, expected, body.value) });
+      }
       case "list": {
         const limit = Math.min(1000, Math.max(1, Number(body.limit ?? 1000) || 1000));
         return json({ keys: await vault.list(String(body.prefix ?? ""), limit) });
@@ -172,6 +206,19 @@ export function runWithVault<T>(vault: VaultBackend, fn: () => Promise<T> | T): 
 }
 
 const mem = new Map<string, string>();
+export function currentVault(): VaultBackend | null { return context.getStore() ?? null; }
+export function createMemoryVault(map = new Map<string, string>()): VaultBackend {
+  return {
+    async get(k) { return map.get(k) ?? null; },
+    async put(k, v) { map.set(k, v); },
+    async delete(k) { map.delete(k); },
+    async list(prefix, limit) { return [...map.keys()].filter(k => k.startsWith(prefix)).sort().slice(0, limit); },
+    async cas(k, expected, v) {
+      if ((map.get(k) || null) !== (expected || null)) return false;
+      map.set(k, v); return true;
+    },
+  };
+}
 export function storeKind(env: NodeJS.ProcessEnv = process.env): StoreKind {
   if (context.getStore()) return "cloudflare";
   if (env.STARFALL_STORE === "memory") return "memory";

@@ -4,16 +4,16 @@ process.env.STARFALL_OWNER_EMAIL="owner@example.com"; process.env.STARFALL_OWNER
 const { POST, GET } = await import("../api/mcp-server.ts");
 const oauth = await import("../api/oauth.ts");
 const { sessionCookie } = await import("../api/_auth.ts");
-const rpc=(method,params,headers={})=>POST(new Request("https://starfall.example/api/mcp-server",{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})}));
+const rpc=(method,params,headers={})=>POST(new Request("https://starfall.example/mcp",{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})}));
 // No auth / sync code / cookie alone -> 401 + WWW-Authenticate resource metadata
 for(const h of [{},{"x-starfall-sync-code":"abc"}]){
- const r=await rpc("tools/list",{},h); assert.equal(r.status,401); assert.match(r.headers.get("www-authenticate")||"",/oauth-protected-resource/);
+ const r=await rpc("tools/list",{},h); assert.equal(r.status,401); assert.match(r.headers.get("www-authenticate")||"",/oauth-protected-resource\/mcp/);
 }
 const cookie=(await sessionCookie({sub:"u1",login:"owner@example.com",name:"Owner",avatar:"",email:"owner@example.com",accountId:"acct-owner"})).split(";")[0];
 assert.equal((await rpc("tools/list",{},{cookie})).status,401,"cookie alone must not auth MCP");
 // Discovery
 let r=await oauth.GET(new Request("https://starfall.example/.well-known/oauth-protected-resource/api/mcp-server"));
-let j=await r.json(); assert.equal(j.resource,"https://starfall.example/api/mcp-server"); assert.deepEqual(j.bearer_methods_supported,["header"]);
+let j=await r.json(); assert.equal(j.resource,"https://starfall.example/mcp"); assert.deepEqual(j.bearer_methods_supported,["header"]);
 r=await oauth.GET(new Request("https://starfall.example/.well-known/oauth-authorization-server")); j=await r.json();
 assert.match(j.authorization_endpoint,/\/api\/oauth\/authorize$/); assert.match(j.token_endpoint,/\/api\/oauth\/token$/); assert.match(j.registration_endpoint,/\/api\/oauth\/register$/);
 // Dynamic registration + PKCE authorize (signed-in owner) + token + refresh rotation
@@ -21,7 +21,7 @@ r=await oauth.POST(new Request("https://starfall.example/api/oauth/register",{me
 assert.equal(r.status,201); const client=await r.json(); assert.ok(client.client_id);
 const verifier="v".repeat(64); const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier));
 const challenge=Buffer.from(digest).toString("base64url");
-const authUrl=`https://starfall.example/api/oauth/authorize?response_type=code&client_id=${client.client_id}&redirect_uri=${encodeURIComponent("http://127.0.0.1:8765/callback")}&code_challenge=${challenge}&code_challenge_method=S256&state=xyz&scope=${encodeURIComponent("starfall.full")}&resource=${encodeURIComponent("https://starfall.example/api/mcp-server")}`;
+const authUrl=`https://starfall.example/api/oauth/authorize?response_type=code&client_id=${client.client_id}&redirect_uri=${encodeURIComponent("http://127.0.0.1:8765/callback")}&code_challenge=${challenge}&code_challenge_method=S256&state=xyz&scope=${encodeURIComponent("starfall.full")}&resource=${encodeURIComponent("https://starfall.example/mcp")}`;
 // One tap, Starfall consent only: signed-out authorize is ONE Starfall
 // page (Sign in & connect, request preserved + consent cookie), never a
 // Cloudflare OAuth detour for MCP itself.
@@ -43,7 +43,7 @@ assert.doesNotMatch(consentSrc,/<span>Starfall<\/span>/,"logo mark only, no logo
 assert.doesNotMatch(readFileSync(new URL("../api/oauth.ts",import.meta.url),"utf8"),/<button|btn secondary/,"no invented server buttons");
 // Signed consent rides in the sign-in return URL, so it survives a
 // browser-context switch where the consent cookie never existed.
-const retUrl=new URL("/api/oauth/authorize?"+new URLSearchParams({response_type:"code",client_id:client.client_id,redirect_uri:"http://127.0.0.1:8765/callback",code_challenge:challenge,code_challenge_method:"S256",state:"xyz",resource:"https://starfall.example/api/mcp-server",sf_consent:consentQ.get("sf_consent")}),"https://starfall.example");
+const retUrl=new URL("/api/oauth/authorize?"+new URLSearchParams({response_type:"code",client_id:client.client_id,redirect_uri:"http://127.0.0.1:8765/callback",code_challenge:challenge,code_challenge_method:"S256",state:"xyz",resource:"https://starfall.example/mcp",sf_consent:consentQ.get("sf_consent")}),"https://starfall.example");
 assert.ok(retUrl.searchParams.get("sf_consent").length>20,"signed consent token in return URL");
 // After sign-in, session only (NO consent cookie): finishes, no second consent.
 r=await oauth.GET(new Request(retUrl.toString(),{headers:{cookie}}));
@@ -53,7 +53,7 @@ r=await oauth.GET(new Request(authUrl,{headers:{cookie}})); assert.equal(r.statu
 assert.equal(new URLSearchParams(new URL(r.headers.get("location"),"https://starfall.example").hash.split("?")[1]).get("signed_in"),"1");
 r=await oauth.POST(new Request("https://starfall.example/api/oauth/authorize",{method:"POST",
  headers:{cookie,"Content-Type":"application/x-www-form-urlencoded"},
- body:new URLSearchParams({response_type:"code",client_id:client.client_id,redirect_uri:"http://127.0.0.1:8765/callback",code_challenge:challenge,code_challenge_method:"S256",state:"xyz",resource:"https://starfall.example/api/mcp-server"})}));
+ body:new URLSearchParams({response_type:"code",client_id:client.client_id,redirect_uri:"http://127.0.0.1:8765/callback",code_challenge:challenge,code_challenge_method:"S256",state:"xyz",resource:"https://starfall.example/mcp"})}));
 assert.equal(r.status,302);
 const loc=new URL(r.headers.get("location")); assert.equal(loc.searchParams.get("state"),"xyz"); const code=loc.searchParams.get("code"); assert.ok(code);
 // prompt=none signed out: login_required, no UI.
@@ -61,7 +61,7 @@ r=await oauth.GET(new Request(authUrl+"&prompt=none")); assert.equal(r.status,30
 assert.equal(new URL(r.headers.get("location")).searchParams.get("error"),"login_required");
 // Session is 180 days so connect stays one tap.
 assert.match(await sessionCookie({sub:"u1",login:"o",name:"",avatar:""}),/Max-Age=15552000/);
-r=await oauth.POST(new Request("https://starfall.example/api/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",code,client_id:client.client_id,redirect_uri:"http://127.0.0.1:8765/callback",code_verifier:verifier,resource:"https://starfall.example/api/mcp-server"})}));
+r=await oauth.POST(new Request("https://starfall.example/api/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",code,client_id:client.client_id,redirect_uri:"http://127.0.0.1:8765/callback",code_verifier:verifier,resource:"https://starfall.example/mcp"})}));
 assert.equal(r.status,200); const tok=await r.json(); assert.ok(tok.access_token&&tok.refresh_token);
 const bearer={authorization:`Bearer ${tok.access_token}`};
 r=await rpc("tools/list",{},bearer); j=await r.json(); const names=j.result.tools.map(t=>t.name);
@@ -69,7 +69,7 @@ for(const n of ["starfall_memory_recall","starfall_memory_remember","starfall_me
 const call=async(name,args,headers=bearer)=>{const rr=await rpc("tools/call",{name,arguments:args},headers); return (await rr.json()).result.content[0].text};
 assert.match(await call("starfall_memory_remember",{kind:"preference",text:"Likes quiet tools"}),/Remembered/);
 assert.match(await call("starfall_memory_recall",{query:"quiet"}),/quiet tools/);
-assert.match(await call("starfall_api_catalog",{}),/\/api\/account/);
+assert.match(await call("starfall_api_catalog",{}),/\/api\/account/); assert.match(await call("starfall_api_catalog",{}),/^\/mcp GET POST/m);
 assert.match(await call("starfall_api_call",{route:"/api/auth/me",method:"GET"}),/owner@example.com/);
 assert.match(await call("starfall_api_call",{route:"/api/cron",method:"POST",body:{}}),/refused|not allowed/i);
 // Vault routes: api_call must resolve the owner session vault itself —

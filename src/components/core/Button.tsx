@@ -172,7 +172,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
 
   const getButtonShadow = () => {
     // Standardize to 2 layers to prevent transition "snapping"
-    const emptyShadow = '0 0 0 rgba(0,0,0,0)';
+    const emptyShadow = '0 0 0 transparent';
     
     // No success glow (Shifat 2026-12-22): the 24px halo clipped at
     // accordion/scroller edges. SuccessLayer fill + check carry it.

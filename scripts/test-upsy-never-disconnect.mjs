@@ -100,10 +100,12 @@ assert.ok(p4.upsy.refreshEnc, "invalid_grant must not wipe stored grant");
 const now = Date.now();
 const idle = await baseProfile("refresh-5", "access-5");
 idle.upsy.expiresAt = now + 10 * 60_000;
-idle.upsy.lastOkAt = now - 7 * 60 * 60_000;
+idle.upsy.lastOkAt = now - 25 * 60 * 60_000;
 assert.equal(upsy.upsyHealthDue(idle, now), true, "idle grant must keepalive");
 idle.upsy.lastOkAt = now - 60_000;
 assert.equal(upsy.upsyHealthDue(idle, now), false, "fresh grant must not churn");
+idle.upsy.expiresAt = now - 1000; // access expired, refresh healthy
+assert.equal(upsy.upsyHealthDue(idle, now), false, "access expiry alone must not force rotation churn");
 idle.upsy.nextRetryAt = now - 1000;
 idle.upsy.failCount = 1;
 assert.equal(upsy.upsyHealthDue(idle, now), true, "due retry must run");
@@ -149,5 +151,34 @@ assert.ok(!upsyApi.includes(".catch(() => undefined)") ||
 const app = read("../src/App.tsx");
 assert.match(app, /upsy.*auto.*reconnect|autoReconnectUpsy/i,
   "client must auto-reconnect a dead grant once, loop-guarded");
+
+// 8) Cross-isolate (bridge lesson): another isolate holds the DO
+// refresh lease and publishes its rotation; this isolate must adopt
+// it with ZERO token calls, never replay the rotating refresh token.
+const store = await import("../api/_store.ts");
+const shared = store.createMemoryVault();
+const p8 = await baseProfile("refresh-8", "access-8");
+const hash8 = [...new Uint8Array(await crypto.subtle.digest(
+  "SHA-256", new TextEncoder().encode(p8.upsy.refreshEnc)))]
+  .map(b => b.toString(16).padStart(2, "0")).join("");
+await shared.put("upsy:refresh-lease", `${Date.now()}:other-isolate`);
+tokenCalls = 0;
+globalThis.fetch = async () => { tokenCalls++; return Response.json({ access_token: "replay" }); };
+setTimeout(async () => {
+  await shared.put("upsy:last-rotation", JSON.stringify({
+    hash: hash8, at: Date.now(),
+    outcome: { ok: true, accessEnc: await cloud.encryptSecret("access-8b"),
+      refreshEnc: await cloud.encryptSecret("refresh-8b"),
+      expiresAt: Date.now() + 900_000, updatedAt: Date.now() },
+  }));
+}, 100);
+const r8 = await store.runWithVault(shared, () => upsy.freshUpsyAccess(p8));
+assert.equal(tokenCalls, 0, "waiter replayed rotating refresh token");
+assert.equal(r8.token, "access-8b");
+assert.equal(await cloud.decryptSecret(p8.upsy.refreshEnc), "refresh-8b");
+// CAS: only one winner.
+assert.equal(await shared.cas("k", null, "a"), true);
+assert.equal(await shared.cas("k", null, "b"), false);
+assert.equal(await shared.cas("k", "a", ""), true);
 
 console.log("test-upsy-never-disconnect: ok");

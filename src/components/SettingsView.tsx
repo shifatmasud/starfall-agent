@@ -9,11 +9,12 @@ import { DownloadSimple } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { GearSix } from "@phosphor-icons/react/dist/csr/GearSix";
 import { Key } from "@phosphor-icons/react/dist/csr/Key";
 import { Link as LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
+import { Plug } from "@phosphor-icons/react/dist/csr/Plug";
 import { UserCircle } from "@phosphor-icons/react/dist/csr/UserCircle";
 import { Button } from "./core/Button";
 import { gentleSpring } from "../motion";
 import { McpIcon } from "./McpIcon";
-import { HoverPillRows } from "./core/HoverPillRows";
+import { HoverLayerGroup, HoverPillRows } from "./core/HoverPillRows";
 import { shadeTokens } from "../theme";
 
 export type SettingsDetailId =
@@ -234,14 +235,14 @@ export function SettingsView({
           tabIndex={-1}
         >
           {detail === null && (
-            <GearSix className="settings-title-icon" size={22} weight="regular" aria-hidden="true" />
+            <GearSix className="settings-title-icon" size={22} weight="bold" aria-hidden="true" />
           )}
           <span>{detail === null ? "Settings" : DETAIL_TITLES[detail]}</span>
         </h2>
       </div>
 
       {detail === null ? (
-        <motion.div key="list" layout="position" className="settings-groups settings-scroll" data-layout="position">
+        <HoverLayerGroup className="settings-groups settings-scroll">
           <motion.section layout="position" className="settings-group" aria-labelledby="sg-connections">
             <h3 id="sg-connections" className="settings-group-heading">Connections</h3>
             <HoverPillRows as="ul" className="settings-row-list">
@@ -253,7 +254,7 @@ export function SettingsView({
                   onClick={() => openDetail("connectors")}
                 >
                   <span className="settings-row-lead">
-                    <span className="settings-row-icon plug-icon" aria-hidden="true">🔌</span>
+                    <span className="settings-row-icon"><Plug size={20} weight="bold" aria-hidden="true" /></span>
                     <span className="settings-row-text">
                       <span className="settings-row-label">Connectors</span>
                       <span className="settings-row-helper">Upsy, pods and custom links.</span>
@@ -261,7 +262,7 @@ export function SettingsView({
                   </span>
                   <span className="settings-row-trail">
                     <span className="settings-row-meta">{summaries.connectors}</span>
-                    <CaretRight size={16} aria-hidden="true" />
+                    <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </span>
                 </button>
               </motion.li>
@@ -273,7 +274,7 @@ export function SettingsView({
                   onClick={() => openDetail("mcp")}
                 >
                   <span className="settings-row-lead">
-                    <span className="settings-row-icon"><McpIcon size={18} aria-hidden="true" /></span>
+                    <span className="settings-row-icon"><McpIcon size={20} aria-hidden="true" /></span>
                     <span className="settings-row-text">
                       <span className="settings-row-label">MCP</span>
                       <span className="settings-row-helper">Let other agents use Starfall.</span>
@@ -281,7 +282,7 @@ export function SettingsView({
                   </span>
                   <span className="settings-row-trail">
                     <span className="settings-row-meta">Guide</span>
-                    <CaretRight size={16} aria-hidden="true" />
+                    <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </span>
                 </button>
               </motion.li>
@@ -299,7 +300,7 @@ export function SettingsView({
                   onClick={() => openDetail("memory")}
                 >
                   <span className="settings-row-lead">
-                    <span className="settings-row-icon"><Brain size={18} aria-hidden="true" /></span>
+                    <span className="settings-row-icon"><Brain size={20} weight="bold" aria-hidden="true" /></span>
                     <span className="settings-row-text">
                       <span className="settings-row-label">Memory</span>
                       <span className="settings-row-helper">Saved facts.</span>
@@ -307,7 +308,7 @@ export function SettingsView({
                   </span>
                   <span className="settings-row-trail">
                     <span className="settings-row-meta">{summaries.memory}</span>
-                    <CaretRight size={16} aria-hidden="true" />
+                    <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </span>
                 </button>
               </motion.li>
@@ -319,7 +320,7 @@ export function SettingsView({
                   onClick={() => openDetail("schedules")}
                 >
                   <span className="settings-row-lead">
-                    <span className="settings-row-icon"><Clock size={18} aria-hidden="true" /></span>
+                    <span className="settings-row-icon"><Clock size={20} weight="bold" aria-hidden="true" /></span>
                     <span className="settings-row-text">
                       <span className="settings-row-label">Schedules</span>
                       <span className="settings-row-helper">Recurring tasks.</span>
@@ -327,7 +328,7 @@ export function SettingsView({
                   </span>
                   <span className="settings-row-trail">
                     <span className="settings-row-meta">{summaries.schedules}</span>
-                    <CaretRight size={16} aria-hidden="true" />
+                    <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </span>
                 </button>
               </motion.li>
@@ -345,7 +346,7 @@ export function SettingsView({
                   onClick={() => openDetail("key")}
                 >
                   <span className="settings-row-lead">
-                    <span className="settings-row-icon"><Key size={18} aria-hidden="true" /></span>
+                    <span className="settings-row-icon"><Key size={20} weight="bold" aria-hidden="true" /></span>
                     <span className="settings-row-text">
                       <span className="settings-row-label">AI key</span>
                       <span className="settings-row-helper">Gemini voice key.</span>
@@ -353,7 +354,7 @@ export function SettingsView({
                   </span>
                   <span className="settings-row-trail">
                     <span className="settings-row-meta">{summaries.key}</span>
-                    <CaretRight size={16} aria-hidden="true" />
+                    <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </span>
                 </button>
               </motion.li>
@@ -365,7 +366,7 @@ export function SettingsView({
                   onClick={() => openDetail("account")}
                 >
                   <span className="settings-row-lead">
-                    <span className="settings-row-icon"><UserCircle size={18} aria-hidden="true" /></span>
+                    <span className="settings-row-icon"><UserCircle size={20} weight="bold" aria-hidden="true" /></span>
                     <span className="settings-row-text">
                       <span className="settings-row-label">Account</span>
                       <span className="settings-row-helper">Profile and backup.</span>
@@ -373,7 +374,7 @@ export function SettingsView({
                   </span>
                   <span className="settings-row-trail">
                     <span className="settings-row-meta">{summaries.account}</span>
-                    <CaretRight size={16} aria-hidden="true" />
+                    <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </span>
                 </button>
               </motion.li>
@@ -386,21 +387,21 @@ export function SettingsView({
                     onClick={() => openDetail("install")}
                   >
                     <span className="settings-row-lead">
-                      <span className="settings-row-icon"><DownloadSimple size={18} aria-hidden="true" /></span>
+                      <span className="settings-row-icon"><DownloadSimple size={20} weight="bold" aria-hidden="true" /></span>
                       <span className="settings-row-text">
                         <span className="settings-row-label">Install app</span>
                         <span className="settings-row-helper">Add Starfall to your home screen.</span>
                       </span>
                     </span>
                     <span className="settings-row-trail">
-                      <CaretRight size={16} aria-hidden="true" />
+                      <CaretRight size={16} weight="bold" aria-hidden="true" />
                     </span>
                   </button>
                 </motion.li>
               )}
             </HoverPillRows>
           </motion.section>
-        </motion.div>
+        </HoverLayerGroup>
       ) : detail === "upsy" ? (
         <motion.div key={detail} layout="position" className="settings-detail-stack settings-scroll" ref={disclosureScopeRef}>
           {/* ONE Upsy connector, server-side only: one state, one pill,

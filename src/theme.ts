@@ -489,6 +489,31 @@ export const getShadeCssVars = (resolved: ShadeResolvedTheme = "dark"): Record<s
     // Generous side padding: Space XL phone (desktop Space 3XL via media
     // query in styles.css, which can only override, never redefine tokens).
     "--page-gutter": px(Space.XL),
+    // App layout sizes, derived only from Shade Space/Height/Type tokens
+    // (2026-12-23 hardcoded purge: no px literals outside this file).
+    "--layout-rail-width": px(Space["10XL"] * 2),
+    "--layout-drawer-width": px((Space.Panel.Width * 3) / 4),
+    "--layout-app-max": px(Space["14XL"] + Space["13XL"] + Space["9XL"]),
+    "--layout-thread-max": px(Space["14XL"] + Space["13XL"] + Space["8XL"]),
+    "--layout-card-max": px(Space["14XL"] + Space.L + Space.XS),
+    "--layout-bubble-max": px(Space["14XL"] + Space["9XL"]),
+    "--layout-toast-max": px(Space["12XL"] + Space["6XL"] + Space.XS),
+    "--layout-composer-max-height": px(Space["11XL"] + Space.XS),
+    "--layout-settings-max": px(Space["14XL"] + Space["12XL"] + Space["3XL"]),
+    "--layout-field-label": px(Height.Half),
+    "--layout-field-input": px(Space["12XL"]),
+    "--layout-segmented-min": px(Space["13XL"] + Space["3XL"]),
+    "--layout-icon": px(Type.Readable.Label.L.fontSize + Space.XS),
+    "--layout-sr": px(Space["2XS"] / 2),
+    "--layout-chip-enter-y": px(Space.S - Space["2XS"]),
+    "--motion-chip-enter-scale": "0.96",
+    "--motion-chevron-scale": "0.8",
+    // Motion eases (mirror src/motion.ts; CSS cannot import TS).
+    "--ease-out-back": "cubic-bezier(0.34, 1.56, 0.64, 1)",
+    "--ease-in-back": "cubic-bezier(0.36, 0, 0.66, -0.56)",
+    "--ease-out-back-soft": "cubic-bezier(0.34, 1.25, 0.64, 1)",
+    "--ease-in-back-soft": "cubic-bezier(0.36, 0, 0.66, -0.25)",
+    "--ease-out": "cubic-bezier(0.22, 1, 0.36, 1)",
 
     "--gemini-red": geminiBeamColors.red,
     "--gemini-blue": geminiBeamColors.blue,

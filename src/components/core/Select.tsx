@@ -13,6 +13,9 @@
  *   scrolls (never points at the wrong row), keyboard + listbox aria,
  *   disabled/ariaLabel passthrough, 44px Height.M option rows for thumbs,
  *   trigger label ellipsizes instead of squeezing the chevron.
+ * - List hover = exact Button StateLayer grow/shrink (2026-12-23):
+ *   circle grows from pointer, shrinks to pointer, constant
+ *   Opacity.Hover. No fade, no blur, no scale.
  */
 import React, { useState, useRef, useCallback, useEffect, useLayoutEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
@@ -119,8 +122,21 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
   const lastTouchSelectRef = useRef(0);
   const TOUCH_SLOP = 8;
   const [pillRect, setPillRect] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
+  const pillRef = useRef<{ top: number; left: number } | null>(null);
+  const listPointerX = useMotionValue(0);
+  const listPointerY = useMotionValue(0);
+  const circleX = useTransform(listPointerX, (v) => v - (pillRef.current?.left ?? 0));
+  const circleY = useTransform(listPointerY, (v) => v - (pillRef.current?.top ?? 0));
+  const trackListPointer = (clientX: number, clientY: number) => {
+    const box = scrollRef.current; if (!box) return;
+    const r = box.getBoundingClientRect();
+    listPointerX.set(clientX - r.left + box.scrollLeft);
+    listPointerY.set(clientY - r.top + box.scrollTop);
+  };
 
-  const handleItemHover = (idx: number, el: HTMLElement) => {
+  const handleItemHover = (idx: number, el: HTMLElement, e?: { clientX: number; clientY: number }) => {
+    if (e) trackListPointer(e.clientX, e.clientY);
+    else { listPointerX.set(el.offsetLeft + el.offsetWidth / 2); listPointerY.set(el.offsetTop + el.offsetHeight / 2); }
     // PointerEnter + MouseEnter both fire: same row again must not
     // retrigger the pill (frame RCA 2026-12-22).
     const next = {
@@ -128,6 +144,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
       width: el.offsetWidth, height: el.offsetHeight,
     };
     setHoveredIdx((prev) => (prev === idx ? prev : idx));
+    pillRef.current = { top: next.top + 2, left: next.left + (isGrid ? 2 : 4) };
     setPillRect((prev) => (prev && prev.top === next.top && prev.left === next.left
       && prev.width === next.width && prev.height === next.height ? prev : next));
     onActiveChange(idx);
@@ -147,6 +164,9 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
     if (!el) return;
     el.scrollIntoView({ block: 'nearest' });
     if (hoveredIdx === -1) {
+      listPointerX.set(el.offsetLeft + el.offsetWidth / 2);
+      listPointerY.set(el.offsetTop + el.offsetHeight / 2);
+      pillRef.current = { top: el.offsetTop + 2, left: el.offsetLeft + (isGrid ? 2 : 4) };
       setPillRect({ top: el.offsetTop, left: el.offsetLeft, width: el.offsetWidth, height: el.offsetHeight });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -161,6 +181,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
   const handleMouseMove = (e: React.MouseEvent) => {
     globalMouseX.set(e.clientX);
     globalMouseY.set(e.clientY);
+    trackListPointer(e.clientX, e.clientY);
   };
 
   // Touch scrub (Shifat 2026-12-22): drag over options, the same pill
@@ -184,7 +205,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
       if (item && scrollRef.current.contains(item)) {
         const items = [...scrollRef.current.querySelectorAll('[data-list-item],[data-grid-item]')];
         const idx = items.indexOf(item);
-        if (idx >= 0) { setTouchStartIdx(idx); handleItemHover(idx, item); }
+        if (idx >= 0) { setTouchStartIdx(idx); handleItemHover(idx, item, touch); }
       } else setHoveredIdx(-1);
     }
     globalMouseX.set(touch.clientX);
@@ -302,45 +323,42 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
       <div ref={scrollRef} role="listbox" onScroll={handleListScroll} style={{ maxHeight: '240px', overflowY: 'auto', position: 'relative', touchAction: 'none' }}>
         {isGrid ? (
           <div style={styles.gridContainer}>
-            <AnimatePresence>
-              {pillRect && (
+            {pillRect && (
                 <motion.div
                   key="select-hover-pill-grid"
                   style={{
                     position: 'absolute',
                     pointerEvents: 'none',
                     zIndex: 0,
-                    backgroundColor: theme.Color.Base.Surface[2],
                     borderRadius: theme.radius['Radius.S'],
+                    overflow: 'hidden',
                   }}
-                  initial={{
-                    top: pillRect.top + 2,
-                    left: pillRect.left + 2,
-                    width: Math.max(0, pillRect.width - 4),
-                    height: Math.max(0, pillRect.height - 4),
-                    opacity: 0,
-                  }}
+                  initial={{ top: pillRect.top + 2, left: pillRect.left + 2, width: Math.max(0, pillRect.width - 4), height: Math.max(0, pillRect.height - 4) }}
                   animate={{
                     top: pillRect.top + 2,
                     left: pillRect.left + 2,
                     width: Math.max(0, pillRect.width - 4),
                     height: Math.max(0, pillRect.height - 4),
-                    opacity: hoveredIdx === -1 ? 0 : 1,
-                    scale: hoveredIdx === -1 ? 0.96 : 1,
                   }}
-                  exit={{
-                    opacity: 0, scale: 0.96,
-                    transition: { duration: 0.15 },
-                  }}
-                  transition={{
-                    type: 'spring',
-                    stiffness: 500,
-                    damping: 38,
-                    opacity: { duration: 0.15 },
-                  }}
-                />
+                  transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+                >
+                  <motion.span
+                    initial={{ width: 0, height: 0 }}
+                    animate={{
+                      width: hoveredIdx === -1 ? 0 : Math.hypot(Math.max(0, pillRect.width - 4), Math.max(0, pillRect.height - 4)) * 2,
+                      height: hoveredIdx === -1 ? 0 : Math.hypot(Math.max(0, pillRect.width - 4), Math.max(0, pillRect.height - 4)) * 2,
+                    }}
+                    transition={{ duration: 0.3, ease: hoveredIdx === -1 ? [0.4, 0, 1, 1] : [0.22, 1, 0.36, 1] }}
+                    style={{
+                      position: 'absolute', left: circleX, top: circleY,
+                      x: '-50%', y: '-50%', borderRadius: '50%',
+                      pointerEvents: 'none',
+                      backgroundColor: theme.Color.Base.Content[1],
+                      opacity: theme.opacity['Opacity.Hover'],
+                    }}
+                  />
+                </motion.div>
               )}
-            </AnimatePresence>
             {options.map((option, idx) => (
               <motion.div
                 key={option.value}
@@ -352,7 +370,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
                     touchStartRef.current = { x: e.clientX, y: e.clientY, scrollTop: scrollRef.current?.scrollTop ?? 0 };
                     touchMovedRef.current = false;
                     setTouchStartIdx(idx);
-                    handleItemHover(idx, e.currentTarget);
+                    handleItemHover(idx, e.currentTarget, e);
                   }
                 }}
                 onClick={() => {
@@ -362,7 +380,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
                 }}
                 animate={{ color: option.value === value ? theme.Color.Base.Content[1] : theme.Color.Base.Content[2] }}
                 style={styles.gridItem(option.value === value)}
-                onPointerEnter={(e) => handleItemHover(idx, e.currentTarget)}
+                onPointerEnter={(e) => handleItemHover(idx, e.currentTarget, e)}
                 whileTap={{ scale: 0.95 }}
               >
                 {option.value === value && (
@@ -394,45 +412,42 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
           </div>
         ) : (
           <>
-            <AnimatePresence>
-              {pillRect && (
+            {pillRect && (
                 <motion.div
                   key="select-hover-pill-list"
                   style={{
                     position: 'absolute',
                     pointerEvents: 'none',
                     zIndex: 0,
-                    backgroundColor: theme.Color.Base.Surface[2],
                     borderRadius: theme.radius['Radius.S'],
+                    overflow: 'hidden',
                   }}
-                  initial={{
-                    top: pillRect.top + 2,
-                    left: pillRect.left + 4,
-                    width: Math.max(0, pillRect.width - 8),
-                    height: Math.max(0, pillRect.height - 4),
-                    opacity: 0,
-                  }}
+                  initial={{ top: pillRect.top + 2, left: pillRect.left + 4, width: Math.max(0, pillRect.width - 8), height: Math.max(0, pillRect.height - 4) }}
                   animate={{
                     top: pillRect.top + 2,
                     left: pillRect.left + 4,
                     width: Math.max(0, pillRect.width - 8),
                     height: Math.max(0, pillRect.height - 4),
-                    opacity: hoveredIdx === -1 ? 0 : 1,
-                    scale: hoveredIdx === -1 ? 0.96 : 1,
                   }}
-                  exit={{
-                    opacity: 0, scale: 0.96,
-                    transition: { duration: 0.15 },
-                  }}
-                  transition={{
-                    type: 'spring',
-                    stiffness: 500,
-                    damping: 38,
-                    opacity: { duration: 0.15 },
-                  }}
-                />
+                  transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+                >
+                  <motion.span
+                    initial={{ width: 0, height: 0 }}
+                    animate={{
+                      width: hoveredIdx === -1 ? 0 : Math.hypot(Math.max(0, pillRect.width - 8), Math.max(0, pillRect.height - 4)) * 2,
+                      height: hoveredIdx === -1 ? 0 : Math.hypot(Math.max(0, pillRect.width - 8), Math.max(0, pillRect.height - 4)) * 2,
+                    }}
+                    transition={{ duration: 0.3, ease: hoveredIdx === -1 ? [0.4, 0, 1, 1] : [0.22, 1, 0.36, 1] }}
+                    style={{
+                      position: 'absolute', left: circleX, top: circleY,
+                      x: '-50%', y: '-50%', borderRadius: '50%',
+                      pointerEvents: 'none',
+                      backgroundColor: theme.Color.Base.Content[1],
+                      opacity: theme.opacity['Opacity.Hover'],
+                    }}
+                  />
+                </motion.div>
               )}
-            </AnimatePresence>
             {options.map((option, idx) => (
               <motion.div
                 key={option.value}
@@ -444,7 +459,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
                     touchStartRef.current = { x: e.clientX, y: e.clientY, scrollTop: scrollRef.current?.scrollTop ?? 0 };
                     touchMovedRef.current = false;
                     setTouchStartIdx(idx);
-                    handleItemHover(idx, e.currentTarget);
+                    handleItemHover(idx, e.currentTarget, e);
                   }
                 }}
                 onClick={() => {
@@ -453,7 +468,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
                   if (Date.now() - lastTouchSelectRef.current > 350) onSelect(option.value);
                 }}
                 style={styles.option(option.value === value)}
-                onPointerEnter={(e) => handleItemHover(idx, e.currentTarget)}
+                onPointerEnter={(e) => handleItemHover(idx, e.currentTarget, e)}
                 whileTap={{ scale: 0.98 }}
               >
                 <span style={{ position: 'relative', zIndex: 1 }}>{option.label}</span>

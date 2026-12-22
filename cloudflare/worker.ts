@@ -127,6 +127,11 @@ export default {
       if(env.STARFALL_MODE==="entry")return json({error:"entry-only"},403);
       return runWithVault(createDurableObjectVault(ownerStub(env)),()=>oauthGet(req));
     }
+    if(url.pathname==="/mcp"){
+      if(env.STARFALL_MODE==="entry")return json({error:"entry-only"},403);
+      return runWithVault(createDurableObjectVault(ownerStub(env)),()=>
+        req.method==="OPTIONS"?mcpServerGet(req):req.method==="POST"?mcpServerPost(req):mcpServerGet(req));
+    }
     if(url.pathname.startsWith("/api/oauth/")){
       return runWithVault(createDurableObjectVault(ownerStub(env)),()=>
         req.method==="OPTIONS"?oauthOptions(req):req.method==="POST"?oauthPost(req):oauthGet(req));

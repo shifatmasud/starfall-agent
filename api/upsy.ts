@@ -94,7 +94,7 @@ async function handler(req: Request): Promise<Response> {
     // tool call can hit an expired token. Single-flight + backoff in
     // freshUpsyAccess keep this from churning.
     if (upsyConnected(ctx.profile) && upsyHealthDue(ctx.profile)) {
-      const fresh = await freshUpsyAccess(ctx.profile, true);
+      const fresh = await freshUpsyAccess(ctx.profile);
       changed = changed || fresh.changed;
     }
     if (changed) await writeProfileRetry(ctx.vault, ctx.profile);
@@ -202,7 +202,7 @@ async function handler(req: Request): Promise<Response> {
     if (upstream.status === 401 || upstream.status === 403) {
       // Access token died early: refresh once and replay (a 401 means
       // the call never ran upstream, so replay cannot duplicate it).
-      const retry = await freshUpsyAccess(ctx.profile, true);
+      const retry = await freshUpsyAccess(ctx.profile);
       changed = changed || retry.changed;
       if (retry.token && retry.token !== token) {
         token = retry.token;

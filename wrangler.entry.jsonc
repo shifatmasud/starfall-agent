@@ -1,0 +1,18 @@
+{
+  // Starfall entry Worker — same code as owner, entry mode only.
+  // Stores no memory/chat/schedule/secret, runs no user cron.
+  // Workers Builds deploy command:
+  //   npx wrangler deploy --config wrangler.entry.jsonc
+  "name": "starfall-entry",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-12-22",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "keep_vars": true,
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*", "/mcp", "/.well-known/*"] },
+  "browser": { "binding": "BROWSER" },
+  "durable_objects": { "bindings": [{ "name": "OWNER", "class_name": "StarfallOwner" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["StarfallOwner"] }],
+  "vars": { "STARFALL_STORE": "cloudflare", "STARFALL_MODE": "entry" },
+  "observability": { "enabled": true }
+}

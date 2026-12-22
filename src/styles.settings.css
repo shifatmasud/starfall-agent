@@ -42,7 +42,7 @@
 
 .settings-list-first {
   width: 100%;
-  max-width: 640px;
+  max-width: var(--layout-settings-max);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -131,8 +131,10 @@
 }
 
 .settings-row-icon {
-  width: var(--shade-space-2xl);
-  height: var(--shade-space-2xl);
+  /* Optical pair: 20px bold icon centred on the Title M label line
+     (24px), 24px column — stroke matches the 600 label stem. */
+  width: var(--shade-space-xl);
+  height: var(--shade-title-m-lh);
   /* Icon only, no tile: contrast + spacing carry it. */
   background: transparent;
   color: var(--shade-base-content-1);
@@ -177,6 +179,7 @@
 .settings-row-meta {
   font-size: var(--shade-label-l-size);
   line-height: var(--shade-label-l-lh);
+  font-weight: var(--shade-label-l-weight);
   color: var(--shade-base-content-2);
   white-space: nowrap;
 }
@@ -207,7 +210,7 @@
 }
 .settings-disclosure-trigger .settings-chevron {
   /* Optical: chevron centred on the title line, not the whole block. */
-  margin-top: calc((var(--shade-title-m-lh) - 16px) / 2);
+  margin-top: calc((var(--shade-title-m-lh) - var(--shade-space-l)) / 2);
 }
 
 .settings-disclosure-body {
@@ -380,18 +383,18 @@
 }
 
 .settings-chevron {
-  transition: transform var(--shade-time-2x) cubic-bezier(0.36, 0, 0.66, -0.56); /* easeInBack departure */
+  transition: transform var(--shade-time-2x) var(--ease-in-back); /* easeInBack departure */
   flex: none;
 }
 
 .settings-chevron.is-open {
   transform: rotate(180deg);
-  transition: transform var(--shade-time-3x) cubic-bezier(0.34, 1.56, 0.64, 1); /* easeOutBack appear */
+  transition: transform var(--shade-time-3x) var(--ease-out-back); /* easeOutBack appear */
 }
 
 .settings-radio {
-  width: 20px;
-  height: 20px;
+  width: var(--shade-label-l-lh);
+  height: var(--shade-label-l-lh);
   accent-color: var(--shade-base-content-1);
   flex: none;
 }
@@ -399,7 +402,7 @@
 .settings-link {
   color: var(--shade-base-content-1);
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-underline-offset: calc(var(--shade-space-xs) - var(--layout-sr));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -468,7 +471,7 @@ textarea.settings-input {
 
 /* Account Preferences: Sound + Theme only (bare minimum). */
 .settings-theme-row{display:flex;align-items:center;justify-content:space-between;gap:var(--shade-space-m);min-height:var(--shade-space-6xl);padding:var(--shade-space-l) var(--shade-space-m)}
-.settings-theme-segmented{flex:1;min-width:min(320px,100%);max-width:420px}
+.settings-theme-segmented{flex:1;min-width:min(var(--layout-segmented-min),100%);max-width:var(--layout-card-max)}
 @media (max-width:480px){.settings-theme-row{align-items:stretch;flex-direction:column}.settings-theme-segmented{max-width:none}}
 
 /* Essential AI selectors: label left, quiet select right. Tokens only. */
@@ -480,10 +483,6 @@ textarea.settings-input {
 
 
 
-/* Connectors plug emoji (Shifat requested 🔌 over the monochrome mark):
-   exact 18px optical size beside 18px row icons, 20px in the rail. */
-.plug-icon { font-size: 18px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
-.rail-icon.plug-icon { font-size: 20px; width: 20px; height: 20px; }
 /* MCP server guide: copyable link + config, Surface 2 + Radius L tokens. */
 .mcp-guide-url { flex: 1 1 auto !important; min-width: 0; white-space: normal; overflow-wrap: anywhere; word-break: break-all; font-size: var(--shade-body-m-size); color: var(--shade-base-content-1); }
 .mcp-guide-code { margin: 0; padding: var(--shade-space-m); background: var(--shade-base-surface-2); border-radius: var(--shade-radius-l); box-shadow: var(--shade-border-1px-content2); font-family: var(--shade-font-data); font-size: var(--shade-body-s-size); line-height: var(--shade-body-m-lh); color: var(--shade-base-content-1); white-space: pre-wrap; overflow-wrap: anywhere; }
