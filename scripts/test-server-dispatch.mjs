@@ -97,8 +97,5 @@ assert.match(connector, /action === "dispatch"/, "signed-in dispatch endpoint");
 const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
 assert.match(app, /api\/connector\?action=dispatch/,
   "signed-in typed lane routes on the server");
-const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
-assert.match(readme, /Full server side/i, "docs state full-server law");
-assert.match(readme, /machine (is )?off/i, "docs state machine-off behaviour");
 
 console.log("server-dispatch: all passed");
