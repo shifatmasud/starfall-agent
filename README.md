@@ -441,6 +441,26 @@ The Deploy Button above provisions and links the private Blob store
 automatically; only a manual import needs its Blob token connected
 separately.
 
+## Temporary Netlify test host (until stable, then Vercel)
+
+While Vercel's Hobby daily deployment limit blocks shipping, Starfall
+can run on Netlify for e2e testing; the final stable deployment
+returns to Vercel. Same build, same `/api/*` URLs: one Netlify
+Function (`netlify/functions/api.mts`) dispatches to the exact
+handlers Vercel runs, the encrypted vault lives in Netlify Blobs
+(strong consistency, same keys/ciphertext shapes via
+`api/_store.ts`), and scheduled functions mirror the cron cadence.
+Guest text/voice with a device key, Recents and memory work
+immediately. Honest limits on the temporary host: Computer/Sandbox
+are Vercel-only and answer plainly unavailable; GitHub sign-in needs
+either this site's own GitHub OAuth app
+(`GITHUB_CLIENT_ID`/`GITHUB_CLIENT_SECRET`, callback
+`https://<site>.netlify.app/api/auth/callback`) or the hosted broker
+redeployed with the `*.netlify.app` return-origin allowlist. Set
+`AUTH_SECRET` (and optionally `CRON_SECRET`, VAPID keys) in Netlify
+env; never commit secrets. Deploy: import this repo in Netlify —
+`netlify.toml` carries build/publish/functions/headers.
+
 ## Honest limits
 
 - First real Live session + DroidPod pairing are the live test — the

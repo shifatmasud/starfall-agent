@@ -55,9 +55,21 @@ Sign-in on a deployed copy is brokered by the hosted instance
 (`api/_broker.ts`): identity only, signed state, 2-minute
 audience+challenge-bound assertion, public keys at
 `/api/auth/broker-keys`, return origins restricted to
-`https://*.vercel.app`. No GitHub OAuth app homework, no env form,
+`https://*.vercel.app` / `https://*.netlify.app` (temporary test host). No GitHub OAuth app homework, no env form,
 no secret copying; custom domains use their own OAuth app.
 Nobody spends another account's Vercel quota.
+**Temporary Netlify host (2026-12-22):** until a great stable
+version passes e2e tests, Netlify may host Starfall; final deploy
+returns to Vercel. `netlify/functions/api.mts` routes every `/api/*`
+path to the same `api/*.ts` handlers (rewrites mirror `vercel.json`);
+`api/_store.ts` is the one vault adapter — Netlify Blobs (strong
+consistency) on Netlify, private Vercel Blob on Vercel, identical
+keys and ciphertext. Scheduled functions mirror cron (`*/5` run,
+daily health; 30s Netlify cap). Computer/Sandbox are Vercel-only and
+return a plain 503 on Netlify. Owner gate unchanged. Sign-in on
+Netlify needs its own GitHub OAuth app env or the hosted broker
+redeployed with the netlify.app allowlist; guest demo needs neither.
+
 New code goes in the module that owns the concern — never grow App.tsx.
 
 ## Tokens (single source)
