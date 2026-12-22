@@ -2,10 +2,14 @@
 import assert from "node:assert/strict";
 import {
   MAX_THREAD_MESSAGES,
+  chatSessions,
   clearThreadMarker,
+  deleteChatMessages,
   mergeThreadMessages,
   parseThreadState,
+  relevantPastChatContext,
   sanitizeThread,
+  searchChatSessions,
   serializeThread,
   threadStorageKey,
   visibleThreadMessages,
@@ -62,5 +66,47 @@ const capped = sanitizeThread(many);
 assert.ok(capped.length <= MAX_THREAD_MESSAGES);
 assert.equal(capped[capped.length - 1].id, `m${MAX_THREAD_MESSAGES + 24}`);
 assert.ok(capped.every((m) => m.text.length <= 4000));
+
+// Past chats: many chats derive sessions, newest first, titled by
+// first user message; opening one shows only its messages.
+const chats = sanitizeThread([
+  msg("a1", "Plan my Dhaka trip", 1000, { chatId: "chat_a" }),
+  msg("a2", "Quiet plan here", 1100, { chatId: "chat_a", role: "assistant" }),
+  msg("b1", "Explain MCP servers", 2000, { chatId: "chat_b" }),
+  msg("b2", "Tools connect", 2100, { chatId: "chat_b", role: "assistant" }),
+]);
+const sessions = chatSessions(chats);
+assert.deepEqual(sessions.map((x) => x.id), ["chat_b", "chat_a"]);
+assert.equal(sessions[1].title, "Plan my Dhaka trip");
+assert.deepEqual(visibleThreadMessages(chats, "chat_a").map((m) => m.id), ["a1", "a2"]);
+// Reload/second session: serialize -> parse keeps every chat; merging
+// a second device copy keeps both chats and the newer message.
+const reloaded = parseThreadState(serializeThread(chats));
+assert.equal(chatSessions(reloaded).length, 2);
+const secondDevice = mergeThreadMessages(reloaded, [
+  msg("b3", "More on MCP", 3000, { chatId: "chat_b" }),
+]);
+assert.equal(chatSessions(secondDevice)[0].messageCount, 3);
+// Search matches title and message text, every word required.
+assert.deepEqual(searchChatSessions(sessions, "dhaka").map((x) => x.id), ["chat_a"]);
+assert.deepEqual(searchChatSessions(sessions, "quiet plan").map((x) => x.id), ["chat_a"]);
+assert.deepEqual(searchChatSessions(sessions, "dhaka mcp"), []);
+// Delete one chat: gone locally, and a stale device copy merged later
+// cannot resurrect it (chat-delete marker).
+const afterDelete = deleteChatMessages(chats, "chat_a", 5000, "dev_a");
+assert.deepEqual(chatSessions(afterDelete).map((x) => x.id), ["chat_b"]);
+const resurrect = mergeThreadMessages(afterDelete, chats);
+assert.deepEqual(chatSessions(resurrect).map((x) => x.id), ["chat_b"]);
+// Legacy cleared thread stays hidden; post-clear legacy is one chat.
+const legacy = sanitizeThread([
+  clearThreadMarker("shifatmasud", 500, "dev_a"),
+  msg("old", "before clear", 100),
+  msg("new", "after clear", 600),
+]);
+assert.deepEqual(chatSessions(legacy).map((x) => x.title), ["after clear"]);
+// Relevant past-chat context: matches only, never the active chat.
+const ctx = relevantPastChatContext(chats, "chat_b", "Dhaka trip plan");
+assert.ok(ctx.includes("Plan my Dhaka trip"));
+assert.ok(!ctx.includes("Explain MCP"));
 
 console.log("thread tests passed");
