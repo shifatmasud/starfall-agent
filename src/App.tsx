@@ -189,6 +189,20 @@ const now = () => new Date().toLocaleTimeString([], { hour: "numeric", minute: "
 const argsKey = (args: Record<string, unknown>) =>
   JSON.stringify(Object.fromEntries(Object.entries(args).filter(([k]) => k !== "_starfall_confirmed").sort()));
 
+const CONSENT_SECRET_KEY_RE = /(token|secret|password|authorization|api[_-]?key|cookie|credential)/i;
+function summarizeConsentArgs(args: Record<string, unknown>): Array<{ key: string; value: string }> {
+  const out: Array<{ key: string; value: string }> = [];
+  for (const [k, raw] of Object.entries(args)) {
+    if (k === "_starfall_confirmed" || CONSENT_SECRET_KEY_RE.test(k) || raw == null) continue;
+    let value = typeof raw === "string" ? raw.trim() : JSON.stringify(raw);
+    if (!value) continue;
+    if (value.length > 80) value = `${value.slice(0, 77)}…`;
+    out.push({ key: k.replaceAll("_", " "), value });
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
 const MOTION_EASE = [0.22, 1, 0.36, 1] as const;
 const VIEW_OUT_S = shadeTokens.Time["3x"] / 1000;
 const VIEW_IN_S = shadeTokens.Time["3x"] / 1000; // matched out/in: mismatched durations read as jitter
@@ -363,6 +377,8 @@ export default function App() {
   const [servers, setServers] = useState<McpServerConfig[]>(() => MCP_PRESETS.map((p) => newMcpServer(p)));
   const [nestedCandidates, setNestedCandidates] = useState<DispatchCandidate[]>([]);
   const [pending, setPending] = useState<PendingCall | null>(null);
+  const [pendingServerConfirm, setPendingServerConfirm] = useState<{ text: string; question: string } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
   const [cycles, setCycles] = useState(0);
   const [memory, setMemory] = useState<MemoryState | null>(null);
   const [syncCodeInput, setSyncCodeInput] = useState("");
@@ -408,7 +424,28 @@ export default function App() {
   const sessionRef = useRef<typeof accountSession>(null);
   useEffect(() => { sessionRef.current = accountSession; }, [accountSession]);
   useEffect(() => {
-    setAccountSession({ configured: false, user: null });
+    let live = true;
+    void fetch("/api/auth/me", { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!live) return;
+        setAccountSession(d ?? { configured: false, user: null });
+      })
+      .catch(() => {
+        if (live) setAccountSession({ configured: false, user: null });
+      });
+    return () => { live = false; };
+  }, []);
+
+  const signOutAccount = useCallback(async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+    } catch { /* clear local state even if offline */ }
+    setCachedGreeting(null);
+    pendingServerConfirmRef.current = "";
+    setPendingServerConfirm(null);
+    try { localStorage.removeItem(STORAGE_KEYS.greetingName); } catch { /* private mode */ }
+    setAccountSession((prev) => ({ configured: Boolean(prev?.configured), user: null, owner: false, account: null }));
   }, []);
   // Background refresh of the greeting cache once auth resolves. While auth
   // is still loading (github === null) the cache is left untouched.
@@ -1773,6 +1810,8 @@ export default function App() {
     const text = intent.text;
     if (action === "internal_cancel") {
       setPending(null);
+      pendingServerConfirmRef.current = "";
+      setPendingServerConfirm(null);
       pendingInternalRef.current = null;
       getDispatcher().cancelAll();
       return { result: "Okay, cancelled." };
@@ -1872,6 +1911,7 @@ export default function App() {
         && /^(yes|yeah|confirm|go ahead|do it)\b/i.test(intentText)) {
         const pendingText = pendingServerConfirmRef.current;
         pendingServerConfirmRef.current = "";
+        setPendingServerConfirm(null);
         const out = await serverDispatch(pendingText, { confirmed: true });
         return out.kind === "done" ? { result: out.result }
           : { error: out.question ?? out.error ?? "That did not run." };
@@ -1884,8 +1924,10 @@ export default function App() {
       if (out.kind === "none") return { waiting: true };
       if (out.kind === "done") return { result: out.result };
       if (out.kind === "needs_confirmation") {
+        const question = typeof out.question === "string" && out.question ? out.question : "Just to be safe, should I go ahead?";
         pendingServerConfirmRef.current = intentText;
-        return { result: out.question };
+        setPendingServerConfirm({ text: intentText, question });
+        return { result: question };
       }
       if (out.kind === "clarify") return { result: out.question };
       return { error: out.question ?? out.error ?? "That did not run." };
@@ -2530,16 +2572,51 @@ export default function App() {
 
   const confirmPending = async () => {
     const call = pendingRef.current;
-    if (!call) return;
-    const outcome = await gateAndRun(call.server.id, call.tool,
-      { ...call.args, _starfall_confirmed: true }, call.why);
-    const note = outcome.error ? String(outcome.error) : `Done: ${call.tool} finished.`;
-    if (liveState === "live") {
-      liveRef.current?.sendText(`(The person tapped confirm. ${note} Tell them briefly.)`);
-    } else speakDemoRef.current(note);
+    if (!call || confirmBusy) return;
+    setConfirmBusy(true);
+    try {
+      const outcome = await gateAndRun(call.server.id, call.tool,
+        { ...call.args, _starfall_confirmed: true }, call.why);
+      const note = outcome.error ? String(outcome.error) : `Done: ${call.tool.replaceAll("_", " ")} finished.`;
+      if (liveState === "live") {
+        liveRef.current?.sendText(`(The person tapped confirm. ${note} Tell them briefly.)`);
+      } else speakDemoRef.current(note);
+    } finally {
+      setConfirmBusy(false);
+    }
   };
   const cancelPending = () => {
+    if (confirmBusy) return;
     setPending(null);
+    if (liveState === "live") {
+      liveRef.current?.sendText("(The person cancelled that action. Acknowledge briefly, do not run it.)");
+    } else speakDemoRef.current("Okay, cancelled.");
+  };
+  const confirmServerPending = async () => {
+    const item = pendingServerConfirm;
+    if (!item || confirmBusy) return;
+    setConfirmBusy(true);
+    pendingServerConfirmRef.current = "";
+    setPendingServerConfirm(null);
+    try {
+      const out = await serverDispatch(item.text, { confirmed: true });
+      const note = String(
+        out.kind === "done"
+          ? (out.result || "Done.")
+          : (out.question ?? out.error ?? "That did not run."),
+      );
+      pushMessage("assistant", note);
+      if (liveState === "live") {
+        liveRef.current?.sendText(`(The person tapped confirm. ${note} Tell them briefly.)`);
+      } else speakDemoRef.current(note);
+    } finally {
+      setConfirmBusy(false);
+    }
+  };
+  const cancelServerPending = () => {
+    if (confirmBusy) return;
+    pendingServerConfirmRef.current = "";
+    setPendingServerConfirm(null);
     if (liveState === "live") {
       liveRef.current?.sendText("(The person cancelled that action. Acknowledge briefly, do not run it.)");
     } else speakDemoRef.current("Okay, cancelled.");
@@ -3745,13 +3822,13 @@ export default function App() {
           : "Your Starfall home runs on Cloudflare." };
       case "internal_account_sign_in":
         if (accountSession?.user) return { result: `Already signed in as ${accountSession.user.login}.` };
-        return { error: "Sign-in is managed by your Cloudflare home." };
+        if (!accountSession?.configured) return { error: "Cloudflare sign-in is not configured on this deployment." };
+        window.location.assign("/api/auth/cloudflare");
+        return { result: "Opening Cloudflare sign-in." };
       case "internal_account_sign_out": {
         if (!accountSession?.user) return { result: "Already signed out." };
         if (!confirmed) return park("sign out of your account");
-        setCachedGreeting(null);
-        try { localStorage.removeItem(STORAGE_KEYS.greetingName); } catch { /* private mode */ }
-        setAccountSession({ configured: false, user: null });
+        await signOutAccount();
         return { result: "Signed out. This device keeps its local memory." };
       }
       case "internal_account_delete": {
@@ -4368,12 +4445,47 @@ export default function App() {
                 </motion.div>
               )}
 
-              {pending && (
+              {pending && (() => {
+                const nestedTool = pending.tool === "app_call" && typeof pending.args.tool === "string" ? pending.args.tool : "";
+                const scope = inferScope(nestedTool || pending.tool);
+                const argPreview = summarizeConsentArgs(pending.args);
+                return (
+                  <motion.div layout="position" className="confirm-bar" role="alert" initial={reducedMotion ? false : { scale: 0.96, y: 8 }} animate={{ scale: 1, y: 0, transition: appearTransition }} exit={{ scale: 0.96, y: 8, transition: departTransition }}>
+                    <div className="confirm-bar-head">
+                      <div className="confirm-bar-title">
+                        <span className={`confirm-bar-scope ${scope === "delete" ? "is-delete" : ""}`}>{scope}</span>
+                        <span>Allow <strong>{(nestedTool || pending.tool).replaceAll("_", " ")}</strong> on {pending.server.name}?</span>
+                      </div>
+                    </div>
+                    {pending.why && <p className="confirm-bar-why">{pending.why}</p>}
+                    {argPreview.length > 0 && (
+                      <div className="confirm-bar-args">
+                        {argPreview.map((item) => (
+                          <span key={item.key} className="confirm-bar-arg">
+                            <strong>{item.key}:</strong> {item.value}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <div className="confirm-bar-actions">
+                      <Button transition={gentleSpring} variant="outline" size="M" customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M} className="btn-auto btn-tap" style={BTN_M_STYLE} disabled={confirmBusy} onClick={cancelPending}>Cancel</Button>
+                      <Button transition={gentleSpring} variant={scope === "delete" ? "destructive" : "primary"} size="M" customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M} className="btn-auto btn-tap" style={BTN_M_STYLE} disabled={confirmBusy} onClick={() => void confirmPending()}>{confirmBusy ? "Allowing…" : "Allow"}</Button>
+                    </div>
+                  </motion.div>
+                );
+              })()}
+              {!pending && pendingServerConfirm && (
                 <motion.div layout="position" className="confirm-bar" role="alert" initial={reducedMotion ? false : { scale: 0.96, y: 8 }} animate={{ scale: 1, y: 0, transition: appearTransition }} exit={{ scale: 0.96, y: 8, transition: departTransition }}>
-                  <span>Allow <strong>{pending.tool.replaceAll("_", " ")}</strong> on {pending.server.name}?</span>
-                  <div className="row">
-                    <Button transition={gentleSpring}  variant="primary" size="M" customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M} className="btn-auto btn-tap" style={BTN_M_STYLE} onClick={() => void confirmPending()}>Allow</Button>
-                    <Button transition={gentleSpring}  variant="outline" size="M" customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M} className="btn-auto btn-tap" style={BTN_M_STYLE} onClick={cancelPending}>Cancel</Button>
+                  <div className="confirm-bar-head">
+                    <div className="confirm-bar-title">
+                      <span className="confirm-bar-scope">Confirm</span>
+                      <strong>Confirm cloud action</strong>
+                    </div>
+                  </div>
+                  <p className="confirm-bar-why">{pendingServerConfirm.question}</p>
+                  <div className="confirm-bar-actions">
+                    <Button transition={gentleSpring} variant="outline" size="M" customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M} className="btn-auto btn-tap" style={BTN_M_STYLE} disabled={confirmBusy} onClick={cancelServerPending}>Cancel</Button>
+                    <Button transition={gentleSpring} variant="primary" size="M" customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M} className="btn-auto btn-tap" style={BTN_M_STYLE} disabled={confirmBusy} onClick={() => void confirmServerPending()}>{confirmBusy ? "Allowing…" : "Allow"}</Button>
                   </div>
                 </motion.div>
               )}
@@ -5844,7 +5956,7 @@ export default function App() {
                                   customRadius={btnRadius}
                                   className="btn-tap account-action-btn"
                                   style={{ width: "100%", ...BTN_M_STYLE }}
-                                  onClick={() => { setCachedGreeting(null); try { localStorage.removeItem(STORAGE_KEYS.greetingName); } catch { /* private mode */ } setAccountSession({ configured: false, user: null }); }}
+                                  onClick={() => void signOutAccount()}
                                 >
                                   <SignOut size={16} weight="regular" aria-hidden="true" />
                                   <span>Sign out</span>
@@ -5909,10 +6021,27 @@ export default function App() {
                           </>
                         ) : (
                           <section className="settings-card">
-                            <h3 className="settings-card-title">This device</h3>
+                            <h3 className="settings-card-title">{accountSession?.configured ? "Sign in" : "This device"}</h3>
                             <p className="settings-card-helper">
-                              Everything stays on this device until connected to your Cloudflare home.
+                              {accountSession?.configured
+                                ? "Sign in with Cloudflare to sync memory, connectors, and 24/7 schedules to your cloud home."
+                                : "Everything stays on this device until Cloudflare OAuth is configured for your home."}
                             </p>
+                            {accountSession?.configured && (
+                              <div className="settings-actions">
+                                <Button transition={gentleSpring}
+                                  type="button"
+                                  variant="primary"
+                                  size="M"
+                                  customRadius={btnRadius}
+                                  className="btn-tap"
+                                  style={BTN_M_STYLE}
+                                  onClick={() => window.location.assign("/api/auth/cloudflare")}
+                                >
+                                  Sign in with Cloudflare
+                                </Button>
+                              </div>
+                            )}
                           </section>
                         )}
 
