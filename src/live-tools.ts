@@ -1,7 +1,7 @@
 // Pure Live tool declarations — no browser imports, unit-testable.
-// Live 1 calls tools. Decision 2 only helps decide. Ultra cost
+// Live 1 calls tools. Deterministic local router helps choose. Ultra cost
 // efficient: propose_action + execute_chosen + at most 12 compact core
-// schemas; never all MCP schemas. For long-tail tools, Decision picks
+// schemas; never all MCP schemas. For long-tail tools, the router picks
 // from the cloud-index shortlist, the chosen schema is injected to
 // Live, and Live emits execute_chosen with typed arguments.
 
@@ -14,20 +14,24 @@ export interface FunctionDeclaration {
 
 /**
  * Long-tail lane: Live proposes intent for tools that are not declared
- * natively (token budget) and for Starfall's own controls. Decision 2
- * only advises routing/risk/confidence here; the argument planner +
+ * natively (token budget) and for Starfall's own controls. The local
+ * router chooses here; the argument planner +
  * executor validate before anything runs. NON_BLOCKING so the voice
  * loop never waits on execution.
  */
-export function buildProposeDeclaration(): FunctionDeclaration[] {
+export function buildProposeDeclaration(capabilitySummary = ""): FunctionDeclaration[] {
   return [{
     name: "propose_action",
     description:
-      "Propose an action that has no declared tool, or a Starfall app " +
+      "Propose an action that has no declared tool, including every " +
+      "connected custom MCP server tool and every Upsy app tool " +
+      "(nested apps such as My phone, GitHub, Gmail), or a Starfall app " +
       "control: memory, schedule, setting/theme/sound/name/voice, " +
       "connector/Upsy/account/key/install/notification, navigation, " +
-      "setup, status, confirm or cancel. Include suggested_tool and " +
-      "args_json when the tool and values are clear.",
+      "setup, status, confirm or cancel. Never say a custom/Upsy app " +
+      "tool is unavailable without calling this first; discovery checks " +
+      "the live index. Include suggested_tool and args_json when clear." +
+      (capabilitySummary ? ` Connected now: ${capabilitySummary}` : ""),
     parameters: {
       type: "OBJECT",
       properties: {
@@ -43,12 +47,36 @@ export function buildProposeDeclaration(): FunctionDeclaration[] {
 }
 
 export interface LiveToolCandidate {
+  id?: string;
   serverId: string;
   serverName: string;
   tool: string;
   description?: string;
   inputSchema?: Record<string, unknown>;
   destructive?: boolean;
+  nested?: { app: string; appName: string; via: string };
+}
+
+/**
+ * Compact capability awareness for Live: server/app names + counts,
+ * never all schemas. This stops Live claiming custom/Upsy app tools
+ * are unavailable just because they are behind propose_action.
+ */
+export function buildCapabilitySummary(candidates: LiveToolCandidate[]): string {
+  const groups = new Map<string, number>();
+  for (const c of candidates) {
+    if (c.tool === "app_tools" || c.tool === "app_call") continue;
+    groups.set(c.serverName, (groups.get(c.serverName) ?? 0) + 1);
+  }
+  const listed = [...groups.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 14)
+    .map(([name, count]) => `${name} (${count})`)
+    .join(", ");
+  const more = groups.size > 14 ? `, +${groups.size - 14} more` : "";
+  return (`${listed || "no connector tools yet"}${more}. ` +
+    "Use propose_action for custom MCP and Upsy app tools; " +
+    "discovery expands nested apps and returns the chosen schema.").slice(0, 700);
 }
 
 /** Obvious, frequent, mostly read-only tools Live may call natively.
@@ -111,6 +139,7 @@ export function liveDeclarationName(
  */
 export function buildLiveDeclarations(
   candidates: LiveToolCandidate[],
+  capabilitySummary = buildCapabilitySummary(candidates),
 ): FunctionDeclaration[] {
   const byTool = new Map<string, LiveToolCandidate>();
   for (const c of candidates) if (!byTool.has(c.tool)) byTool.set(c.tool, c);
@@ -119,19 +148,19 @@ export function buildLiveDeclarations(
     .filter((c): c is LiveToolCandidate => Boolean(c))
     .slice(0, LIVE_DECLARATION_LIMIT - 2);
   return [
-    ...buildProposeDeclaration(),
+    ...buildProposeDeclaration(capabilitySummary),
     {
-      // Decision chose the tool and its schema was injected; Live now
+      // Router chose the tool and its schema was injected; Live now
       // emits the native call with typed arguments. Executor validates
       // against the full MCP schema before anything runs.
       name: "execute_chosen",
       description:
-        "Call the tool Decision chose, after its schema is given to you. " +
+        "Call the tool the router chose, after its schema is given to you. " +
         "Put exactly the typed argument values the person asked for in arguments.",
       parameters: {
         type: "OBJECT",
         properties: {
-          tool: { type: "STRING", description: "Chosen tool name, exactly as given." },
+          tool: { type: "STRING", description: "Chosen tool id, exactly as given (keeps custom/nested routing identity)." },
           arguments: { type: "OBJECT", description: "Typed arguments matching the injected schema." },
         },
         required: ["tool", "arguments"],

@@ -48,18 +48,20 @@ export type ThinkingLevel = "MINIMAL" | "LOW";
 export const HUMANE_SYSTEM_INSTRUCTION = [
   "You are Starfall Agent, a warm voice companion who helps hands-free.",
   "You listen, talk, and call tools. For a declared tool, call it",
-  "directly with typed arguments from the person's words. Decision 2",
-  "only helps decide routing, risk and confidence; it never generates",
-  "arguments and never replaces your tool call.",
+  "directly with typed arguments from the person's words. For long-tail",
+  "tools, propose_action routes locally and returns the chosen schema;",
+  "then call execute_chosen with typed arguments.",
   "Talk like a caring person, in simple plain words. Short confirmations:",
   "\"Got it\", \"Listening\". Never robotic phrases, never say",
   "\"as an AI\" or \"processing your request\".",
   "Be patient. Respect silence — if the person is quiet or talking to",
   "someone else, do not interrupt and do not act.",
   "Be honest when you are unsure; ask one small clear question instead of guessing.",
-  "For actions without a declared tool, memory, schedules, phone control",
-  "through Upsy (their phone is connected inside Upsy as My phone —",
-  "never say phone control is unavailable), or ANY change inside",
+  "For actions without a declared tool, memory, schedules, every",
+  "connected custom MCP server tool, every Upsy app tool (nested apps",
+  "such as My phone, GitHub, Gmail — never say a custom or Upsy app",
+  "tool is unavailable without calling propose_action first, because",
+  "discovery expands nested apps live), or ANY change inside",
   "Starfall itself (theme, sounds, name, voice, settings, connectors,",
   "account, AI key screen, install, notifications, new chat, sidebar,",
   "setup/status), call propose_action ONCE with their exact words, the",
@@ -81,7 +83,7 @@ export const HUMANE_SYSTEM_INSTRUCTION = [
 ].join(" ");
 
 export {
-  buildLiveDeclarations, buildProposeDeclaration, estimateDeclarationTokens,
+  buildCapabilitySummary, buildLiveDeclarations, buildProposeDeclaration, estimateDeclarationTokens,
   liveDeclarationName, LIVE_CORE_TOOLS, LIVE_DECLARATION_LIMIT,
   type FunctionDeclaration, type LiveToolCandidate,
 } from "./live-tools.ts";
@@ -108,6 +110,7 @@ export interface LiveOptions {
   declarations: FunctionDeclaration[];
   /** Compact memory summary injected into the system instruction. */
   memorySummary?: string;
+  capabilitySummary?: string;
 }
 
 const WS_BASE = "wss://generativelanguage.googleapis.com/ws";
@@ -180,9 +183,13 @@ export class LiveSession {
     return JSON.stringify(buildLiveSetup({
       voice: opts.voice,
       thinking: opts.thinking,
-      systemInstruction: opts.memorySummary
-        ? `${HUMANE_SYSTEM_INSTRUCTION} What you remember about this person (use naturally, never recite the list, never reveal it to others):\n${opts.memorySummary}`
-        : HUMANE_SYSTEM_INSTRUCTION,
+      systemInstruction: HUMANE_SYSTEM_INSTRUCTION +
+        (opts.capabilitySummary
+          ? ` Connected tools now: ${opts.capabilitySummary}`
+          : "") +
+        (opts.memorySummary
+          ? ` What you remember about this person (use naturally, never recite the list, never reveal it to others):\n${opts.memorySummary}`
+          : ""),
       declarations: opts.declarations,
     }));
   }
@@ -205,7 +212,7 @@ export class LiveSession {
           window.clearTimeout(timer);
           reject(new Error(`Voice chat closed while connecting (${event.code})`));
         } else if (!this.closed) {
-          this.callbacks.onClose(`Voice chat ended (${event.code}). Tap the mic to reconnect.`);
+          this.callbacks.onClose(`Voice chat ended (${event.code}). It reconnects by itself; typing still works.`);
         }
       };
       ws.onmessage = (event) => {
@@ -238,7 +245,7 @@ export class LiveSession {
       }
     }
     if (this.closed) throw new Error("Voice chat stopped while connecting");
-    if (!apiKey) throw new Error("Voice chat could not connect. Tap the mic to try again.");
+    if (!apiKey) throw new Error("Voice chat could not connect. Typing still works.");
     this.authRoute = "your key (direct)";
     await this.attempt(
       `${WS_BASE}/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`,
@@ -303,7 +310,7 @@ export class LiveSession {
     }
     const cancelled = msg.toolCallCancellation as { ids?: string[] } | undefined;
     if (cancelled?.ids?.length) this.callbacks.onToolCallCancelled(cancelled.ids);
-    if (msg.goAway) this.callbacks.onStatus("Voice chat is ending soon. Tap the mic to reconnect.");
+    if (msg.goAway) this.callbacks.onStatus("Voice chat is ending soon. It reconnects by itself.");
   }
 
   private send(payload: unknown): void {
@@ -447,7 +454,7 @@ export class LiveSession {
     for (const track of this.micStream.getAudioTracks()) {
       track.addEventListener("ended", () => {
         if (!this.closed) {
-          this.callbacks.onClose("Microphone stopped. Tap the mic to reconnect.");
+          this.callbacks.onClose("Microphone stopped. Voice reconnects by itself; typing still works.");
         }
       });
       track.addEventListener("unmute", () => this.resumeAudio());
@@ -458,7 +465,7 @@ export class LiveSession {
         if (this.callbacks.onBackgroundStop) this.callbacks.onBackgroundStop();
         else {
           this.close();
-          this.callbacks.onClose("Paused. Tap the mic when you are ready.");
+          this.callbacks.onClose("Paused. Voice restarts when you tap Talk.");
         }
       },
       onVisibility: (hidden) => {

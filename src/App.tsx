@@ -36,10 +36,10 @@ import { Trash } from "@phosphor-icons/react/dist/csr/Trash";
 import { UserCircle } from "@phosphor-icons/react/dist/csr/UserCircle";
 import { X } from "@phosphor-icons/react/dist/csr/X";
 // Starfall lite — humane voice agent.
-// Gemini Live 1 is ears + mouth only: it listens, talks back, and emits
-// propose_action intents. Decision 2 is the brain + connectors dispatcher,
-// running IN PARALLEL to the voice loop: it decides (choice/noul/score),
-// then the executor calls MCP functions (pods/memory/scheduling) and
+// Gemini Live 1 listens, talks, and calls declared tools directly.
+// Long-tail propose_action intents go to the deterministic local router
+// over discovered top-level/nested/custom tools; the executor then calls
+// MCP functions (pods/memory/scheduling) and
 // progress events stream back for Live to speak. No pod code here. Eye/mouth tracking is deferred — voice alone
 // is sufficient. Without a key: clearly labelled demo (typed + browser
 // voice fallback + local tool matching).
@@ -52,17 +52,23 @@ import { argBool, argString, parseAppCommand, scopeFrom, sectionFrom, themeFrom,
 import {
   decide as decideDirect, testGeminiKey, matchToolLocally, type ToolCandidate,
   SERVER_KEY, serverKeyStatus, saveServerKey, removeServerKey, fetchLiveToken,
+  textReply,
 } from "./gemini";
+import {
+  decideVoiceAutoStart, readMicPermission, textSendRoute, VOICE_READY_COPY,
+} from "./voice-ready";
 import {
   LiveSession, buildLiveDeclarations, LIVE_VOICES,
   type ThinkingLevel, type LiveToolCall,
 } from "./live";
 import { DEFAULT_VOICE, resolveVoiceDefault } from "./live-config";
-import { Dispatcher, type DispatchIntent } from "./dispatcher";
+import { Dispatcher, type DispatchCandidate, type DispatchIntent } from "./dispatcher";
+import { candidatesFromServers, dedupeCandidates } from "./tool-candidates";
+import { buildCapabilitySummary } from "./live-tools";
 import { plainToolError } from "./tool-args";
 import { buildCloudToolIndex } from "./tool-index";
 import {
-  loadMemory, addMemory, updateMemory, deleteMemory, forgetEverything,
+  loadMemory, addMemory, updateMemory, deleteMemory, forgetEverything, replaceMemoryState,
   saveMemorySettings, saveSchedules, visibleRecords, recallMemories, memorySummary,
   exportMemory, importMemory, extractDurableFact, isForgetRequest,
   findMemoryTools, hasMemoryTools, memoryToolArgs, parseSyncedMemory,
@@ -71,6 +77,9 @@ import {
   deleteAccountData, MEMORY_KINDS, deviceId,
   type MemoryState, type MemoryKind, type ScheduleRecord, type SyncedConnector,
 } from "./memory";
+import {
+  optimizeMemoryDeterministic, classifyAmbiguousMemories,
+} from "./memory-optimizer";
 import {
   parseScheduleWords, makeSchedule, makeEventSchedule, computeNextRun,
   describeSchedule, inQuietHours, DAY_NAMES,
@@ -302,7 +311,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [usageTokens, setUsageTokens] = useState(0);
   const [feed, setFeed] = useState<FeedItem[]>([
-    { id: 0, text: "Hi, I am Starfall. Tap the mic or type to get started.", source: "starfall", at: now() },
+    { id: 0, text: "Hi, I am Starfall. Just speak or type — voice is ready.", source: "starfall", at: now() },
   ]);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [keyReady, setKeyReady] = useState(false);
@@ -314,6 +323,7 @@ export default function App() {
   const [installed, setInstalled] = useState(isStandalone());
   const [updateReady, setUpdateReady] = useState(false);
   const [servers, setServers] = useState<McpServerConfig[]>(() => MCP_PRESETS.map((p) => newMcpServer(p)));
+  const [nestedCandidates, setNestedCandidates] = useState<DispatchCandidate[]>([]);
   const [pending, setPending] = useState<PendingCall | null>(null);
   const [cycles, setCycles] = useState(0);
   const [memory, setMemory] = useState<MemoryState | null>(null);
@@ -552,6 +562,9 @@ export default function App() {
   const prevRouteRef = useRef<Route | null>(null);
   const returnFocusRef = useRef(false);
   const serversRef = useRef(servers);
+  const nestedCandidatesRef = useRef<DispatchCandidate[]>([]);
+  const queueCloudSyncRef = useRef<(kinds?: SyncJobKind[]) => void>(() => {});
+  const liveDeclarationSignatureRef = useRef("");
   const serversHydratedRef = useRef(false);
   const connectionAttemptsRef = useRef(new Map<string, number>());
   const testInFlightRef = useRef(new Set<string>());
@@ -563,6 +576,8 @@ export default function App() {
   const memoryRef = useRef<MemoryState | null>(null);
   memoryRef.current = memory;
   const cloudTimerRef = useRef<number | null>(null);
+  const memoryOptimizeTimerRef = useRef<number | null>(null);
+  const memoryOptimizingRef = useRef(false);
   const syncRunningRef = useRef(false);
   const syncRerunRef = useRef(false);
   const syncOwnerRef = useRef(`${deviceId()}-${Math.random().toString(36).slice(2, 8)}`);
@@ -580,6 +595,10 @@ export default function App() {
   const pendingInternalRef = useRef<{ action: string; intent: DispatchIntent; label: string } | null>(null);
   const pendingTypedRef = useRef("");
   const startLiveRef = useRef<() => Promise<void>>(async () => {});
+  // Voice auto-ready (Shifat, 2026-12-22): voice starts by itself when
+  // permission allows; only an explicit user pause stops auto-resume.
+  const userPausedVoiceRef = useRef(false);
+  const voiceAutoTriedRef = useRef(false);
   const appStateRef = useRef("");
 
   /* Stacked temporary popups, bottom center (Shifat 2026-12-21 18:55).
@@ -1200,21 +1219,16 @@ export default function App() {
     });
   }, [themeMode]);
 
-  const toolCandidates = useCallback((): (ToolCandidate & { destructive: boolean })[] =>
-    serversRef.current
-      .filter((s) => !s.paused && s.status === "connected")
-      .flatMap((s) => s.tools
-        .filter((t) => t.allowed && s.scopes.includes(t.scope))
-        .map((t) => ({
-          serverId: s.id, serverName: s.name, tool: t.name,
-          description: t.description, inputSchema: t.inputSchema,
-          destructive: isDestructive(t.scope),
-        }))), []);
+  const toolCandidates = useCallback((): DispatchCandidate[] =>
+    dedupeCandidates([
+      ...candidatesFromServers(serversRef.current),
+      ...nestedCandidatesRef.current,
+    ]), []);
 
   /**
    * Executor core. Live 1 calls tools (native typed calls for the core
-   * set, propose_action for the long tail); Decision 2 only advises on
-   * routing/risk. Scope/allowlist re-check + destructive spoken-yes
+   * set, propose_action for the long tail); local router chooses.
+   * Scope/allowlist re-check + destructive spoken-yes
    * gate apply here as defense in depth before any MCP execution.
    */
   const gateAndRun = useCallback(async (
@@ -1282,34 +1296,26 @@ export default function App() {
   const getDispatcher = useCallback((): Dispatcher => {
     if (!dispatcherRef.current) {
       dispatcherRef.current = new Dispatcher({
-        apiKey: async () => (await ensureKeyLoaded()) ?? undefined,
-        candidates: () => toolCandidates(),
-        contextText: () => {
-          const mem = memoryRef.current;
-          const summary = mem?.settings.enabled ? memorySummary(mem.records) : "";
-          const schedules = (mem?.schedules ?? []).filter((x) => !x.deleted && x.enabled)
-            .map((x) => describeSchedule(x)).join("; ");
-          return `Memory summary: ${summary || "none"}. Active schedules: ${schedules || "none"}. ` +
-            `Pending confirm: ${pendingRef.current?.why ?? pendingInternalRef.current?.label ?? "none"}. ` +
-            `Starfall app state: ${appStateRef.current || "loading"}. ` +
-            `You operate the whole Starfall PWA via internal_* tools; never tell the person to set things up manually.`;
-        },
+        candidates: toolCandidates,
         executeTool: (c, args, why) => executeToolRef.current(c.serverId, c.nested?.via ?? c.tool, args, why),
         executeInternal: (action, intent) => executeInternalRef.current(action, intent),
         onEvent: onDispatchEvent,
-        onCycles: () => setCycles((c) => c + 1),
+        onDiscovered: (discovered) => {
+          nestedCandidatesRef.current = discovered;
+          setNestedCandidates(discovered);
+          queueCloudSyncRef.current(["memory"]);
+        },
       });
     }
     return dispatcherRef.current;
-  }, [ensureKeyLoaded, onDispatchEvent, toolCandidates]);
+  }, [onDispatchEvent, toolCandidates]);
 
   /**
-   * Exact sequence: Live hears and replies (never blocks) while
-   * Decision 2 chooses the tool from the cloud-index shortlist in
-   * parallel. The chosen schema is injected back to Live, Live emits
-   * execute_chosen (or a native core call) with typed arguments, and
-   * the executor validates schema/permissions/spoken-yes before MCP
-   * execution. Decision 2 never generates arguments or executes.
+   * Exact sequence: Live hears and replies (never blocks) while the
+   * deterministic router chooses from discovered tools. The chosen
+   * schema is injected back to Live, Live emits execute_chosen (or a
+   * native core call) with typed arguments, and the executor validates
+   * schema/permissions/spoken-yes before MCP execution.
    */
   const handleLiveToolCall = useCallback(async (call: LiveToolCall): Promise<Record<string, unknown>> => {
     const heard = userTextRef.current.trim();
@@ -1349,13 +1355,14 @@ export default function App() {
     }
     return {
       status: "chosen",
-      chosen_tool: choice.tool,
+      chosen_tool: choice.id,
+      tool_name: choice.tool,
       server: choice.serverName,
       schema: choice.schema,
       destructive: choice.destructive,
       instruction:
-        `Decision chose ${choice.tool}. Its argument schema is: ${choice.schema}. ` +
-        `Now call execute_chosen with tool="${choice.tool}" and typed arguments ` +
+        `Router chose ${choice.tool}. Its argument schema is: ${choice.schema}. ` +
+        `Now call execute_chosen with tool="${choice.id}" and typed arguments ` +
         `from what the person said. Do not claim done until the result returns.`,
     };
   }, [getDispatcher]);
@@ -1396,28 +1403,69 @@ export default function App() {
   const touchMemory = useCallback((state: MemoryState) => {
     applyMemory(state);
     queueCloudSync();
-  }, [applyMemory, queueCloudSync]);
+    // Background memory optimization: deterministic dedupe/importance
+    // first, Decision 2 only for ambiguous duplicate pairs. Debounced,
+    // capped, async — saving/recalling never waits on it, and failure
+    // leaves memory untouched.
+    if (memoryOptimizeTimerRef.current) window.clearTimeout(memoryOptimizeTimerRef.current);
+    memoryOptimizeTimerRef.current = window.setTimeout(() => {
+      if (memoryOptimizingRef.current) return;
+      const current = memoryRef.current;
+      if (!current?.settings.enabled) return;
+      memoryOptimizingRef.current = true;
+      void (async () => {
+        try {
+          const first = optimizeMemoryDeterministic(current.records);
+          let records = first.records;
+          let removed = first.removedDuplicates;
+          if (first.ambiguousPairs.length && keyRef.current) {
+            const classified = await classifyAmbiguousMemories(
+              records, first.ambiguousPairs.slice(0, 4), async (pairs) => {
+                const verdicts = new Map<string, "duplicate" | "update" | "keep_both">();
+                for (const pair of pairs) {
+                  const verdict = await decideDirect({
+                    candidates: ["duplicate", "update", "keep_both"],
+                    candidateDescriptions: {
+                      duplicate: "Same fact stated twice; older copy can be removed",
+                      update: "Newer fact replaces older fact; older copy can be removed",
+                      keep_both: "Different facts; keep both",
+                    },
+                    contextText: "Background memory duplicate classification only.",
+                    state: {
+                      gazeTarget: null, gazePoint: { x: 0.5, y: 0.5 }, dwellMs: 0, blink: "none",
+                      mouth: { open: 0, smile: 0, speaking: false },
+                      voice: { transcript: `Older: ${pair.older.text.slice(0, 160)}\nNewer: ${pair.newer.text.slice(0, 160)}`, isFinal: true, msSinceSpeechEnd: 0 },
+                      screen: { openApp: "starfall-memory-optimizer", scrollMode: false, recentActions: [] },
+                      trigger: "memory_background",
+                    },
+                  }, keyRef.current ?? undefined);
+                  if (verdict.source === "gemini-decision-2" && verdict.confidence >= 0.75
+                    && ["duplicate", "update", "keep_both"].includes(verdict.action)) {
+                    verdicts.set(`${pair.older.id}:${pair.newer.id}`,
+                      verdict.action as "duplicate" | "update" | "keep_both");
+                  }
+                }
+                return verdicts;
+              });
+            records = classified.records;
+            removed += classified.removed;
+          }
+          const changed = JSON.stringify(records) !== JSON.stringify(current.records);
+          if (changed && memoryRef.current === current) {
+            const next = await replaceMemoryState({ ...current, records });
+            applyMemory(next);
+            queueCloudSync();
+            if (removed) log(`Memory tidy: removed ${removed} duplicate${removed === 1 ? "" : "s"} in the background.`, "memory");
+          }
+        } catch { /* background only; memory stays as saved */ }
+        finally { memoryOptimizingRef.current = false; }
+      })();
+    }, 5_000);
+  }, [applyMemory, log, queueCloudSync]);
 
-  /** Decision 2 relevance/safety gate for memory + schedule actions. */
-  const memoryGate = useCallback(async (
-    action: "save_memory" | "use_memory" | "forget_memory" | "schedule_action",
-    transcript: string,
-  ): Promise<boolean> => {
-    const verdict = await decideDirect({
-      candidates: [action, "do_nothing"],
-      state: {
-        gazeTarget: null, gazePoint: { x: 0.5, y: 0.5 }, dwellMs: 0, blink: "none",
-        mouth: { open: 0, smile: 0, speaking: false },
-        voice: { transcript, isFinal: true, msSinceSpeechEnd: 0 },
-        screen: { openApp: "starfall-memory", scrollMode: false, recentActions: [] },
-        trigger: "memory",
-      },
-    }, keyRef.current ?? undefined);
-    setCycles((c) => c + 1);
-    const ok = verdict.action === action || verdict.source === "local-fallback";
-    log(`Memory check: ${ok ? "ok" : "held for safety"}.`, "memory");
-    return ok;
-  }, [log]);
+  // Memory/schedule intent is deterministic (extractDurableFact /
+  // parseScheduleWords). Decision 2 never gates saving; it may only
+  // classify duplicates/importance later in the background.
 
   const saveFact = useCallback(async (
     kind: MemoryKind, text: string, source: "you said" | "starfall" = "you said",
@@ -1480,14 +1528,11 @@ export default function App() {
   const createScheduleFromWords = useCallback(async (words: string): Promise<string> => {
     const parsed = parseScheduleWords(words);
     if (!parsed) return "I need a time for that — like tomorrow 7pm, or every weekday 9am.";
-    if (!(await memoryGate("schedule_action", words))) {
-      return "I held that schedule — say it once more clearly and I will set it.";
-    }
     const schedule = makeSchedule(parsed);
     await upsertSchedule(schedule);
     log(`Schedule set: ${describeSchedule(schedule)}`, "schedule");
     return `Done. ${describeSchedule(schedule)}.`;
-  }, [log, memoryGate, upsertSchedule]);
+  }, [log, upsertSchedule]);
 
   /** Run one schedule action through the same trust path as voice. */
   const runSchedule = useCallback(async (schedule: ScheduleRecord, confirmed = false) => {
@@ -1520,7 +1565,7 @@ export default function App() {
           liveRef.current?.sendText(`(Reminder due now: "${schedule.actionText}". Tell the person warmly, briefly.)`);
         } else speakDemoRef.current(`Reminder: ${schedule.actionText}.`);
       } else {
-        // Same Decision 2 dispatcher lane as voice — parallel to Live.
+        // Same deterministic dispatcher lane as voice — parallel to Live.
         getDispatcher().dispatch({
           text: schedule.actionText, source: "schedule", heardAt: Date.now(),
         });
@@ -1532,7 +1577,7 @@ export default function App() {
   const runScheduleRef = useRef(runSchedule);
   runScheduleRef.current = runSchedule;
 
-  /** Internal actions executed by Decision 2 dispatcher (memory/schedule/confirm/cancel). */
+  /** Internal actions executed by the dispatcher (memory/schedule/confirm/cancel). */
   const executeInternal = useCallback(async (
     action: string, intent: DispatchIntent,
   ): Promise<Record<string, unknown>> => {
@@ -1613,7 +1658,7 @@ export default function App() {
 
   executeInternalRef.current = executeInternal;
 
-  const stopLive = useCallback((message = "Paused. Tap the mic when you are ready.") => {
+  const stopLive = useCallback((message = "Paused. Voice restarts when you tap Talk.") => {
     liveRef.current?.close();
     liveRef.current = null;
     setLiveState("off");
@@ -1636,15 +1681,21 @@ export default function App() {
         liveRef.current?.sendText(text);
         log(`You: “${text}”`, "you");
       } else if (mode === "not-live") {
-        // Typed with a key: Decision 2 operates the app/connectors right
-        // away; pure conversation auto-starts Live and sends the text.
+        // Typed pipeline (Shifat, 2026-12-22): text never needs the
+        // voice button or a Live session. Dispatcher runs tools/app
+        // actions; pure conversation answers in the text lane.
         log(`You: “${text}”`, "you");
         const outcome = await getDispatcher().run({ text, source: "typed", heardAt: Date.now() });
         if (outcome.waiting) {
-          pendingTypedRef.current = text;
-          void startLiveRef.current();
+          const mem = memoryRef.current;
+          const answer = await textReply(text, keyRef.current, {
+            context: mem?.settings.enabled ? memorySummary(mem.records) : "",
+          });
+          pushMessage("assistant", "reply" in answer ? answer.reply : answer.error);
         } else if (outcome.result) {
           pushMessage("assistant", String(outcome.result));
+        } else if (outcome.error) {
+          pushMessage("assistant", String(outcome.error));
         }
       } else {
         void handleDemoGoalRef.current(text);
@@ -1652,7 +1703,7 @@ export default function App() {
       return;
     }
 
-    const payload = await buildContextPayload(text, items, { liveOpen: mode === "live" });
+    const payload = await buildContextPayload(text, items, { prepareImages: mode !== "demo" });
     const fileNames = items.map((a) => a.name).join(", ");
     const fileSummary = `${items.length} file${items.length === 1 ? "" : "s"}: ${fileNames}`;
     let failedCount = payload.failedImageCount;
@@ -1688,17 +1739,33 @@ export default function App() {
         playUiSound("error");
       }
     } else if (mode === "not-live") {
-      // Show attachments in the thread right away with an honest status so
-      // nothing is silently lost when Live isn't open yet.
+      // Attachments ride the typed pipeline too — no voice button,
+      // no Live session. Images go to the text lane as inline parts.
       pushMessage("user", text, payload.threadMeta);
-      log(text ? `Waiting to send: “${text}” (${fileSummary})` : `Waiting to send ${fileSummary}.`, "you");
-      const imageCount = items.filter((a) => a.kind === "image").length;
-      if (imageCount === 1) {
-        setFileMessage("Tap the mic to start voice chat. Your image was not sent yet.", false);
-      } else if (imageCount > 1) {
-        setFileMessage("Tap the mic to start voice chat. Your images were not sent yet.", false);
-      } else {
-        setFileMessage("Tap the mic to start voice chat, then send again. Your files are shown above, not sent yet.", false);
+      log(text ? `You: “${text}” (${fileSummary})` : `You sent ${fileSummary}.`, "you");
+      const outcome = text
+        ? await getDispatcher().run({ text, source: "typed", heardAt: Date.now() })
+        : { waiting: true };
+      if (outcome.waiting) {
+        const mem = memoryRef.current;
+        const answer = await textReply(payload.combinedText, keyRef.current, {
+          context: mem?.settings.enabled ? memorySummary(mem.records) : "",
+          images: payload.images,
+        });
+        pushMessage("assistant", "reply" in answer ? answer.reply : answer.error);
+      } else if (outcome.result) {
+        pushMessage("assistant", String(outcome.result));
+      } else if (outcome.error) {
+        pushMessage("assistant", String(outcome.error));
+      }
+      if (failedCount > 0) {
+        setFileMessage(
+          failedCount === 1
+            ? "Could not send that image."
+            : `Could not send ${failedCount} images.`,
+          true,
+        );
+        playUiSound("error");
       }
     } else {
       pushMessage("user", text, payload.threadMeta);
@@ -1758,7 +1825,7 @@ export default function App() {
     if (!key || liveRef.current) return;
     const serverToken = key === SERVER_KEY ? await fetchLiveToken() : undefined;
     if (key === SERVER_KEY && !serverToken) {
-      setStatus("Voice could not connect. Tap the mic to try again.");
+      setStatus("Voice could not connect. It will retry by itself; typing still works.");
       return;
     }
     preloadMcpSdk();
@@ -1768,8 +1835,15 @@ export default function App() {
     const memState = memoryRef.current;
     // Live calls tools directly: propose_action for the long tail plus
     // a compact core set with typed schemas (never all MCP schemas).
-    const declarations = buildLiveDeclarations(toolCandidates());
-    const handCount = toolCandidates().length;
+    void ensureUpsyServer().then((upsy) => {
+      if (upsy && upsy.status !== "connected") void testMcp(upsy, { quiet: true });
+      void getDispatcher().prewarmDiscovery().catch(() => undefined);
+    }).catch(() => undefined);
+    const candidatesNow = toolCandidates();
+    const capabilitySummary = buildCapabilitySummary(candidatesNow);
+    const declarations = buildLiveDeclarations(candidatesNow, capabilitySummary);
+    liveDeclarationSignatureRef.current = JSON.stringify(declarations);
+    const handCount = candidatesNow.length;
     const summary = memState?.settings.enabled
       ? memorySummary(memState.records) : "";
     const session = new LiveSession({
@@ -1801,9 +1875,7 @@ export default function App() {
             } else {
               const fact = extractDurableFact(spoken);
               if (fact) {
-                void memoryGate("save_memory", spoken).then((ok) => {
-                  if (ok) void saveFact(fact.kind, fact.text);
-                });
+                void saveFact(fact.kind, fact.text);
               }
             }
           }
@@ -1836,6 +1908,7 @@ export default function App() {
       await session.connect(key === SERVER_KEY ? "" : key, {
         voice, thinking, declarations,
         memorySummary: summary,
+        capabilitySummary,
       }, serverToken ?? undefined);
       if (liveRef.current !== session) { session.close(); return; }
       setStatus("Allow the microphone so Starfall can hear you…");
@@ -1875,9 +1948,82 @@ export default function App() {
       log(msg, "live", null); // one plain popup; activity history only
       playUiSound("error");
     }
-  }, [handleLiveToolCall, log, memoryGate, pushMessage, saveFact, sendAttachmentsAndText, stopLive, thinking, toolCandidates, touchMemory, voice]);
+  }, [ensureUpsyServer, getDispatcher, handleLiveToolCall, log, pushMessage, saveFact, sendAttachmentsAndText, stopLive, testMcp, thinking, toolCandidates, touchMemory, voice]);
 
   startLiveRef.current = startLive;
+
+  /* Voice ready from the start, auto (Shifat, 2026-12-22). Permission
+     already granted -> Live starts itself on load/reload/return.
+     Not asked yet -> browsers legally need one gesture for mic+audio,
+     so the first tap/keypress anywhere arms it (never specifically
+     the voice button, never a surprise prompt on load). Denied ->
+     one plain sentence; typing keeps working. An explicit user
+     pause is respected until they start voice again themselves. */
+  useEffect(() => {
+    let cancelled = false;
+    let gestureCleanup: (() => void) | null = null;
+    const tryAutoStart = async (hasGesture: boolean) => {
+      if (cancelled || liveRef.current || userPausedVoiceRef.current) return;
+      const key = await ensureKeyLoaded();
+      if (cancelled || liveRef.current) return;
+      const micPermission = await readMicPermission();
+      const decision = decideVoiceAutoStart({
+        keyReady: Boolean(key),
+        micPermission,
+        userPaused: userPausedVoiceRef.current,
+        hasGesture,
+      });
+      if (decision === "auto-start") {
+        voiceAutoTriedRef.current = true;
+        void startLiveRef.current();
+      } else if (decision === "denied" && !voiceAutoTriedRef.current) {
+        voiceAutoTriedRef.current = true;
+        setStatus(VOICE_READY_COPY.denied);
+      } else if (decision === "wait-gesture" && !gestureCleanup) {
+        setStatus(VOICE_READY_COPY.waitingGesture);
+        const arm = () => {
+          gestureCleanup?.();
+          gestureCleanup = null;
+          void tryAutoStart(true);
+        };
+        window.addEventListener("pointerdown", arm, { once: true });
+        window.addEventListener("keydown", arm, { once: true });
+        gestureCleanup = () => {
+          window.removeEventListener("pointerdown", arm);
+          window.removeEventListener("keydown", arm);
+        };
+      }
+    };
+    void tryAutoStart(false);
+    const onVisible = () => {
+      // Return from background/minimized: voice re-readies itself if
+      // the session dropped and the person never paused it.
+      if (!document.hidden) void tryAutoStart(false);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      gestureCleanup?.();
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [ensureKeyLoaded]);
+
+  // Connector/discovery changes refresh Live declarations mid-session:
+  // a custom MCP or Upsy app tool that connects after Talk starts must
+  // become known without reconnecting voice.
+  useEffect(() => {
+    if (!liveRef.current?.isOpen) return;
+    const candidatesNow = toolCandidates();
+    const declarations = buildLiveDeclarations(
+      candidatesNow, buildCapabilitySummary(candidatesNow));
+    const signature = JSON.stringify(declarations);
+    if (signature === liveDeclarationSignatureRef.current) return;
+    liveDeclarationSignatureRef.current = signature;
+    liveRef.current.updateTools(declarations);
+    liveRef.current.sendText(
+      `(Tool discovery updated: ${buildCapabilitySummary(candidatesNow)} ` +
+      "Do not say custom or Upsy app tools are unavailable without propose_action.)");
+  }, [servers, nestedCandidates, toolCandidates]);
 
   /** No-key demo goal: local match → same trust gate → browser voice. */
   const handleDemoGoal = useCallback(async (spoken: string) => {
@@ -1923,7 +2069,7 @@ export default function App() {
     }
     const fact = mem?.settings.enabled && mem.settings.autoSave ? extractDurableFact(text) : null;
     if (fact && /remember|my name is|call me|i prefer/i.test(text)) {
-      if (await memoryGate("save_memory", text)) speakDemoRef.current(await saveFact(fact.kind, fact.text));
+      speakDemoRef.current(await saveFact(fact.kind, fact.text));
       return;
     }
     if (/\b(remind me|schedule|every weekday|every day|tomorrow)\b/i.test(text) && parseScheduleWords(text)) {
@@ -1964,7 +2110,7 @@ export default function App() {
       busyRef.current = false;
       setBusy(false);
     }
-  }, [createScheduleFromWords, gateAndRun, getDispatcher, log, memoryGate, saveFact, toolCandidates, touchMemory]);
+  }, [createScheduleFromWords, gateAndRun, getDispatcher, log, saveFact, toolCandidates, touchMemory]);
   handleDemoGoalRef.current = handleDemoGoal;
 
   const startDemoVoice = () => {
@@ -2019,11 +2165,12 @@ export default function App() {
     wakeLockRef.current?.release();
     wakeLockRef.current = null;
     window.speechSynthesis?.cancel();
-    setStatus("Paused. Tap the mic when you are ready.");
+    setStatus("Paused. Voice restarts when you tap Talk.");
   };
 
   const listening = liveState === "live" || demoListening;
   const startTalking = () => {
+    userPausedVoiceRef.current = false;
     unlockUiSounds();
     playUiSound("talkStart");
     // Await the vault: tapping Talk before the saved key finished loading
@@ -2034,6 +2181,8 @@ export default function App() {
     });
   };
   const stopTalking = () => {
+    // Explicit pause: auto-ready stays off until voice is started again.
+    userPausedVoiceRef.current = true;
     if (liveState !== "off" || demoListening) playUiSound("talkStop");
     if (liveState !== "off") stopLive();
     if (demoListening) stopDemoVoice();
@@ -2059,12 +2208,17 @@ export default function App() {
     setUserText("");
     setAttachments([]);
     if (fileInputRef.current) fileInputRef.current.value = "";
-    const mode = liveState === "live"
-      ? "live"
-      : keyRef.current
-        ? "not-live"
-        : "demo";
-    void sendAttachmentsAndText(text, items, mode);
+    // Text never waits on the voice button: await the saved key, then
+    // route live / typed-pipeline / demo by state alone.
+    void ensureKeyLoaded().then((key) => {
+      const route = textSendRoute({
+        liveOpen: liveState === "live",
+        keyReady: Boolean(key),
+      });
+      void sendAttachmentsAndText(
+        text, items, route === "typed-pipeline" ? "not-live" : route,
+      );
+    });
   };
 
 
@@ -2233,7 +2387,7 @@ export default function App() {
       setKeyMask("Saved on server");
       setKeyInput("");
       setKeyMsg(saved.message);
-      setStatus("Key saved on the server. Tap the mic to start talking.");
+      setStatus("Key saved on the server. Voice is ready — just speak or type.");
       playUiSound("success");
       return;
     }
@@ -2260,7 +2414,7 @@ export default function App() {
     setKeyInput("");
     setKeyMsg("Key saved on this device. Sign in with GitHub and it moves to the server.");
     setKeyBusy(false);
-    setStatus("Key saved. Tap the mic to start talking.");
+    setStatus("Key saved. Voice is ready — just speak or type.");
     playUiSound("success");
   };
 
@@ -2315,6 +2469,8 @@ export default function App() {
       await upsertSchedule({ ...schedule, lastRunAt: Date.now(), updatedAt: Date.now() });
       try {
         const result = await callMcpTool(server, tool.name, {});
+        // Decision 2 background classification only: does the latest
+        // result match the event condition? Never tool routing/calling.
         const verdict = await decideDirect({
           candidates: ["schedule_action", "do_nothing"],
           state: {
@@ -2326,7 +2482,8 @@ export default function App() {
           },
         }, keyRef.current ?? undefined);
         setCycles((c) => c + 1);
-        if (verdict.action === "schedule_action" && verdict.intentNow >= 0.5) {
+        if (verdict.source === "gemini-decision-2"
+          && verdict.action === "schedule_action" && verdict.intentNow >= 0.5) {
           log(`Matched: ${schedule.eventCondition}`, "schedule");
           await runScheduleRef.current(schedule);
         }
@@ -2401,9 +2558,6 @@ export default function App() {
     setSyncBusy(true);
     try {
       if (direction === "push") {
-        if (!(await memoryGate("save_memory", "Sync Starfall memory to my other app memory server"))) {
-          setSyncMsg("Held that update for safety. Try again."); return;
-        }
         await callMcpTool(server, tool.name, memoryToolArgs(tool, exportMemory(state)));
         if (!quiet) setSyncMsg(`Sent your memories to ${server.name}.`);
         log(`Sent memories to ${server.name}.`, "memory");
@@ -2498,6 +2652,7 @@ export default function App() {
     for (const server of reconnect) void testMcp(server, { quiet: true });
   }, [invalidateConnectionAttempt, replaceServers, testMcp]);
 
+  queueCloudSyncRef.current = queueCloudSync;
   const runAutoSync = useCallback(async (reason: string) => {
     if (syncRunningRef.current) { syncRerunRef.current = true; return; }
     const state = memoryRef.current;
@@ -2956,7 +3111,7 @@ export default function App() {
     }
   };
 
-  // Snapshot for Decision 2 context (no secrets, ever).
+  // Snapshot for app-state context (no secrets, ever).
   appStateRef.current =
     `screen=${route.page === "main" ? "home" : `settings/${route.section ?? "list"}`}; ` +
     `theme=${themeMode}/${resolvedTheme}; sounds=${soundsOn ? "on" : "off"}; voice=${voice}; ` +
@@ -2969,7 +3124,7 @@ export default function App() {
     `installed=${installed ? "yes" : "no"}; notifications=${notifPerm}`;
 
   /**
-   * Whole-PWA executor: Decision 2 (or typed/demo plain words) operates
+   * Whole-PWA executor: router/Live (or typed/demo plain words) operates
    * every Starfall setting/connector/account action on demand. Risky
    * changes park for a spoken yes; identity/secret/permission steps are
    * opened for the person's own tap and said plainly. No manual setup.

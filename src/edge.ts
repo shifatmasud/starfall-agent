@@ -80,21 +80,21 @@ export function voiceStartErrorMessage(error: unknown): string {
   const name = error instanceof Error ? error.name : "";
   const message = error instanceof Error ? error.message : "";
   if (name === "NotAllowedError" || /permission|denied|not allowed/i.test(message)) {
-    return "Voice could not start. Allow the microphone, then tap the mic again.";
+    return "Voice could not start. Allow the microphone in browser site settings; typing still works.";
   }
   if (name === "NotFoundError" || /no microphone|device not found/i.test(message)) {
     return "Voice could not start. No microphone was found on this device.";
   }
   if (/took too long|timed out|timeout/i.test(message) || name === "TimeoutError") {
-    return "Voice took too long to start. Tap the mic to try again.";
+    return "Voice took too long to start. It will retry by itself; typing still works.";
   }
   if (/connection|network|closed while connecting|websocket/i.test(message)) {
-    return "Voice could not connect. Check your connection, then tap the mic again.";
+    return "Voice could not connect. Check your connection; typing still works.";
   }
   if (/api key|unauthorized|forbidden|\b40[13]\b/i.test(message)) {
-    return "Voice could not start. Check your AI key in Settings, then tap the mic again.";
+    return "Voice could not start. Check your AI key in Settings; typing still works.";
   }
-  return "Voice could not start. Reload Starfall, then tap the mic again.";
+  return "Voice could not start. Reload Starfall; typing still works.";
 }
 
 export interface StorageLike {

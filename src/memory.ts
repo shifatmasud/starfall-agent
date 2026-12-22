@@ -38,6 +38,8 @@ export interface MemoryRecord {
   updatedAt: number;
   source: "you said" | "starfall" | "imported" | "synced";
   confidence: number; // 0..1
+  /** Background optimizer score 0..1; summary order only. */
+  importance?: number;
   /** Tombstone: forgotten here, so cloud sync forgets it everywhere. */
   deleted?: boolean;
   deviceId?: string;
@@ -64,7 +66,7 @@ export interface MemorySettings {
   lastSyncAt: number | null;
   /** 24/7 scheduling/automation. ON by default; opt-out toggle. */
   cloud24: boolean;
-  /** Opt-in: BYOK key encrypted in cloud vault for Decision 2 server dispatch. */
+  /** Opt-in: BYOK key encrypted in cloud vault for background classification. */
   cloudKeyVault: boolean;
 }
 
@@ -223,6 +225,12 @@ async function persist(state: MemoryState): Promise<void> {
   try { await navigator.storage?.persist?.(); } catch { /* best effort */ }
 }
 
+/** Persist a whole state after background optimization. */
+export async function replaceMemoryState(state: MemoryState): Promise<MemoryState> {
+  await persist(state);
+  return state;
+}
+
 export async function saveMemorySettings(settings: MemorySettings): Promise<MemoryState> {
   const state = await loadMemory();
   const next = { ...state, settings };
@@ -332,7 +340,8 @@ export function memorySummary(all: MemoryRecord[]): string {
   const lines: string[] = [];
   let used = 0;
   for (const kind of order) {
-    for (const r of records.filter((x) => x.kind === kind)) {
+    for (const r of records.filter((x) => x.kind === kind)
+      .sort((a, b) => (b.importance ?? 0) - (a.importance ?? 0) || b.updatedAt - a.updatedAt)) {
       const line = `- (${kind}) ${r.text}`;
       if (used + line.length > SUMMARY_CHAR_CAP) break;
       lines.push(line);

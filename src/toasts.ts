@@ -122,7 +122,7 @@ export function toastKey(text: string): string {
   if (/^copied\.?$/i.test(t) || /^could not copy\b/i.test(t)) return "copy";
   // Voice first: a voice failure that mentions the AI key is still the
   // one voice-status popup, never a second ai-key popup beside it.
-  if (/^voice (chat|could not|took too long)\b|\bvoice chat\b|\bpaused\. tap the mic\b|^stopped\.?$/i.test(t)) return "voice-status";
+  if (/^voice (chat|could not|took too long|is ready)\b|\bvoice chat\b|\bpaused\. voice restarts\b|\bmicrophone is blocked\b|^stopped\.?$/i.test(t)) return "voice-status";
   if (/\b(ai key|key saved|key removed|paste your free key)\b/i.test(t)) return "ai-key";
   if (/\bupsy\b/i.test(t) && /\b(verified|disconnected|sign-in|testing|registering|api key saved|could not reach|connection check)\b/i.test(t)) {
     return "upsy-status";

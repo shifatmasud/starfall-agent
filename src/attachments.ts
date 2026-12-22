@@ -184,11 +184,11 @@ export async function downscaleImageToJpegBase64(
   }
 }
 
-/** Build text context, image frames (if Live is open), and thread metadata. */
+/** Build text context, image parts (Live frames or text-lane inline), and thread metadata. */
 export async function buildContextPayload(
   userText: string,
   items: PendingAttachment[],
-  opts: { liveOpen: boolean },
+  opts: { prepareImages: boolean },
 ): Promise<PreparedPayload> {
   const blocks: string[] = [];
   const images: PreparedImage[] = [];
@@ -228,11 +228,11 @@ export async function buildContextPayload(
         });
       }
     } else if (item.kind === "image") {
-      if (opts.liveOpen) {
+      if (opts.prepareImages) {
         const prepared = await downscaleImageToJpegBase64(item.file, item.previewUrl);
         if (prepared) {
           images.push({ name: item.name, data: prepared.data, mimeType: prepared.mimeType });
-          blocks.push(`[Attached image: ${item.name} (${sizeLabel}), sent as a frame to Live.]`);
+          blocks.push(`[Attached image: ${item.name} (${sizeLabel}), sent with this message.]`);
           threadMeta.push({
             name: item.name,
             size: item.size,
@@ -241,7 +241,7 @@ export async function buildContextPayload(
           });
         } else {
           failedImageCount += 1;
-          blocks.push(`[Attached image: ${item.name} (${sizeLabel}) — could not prepare image to send to Live.]`);
+          blocks.push(`[Attached image: ${item.name} (${sizeLabel}) — could not prepare image to send.]`);
           threadMeta.push({
             name: item.name,
             size: item.size,
@@ -251,19 +251,19 @@ export async function buildContextPayload(
           });
         }
       } else {
-        blocks.push(`[Attached image: ${item.name} (${sizeLabel}) — voice chat was not open to see it.]`);
+        blocks.push(`[Attached image: ${item.name} (${sizeLabel}) — add a free AI key so Starfall can see it.]`);
         threadMeta.push({
           name: item.name,
           size: item.size,
           kind: item.kind,
           previewUrl: item.previewUrl,
-          note: "Voice chat wasn't open — not sent",
+          note: "Add a free AI key to send",
         });
       }
     } else {
       const label = item.kind === "audio" ? "audio" : "document";
       blocks.push(
-        `--- Attached file: ${item.name} (${label}, ${sizeLabel}) ---\n[File contents were not read on this device. Text files are read here; images are sent when voice chat is open.]\n--- End of ${item.name} ---`,
+        `--- Attached file: ${item.name} (${label}, ${sizeLabel}) ---\n[File contents were not read on this device. Text files are read here; images are sent with your message.]\n--- End of ${item.name} ---`,
       );
       threadMeta.push({
         name: item.name,

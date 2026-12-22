@@ -4,7 +4,7 @@
 // Filesystem MCP (read-only), or anything the user adds. Presets are just
 // name + URL fields. Trust gate: pairing token (session memory only),
 // per-server tool allowlist + scopes, pause/revoke, action log, voice
-// confirm for destructive tools. Decision 2 validates before each call.
+// confirm for destructive tools. Router + planner validate before each call.
 // Official MCP SDK is lazy-loaded on first pairing, keeping the lite
 // voice shell small and fast on weak phones.
 import {
@@ -228,7 +228,7 @@ export async function listMcpTools(server: McpServerConfig): Promise<McpToolInfo
   }));
 }
 
-/** Realtime tool call. Caller must run trust gate + Decision 2 first. */
+/** Realtime tool call. Caller must run router + trust gate first. */
 export async function callMcpTool(
   server: McpServerConfig,
   toolName: string,

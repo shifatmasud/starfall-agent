@@ -1,5 +1,5 @@
 // Gemini key lives on Starfall's server per GitHub account
-// (api/gemini.ts): Decision 2 runs server-side, Live voice gets a
+// (api/gemini.ts): Background classification runs server-side, Live voice gets a
 // single-use ephemeral token minted server-side. The browser never
 // holds the key once signed in. Guest device key is the only fallback.
 import { decide as decideLocal, type DecideRequest, type DecideResponse } from "../server/decide.ts";
@@ -11,7 +11,7 @@ export type { DecideRequest, DecideResponse };
 export const SERVER_KEY = "server";
 
 /**
- * Decision 2: server-side when the key is saved on the server (or no
+ * Background classifier: server-side when the key is saved on the server (or no
  * client key), direct only for a guest device key.
  */
 export async function decide(
@@ -75,6 +75,86 @@ export async function fetchLiveToken(): Promise<string | null> {
 }
 
 const GOOGLE = "https://generativelanguage.googleapis.com/v1beta";
+
+/** Text lane model: typed conversation answers without a Live session. */
+export const TEXT_MODEL = "gemini-flash-latest";
+
+export interface TextReplyImage { data: string; mimeType: string }
+
+/**
+ * Typed conversation reply (Shifat, 2026-12-22): text must never need
+ * the voice button or a Live session. Server-side when the key lives
+ * on the server; direct only for a guest device key. Bounded input,
+ * plain error, never logs the key or message.
+ */
+export async function textReply(
+  text: string,
+  apiKey: string | null,
+  opts: { context?: string; images?: TextReplyImage[] } = {},
+): Promise<{ reply: string } | { error: string }> {
+  const clean = text.trim().slice(0, 12_000);
+  if (!clean && !opts.images?.length) return { error: "Type something first." };
+  if (!apiKey || apiKey === SERVER_KEY) {
+    try {
+      const res = await fetchWithTimeout("/api/gemini?action=text-reply", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: clean,
+          context: (opts.context ?? "").slice(0, 3_000),
+          images: (opts.images ?? []).slice(0, 4),
+        }),
+      }, 30_000);
+      const data = await res.json().catch(() => null) as
+        { reply?: string; error?: string } | null;
+      if (res.ok && data?.reply) return { reply: data.reply };
+      return { error: data?.error ?? "Starfall could not answer just now. Try again." };
+    } catch {
+      return { error: "No connection right now. Starfall will reconnect by itself." };
+    }
+  }
+  // Guest device key: same text lane, direct to Google.
+  try {
+    const parts: Record<string, unknown>[] = [
+      ...(opts.images ?? []).slice(0, 4).map((img) => ({
+        inlineData: { mimeType: img.mimeType, data: img.data },
+      })),
+      { text: clean },
+    ];
+    const res = await fetchWithTimeout(
+      `${GOOGLE}/models/${TEXT_MODEL}:generateContent`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: textSystemInstruction(opts.context) }] },
+          contents: [{ role: "user", parts }],
+          generationConfig: { maxOutputTokens: 1024 },
+        }),
+      },
+      30_000,
+    );
+    const data = await res.json().catch(() => null) as {
+      candidates?: { content?: { parts?: { text?: string }[] } }[];
+    } | null;
+    const reply = data?.candidates?.[0]?.content?.parts
+      ?.map((p) => p.text ?? "").join("").trim();
+    return reply
+      ? { reply }
+      : { error: "Starfall could not answer just now. Try again." };
+  } catch {
+    return { error: "No connection right now. Starfall will reconnect by itself." };
+  }
+}
+
+export function textSystemInstruction(context?: string): string {
+  return "You are Starfall, a quiet, humane assistant. Answer in plain, "
+    + "warm, short sentences. The person typed this; reply in text. "
+    + "Actions on their apps/devices run through Starfall tools "
+    + "separately — never claim you did an action here."
+    + (context ? `\nContext you may use: ${context.slice(0, 3_000)}` : "");
+}
 
 /** Harmless key check: list one model. Never logs the key. */
 export async function testGeminiKey(apiKey: string): Promise<{ ok: boolean; message: string }> {

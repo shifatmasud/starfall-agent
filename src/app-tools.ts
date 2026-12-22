@@ -1,5 +1,5 @@
-// Starfall's own PWA controls, exposed to Decision 2 as internal tools.
-// Live only proposes intent; Decision 2 picks one of these (or an MCP
+// Starfall's own PWA controls, exposed as internal tools.
+// Live proposes intent; the deterministic router picks one of these (or an MCP
 // connector tool) and the executor in App.tsx runs it. The person never
 // needs to hunt through Settings: saying/typing the change is enough.
 // Only identity sign-in, pasting a secret, and browser permission prompts
@@ -163,7 +163,7 @@ export function urlFrom(text: string, args?: Record<string, unknown>): string {
 
 /**
  * Deterministic plain-words control for typed/demo use (no key yet).
- * With a key, Decision 2 chooses from the same catalog above.
+ * The deterministic router chooses from the same catalog above.
  */
 export function parseAppCommand(text: string): { action: string; args: Record<string, unknown> } | null {
   const t = text.trim().toLowerCase();

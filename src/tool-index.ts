@@ -1,28 +1,27 @@
 // Local compact tool index — ultra cost-efficient retrieval.
 //
-// Decision 2 accepts up to 255 choices, but billing is input-token
-// based and every candidate card is input. Sending all MCP schemas
-// (96 Upsy tools + ~60 internal actions) every turn would be slow and
-// expensive, and Decision 2 still could not generate arguments.
-// Instead: index every tool locally as a compact card (name, server,
-// short description, argument names/types/required, destructive),
-// retrieve only the relevant few for Decision 2 advice when ambiguity
-// or risk warrants it, and keep full schemas local for the planner /
-// Live native declarations. Local retrieval costs zero model tokens.
+// Live + this deterministic index own tool discovery/routing/calling
+// (Shifat, 2026-12-22). Decision 2 may be used elsewhere, never for
+// tool discovery/routing/calling. Index every tool as a compact card,
+// rank locally at zero model tokens, inject only the chosen schema to
+// Live, and clarify instead of guessing when ranking is ambiguous.
 import { schemaSummary } from "./tool-args.ts";
+import { candidateId, type NestedToolRef } from "./tool-candidates.ts";
 
 export interface IndexedTool {
+  id?: string;
   serverId: string;
   serverName: string;
   tool: string;
   description?: string;
   inputSchema?: Record<string, unknown>;
   destructive?: boolean;
+  nested?: NestedToolRef;
 }
 
 export interface ToolCard<T extends IndexedTool = IndexedTool> {
   tool: T;
-  /** Compact one-line card sent to Decision 2 only when retrieved. */
+  /** Compact one-line local index card. */
   card: string;
   /** Local search text; never sent to a model. */
   haystack: string;
@@ -41,6 +40,13 @@ const SYNONYMS: Record<string, string[]> = {
   phone: ["phone", "android", "tap", "click", "screen"],
   computer: ["computer", "files", "run", "command"],
   message: ["send", "slack", "telegram", "gmail"],
+  tap: ["click", "press", "phone"],
+  click: ["tap", "press"],
+  issue: ["github", "create"],
+  repo: ["github", "repository"],
+  repository: ["github", "repo"],
+  cloud: ["browser", "computer"],
+  custom: ["connector", "mcp"],
 };
 
 function words(text: string): string[] {
@@ -74,7 +80,8 @@ export function scoreToolCard(
     for (const synonym of SYNONYMS[w] ?? []) expanded.add(synonym);
   }
   let score = 0;
-  if (suggestedTool && card.tool.tool === suggestedTool) score += 100;
+  if (suggestedTool && (card.tool.tool === suggestedTool
+    || candidateId(card.tool) === suggestedTool)) score += 100;
   if (intent.toLowerCase().includes(card.tool.tool.replaceAll("_", " "))) score += 20;
   for (const w of card.tool.tool.split("_")) {
     if (w.length > 2 && expanded.has(w)) score += 6;
@@ -93,16 +100,26 @@ export function scoreToolCard(
 }
 
 /** Retrieve only the relevant candidate cards, best first. */
+export function retrieveToolsWithScores<T extends IndexedTool>(
+  tools: T[],
+  intent: string,
+  limit: number,
+  suggestedTool?: string,
+): { card: ToolCard<T>; score: number }[] {
+  return buildToolIndex(tools)
+    .map((card, i) => ({ card, i, score: scoreToolCard(card, intent, suggestedTool) }))
+    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .slice(0, Math.max(0, limit))
+    .map(({ card, score }) => ({ card, score }));
+}
+
 export function retrieveTools<T extends IndexedTool>(
   tools: T[],
   intent: string,
   limit: number,
   suggestedTool?: string,
 ): ToolCard<T>[] {
-  return buildToolIndex(tools)
-    .map((card, i) => ({ card, i, score: scoreToolCard(card, intent, suggestedTool) }))
-    .sort((a, b) => b.score - a.score || a.i - b.i)
-    .slice(0, Math.max(0, limit))
+  return retrieveToolsWithScores(tools, intent, limit, suggestedTool)
     .map((x) => x.card);
 }
 
@@ -112,14 +129,24 @@ export function estimateTokens(text: string): number {
 }
 
 export interface CloudToolIndexCard {
+  /** Stable routing identity: server + nested app + tool. */
+  id: string;
   serverId: string;
   serverName: string;
   tool: string;
+  app?: string;
+  appName?: string;
   description: string;
   /** Compact argument contract, e.g. "args: url:string (required)". */
   args: string;
   destructive: boolean;
 }
+
+const stripUnsafe = (value: string) => value
+  .replace(/https?:\/\/\S+|\b[a-z0-9-]+\.(?:ts\.net|vercel\.app)\S*/gi, "")
+  .replace(/\b(?:token|secret|password|api[_-]?key|authorization)\s*[:=]\s*\S+/gi, "")
+  .replace(/\s+/g, " ")
+  .trim();
 
 /**
  * Compact metadata for the per-GitHub-account cloud index. No URLs,
@@ -132,11 +159,16 @@ export function buildCloudToolIndex<T extends IndexedTool>(
   return {
     updatedAt: now,
     cards: tools.slice(0, 400).map((t) => ({
-      serverId: t.serverId.slice(0, 80),
-      serverName: t.serverName.slice(0, 80),
+      id: candidateId(t).slice(0, 240),
+      serverId: stripUnsafe(t.serverId).slice(0, 80),
+      serverName: stripUnsafe(t.serverName).slice(0, 80),
       tool: t.tool.slice(0, 120),
-      description: (t.description ?? "").slice(0, 160),
-      args: schemaSummary(t.inputSchema, t.tool).slice(0, 240),
+      ...(t.nested ? {
+        app: t.nested.app.slice(0, 80),
+        appName: stripUnsafe(t.nested.appName).slice(0, 80),
+      } : {}),
+      description: stripUnsafe(t.description ?? "").slice(0, 160),
+      args: stripUnsafe(schemaSummary(t.inputSchema, t.tool)).slice(0, 240),
       destructive: Boolean(t.destructive),
     })),
   };
