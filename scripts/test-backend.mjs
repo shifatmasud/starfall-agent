@@ -43,7 +43,9 @@ assert.deepEqual(vercel.crons, [
   { path: "/api/cron", schedule: "30 3 * * *" },
 ]);
 assert.match(read("../.github/workflows/starfall-cron.yml"), /\*\/5 \* \* \* \*/);
-assert.match(read("../api/_account.ts"), /@vercel\/blob/);
+assert.match(read("../api/_account.ts"), /_store\.js/); // vault via adapter: Vercel Blob final, Netlify Blobs temporary
+assert.match(read("../api/_store.ts"), /@vercel\/blob/);
+assert.match(read("../api/_store.ts"), /@netlify\/blobs/);
 assert.equal(existsSync(new URL("../api/_sandbox.ts", import.meta.url)), true);
 const sandbox = read("../api/_sandbox.ts");
 assert.match(sandbox, /readSession/);
