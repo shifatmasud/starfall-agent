@@ -2,6 +2,24 @@
 
 Rule: small pure modules, one token source, App.tsx is composition only.
 
+**Full server side — architecture law (2026-12-22):** signed in,
+backend/memory/schedules/chat/history/MCP discovery/routing/
+execution/Gemini key/tool index all live server-side tied to GitHub
+OAuth (`api/_dispatch.ts` is the one routing/discovery/execution
+core, shared by cron and `/api/connector?action=dispatch|choose`).
+Browser is a thin shell only: mic, speaker, render, input, cache —
+no client-side agent logic, secrets, fallback or duplicates for
+signed-in work. Background schedules/agents run with the machine
+off and browser closed. Guest = labelled demo. Render-local app
+actions (theme/settings screens) are the only browser execution.
+**Remote MCP servers only — no local MCP:** public HTTPS only;
+localhost/private URLs rejected in UI, client and server. Auth is
+prefilled `Authorization: Bearer` key, arbitrary custom headers
+(`src/mcp-headers.ts`, one shared parser), or OAuth
+(`src/oauth-discovery.ts`, parallel + cached) — quiet choice.
+Keys/headers encrypted in the profile store, never returned,
+logged or indexed.
+
 **Live vs planned:** this file describes the repository. Hosted live
 follows `main` only after deployment + live verification; do not call
 in-repo/planned work live before that proof.
@@ -48,20 +66,19 @@ New code goes in the module that owns the concern — never grow App.tsx.
   screen (never a blank page, raw errors never shown)
 
 ## Runtime modules
-- `src/live.ts` Gemini Live 1 hears/replies/calls tools · `src/live-tools.ts` compact declarations · `src/tool-index.ts` local+cloud tool index/retrieval · `src/tool-args.ts` typed-argument planner/validation · `src/live-config.ts` model/voice defaults (Live 1, Nika) · `src/gemini.ts` Live/text/background-classifier client
-- `src/voice-ready.ts` voice/text contract: voice auto-starts when mic
-  permission is granted, first gesture anywhere arms it when the
-  browser requires one, denied = plain copy + typing works, explicit
-  user pause respected; typed text routes live / typed-pipeline /
-  demo and never opens Live for conversation (server text lane
-  `/api/gemini?action=text-reply`)
+- `src/live.ts` Gemini Live 1 hears/replies/calls tools · `src/live-tools.ts` compact declarations · `src/tool-index.ts` cloud tool index/retrieval · `src/tool-args.ts` typed-argument planner/validation · `src/live-config.ts` model/voice defaults (Live 1, Nika) · `src/gemini.ts` Live/text/background-classifier client
+- `src/voice-ready.ts` voice/text contract: voice only on
+  voice-button tap (no auto-ready); typed text routes live /
+  typed-pipeline / demo and never opens Live for conversation
+  (server text lane `/api/gemini?action=text-reply`)
 - `src/background-live.ts` background listening: AudioWorklet mic capture
   (audio thread, unthrottled), media-element output + Media Session
   controls, wake-lock reacquisition, auto-resume. Honest limit: no web
   API guarantees screen-off mic; OS may suspend background pages, closing
   tab/browser stops Live. SW reload defers while Live is active.
-- `src/mcp.ts` MCP client/presets · `src/mcp-oauth.ts` OAuth + refresh
-- `src/memory.ts` memory/schedules/cloud · `src/memory-optimizer.ts` background dedupe/importance (Decision only ambiguous pairs) · `src/voice-ready.ts` voice auto-ready/text routing · `src/upsy-apps.ts` nested Upsy app discovery · `src/schedule.ts` recurrence
+- `src/mcp.ts` remote MCP client · `src/mcp-oauth.ts` OAuth + refresh · `src/mcp-headers.ts` Bearer/custom headers · `src/pool.ts` bounded fanout
+- `api/_dispatch.ts` server routing/discovery/execution core · `api/_mcp-call.ts` server MCP executor (header injection)
+- `src/memory.ts` memory/schedules/cloud · `src/memory-optimizer.ts` background dedupe/importance (Decision only ambiguous pairs) · `src/voice-ready.ts` voice tap-only/text routing · `src/upsy-apps.ts` nested Upsy app discovery · `src/schedule.ts` recurrence
 - `src/auto-sync.ts` 24/7 sync queue · `src/byok.ts` encrypted vault
 - `src/attachments.ts` files · `src/pwa.ts` SW/install · `src/ui-sounds.ts`
 

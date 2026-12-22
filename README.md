@@ -32,7 +32,7 @@ when an action is risky — send, delete, pay always wait for your
 spoken yes, never run silently.
 
 Quiet does not mean weak. Gemini Live 1 hears you, replies like a
-person and calls tools, while a deterministic local router chooses
+person and calls tools, while a deterministic server-side router chooses
 long-tail tools from discovered connectors; execution runs through MCP — Upsy for your apps and memory, DroidPod / WinPod /
 BrowserPod as hands on your own devices, or any custom MCP connector
 you add by link. Sign in with GitHub and memory, schedules and chat
@@ -56,7 +56,7 @@ Vercel = Starfall**
 
 Exact sequence: you ask → Live 1 hears and replies → declared tools
 are called natively, long-tail tools are chosen by the deterministic
-local router over top-level, nested Upsy-app and custom MCP tools →
+server router over top-level, nested Upsy-app and custom MCP tools →
 Live 1 calls the chosen tool with typed arguments → the executor
 validates and runs it through MCP → the result returns to Live.
 Gemini Decision 2 is not in tool discovery/routing/calling; it only
@@ -71,7 +71,7 @@ scheduling and relay. Default voice: **Nika**.
 YOU ASK ──► GEMINI LIVE 1 hears + replies (never blocks)
                     │ propose_action / native core call
                     ▼
-              LOCAL ROUTER chooses the tool (zero model tokens)
+              SERVER ROUTER chooses the tool (zero model tokens)
                     │ from discovered top-level/nested/custom tools
                     ▼
               chosen schema injected to Live 1
@@ -88,7 +88,7 @@ YOU ASK ──► GEMINI LIVE 1 hears + replies (never blocks)
   replies like a person, shows transcripts, and can be interrupted
   mid-sentence. Frequent safe tools are declared natively with compact
   typed schemas, so Live calls them directly. For everything else it
-  proposes the intent, the local router chooses, the chosen schema is
+  proposes the intent, the server router chooses, the chosen schema is
   injected back, and Live emits `execute_chosen` with typed arguments.
   Default voice is **Nika**; say "voice Kore" or any preset name to
   change it — your pick is remembered.
@@ -100,7 +100,7 @@ YOU ASK ──► GEMINI LIVE 1 hears + replies (never blocks)
   background, capped and async, never delaying saving or acting.
 - **Ultra cost-efficient, super fast:** Live never carries all MCP
   schemas (compact declarations ≈591 tokens vs ≈11,400 for all 96
-  Upsy schemas, estimate); local routing costs zero model tokens and
+  Upsy schemas, estimate); server routing costs zero model tokens and
   never sends the full
   catalog; results back to Live are bounded; retries are capped.
   The executor validates typed arguments against the full MCP schema
@@ -116,39 +116,52 @@ YOU ASK ──► GEMINI LIVE 1 hears + replies (never blocks)
   Risky changes ask for a spoken yes first. The only steps needing
   your own tap are identity sign-in, pasting a secret key, and browser
   permission prompts.
-- **Voice is ready from the start, auto:** if microphone permission
-  is already granted, Live starts by itself on load, reload and
-  return from background — nobody taps a voice button. Honest
-  browser limit: the first time, browsers legally require one user
-  gesture before microphone + audio unlock, so the first tap or
-  keypress anywhere arms voice (never specifically the mic button,
-  never a surprise permission prompt on load). If the microphone is
-  blocked, Starfall says so plainly once and typing keeps working.
-  Pausing voice yourself is respected until you start it again.
+- **Voice only when you tap the voice button:** no auto-ready, no
+  listening on load, reload or return from background. Tap Talk to
+  speak; tap again to stop. If the microphone is blocked, Starfall
+  says so plainly and typing keeps working.
 - **Text never needs voice:** typed messages run the same tool
   pipeline with no Live session and no microphone — actions go
   through the router/executor, conversation answers in a server-side
   text lane (`/api/gemini?action=text-reply`, your own key), and
   attached images ride the typed message too.
-- **Honest limits:** if local routing is ambiguous, Starfall asks
+- **Honest limits:** if server routing is ambiguous, Starfall asks
   plainly instead of guessing. Risky tools
-  never run on a guess. Guests (no GitHub sign-in) use the same index
-  locally on-device; the cloud index needs the GitHub account.
+  never run on a guess. Guests (no GitHub sign-in) get a labelled demo only;
+  the real index, routing and execution need the GitHub account.
   No-key demo mode uses a labelled local matcher, safe tools only.
 
 **Implemented now vs planned, plainly:** implemented — Live native
-core calls, deterministic local routing over top-level + nested
+core calls, deterministic server routing over top-level + nested
 Upsy-app + custom MCP tools, two-level Upsy app discovery with cached
 catalog/tools, compact capability summary so Live knows custom/Upsy
 app tools exist behind `propose_action`, typed text without the voice
-button or a Live session, voice auto-ready when mic permission is
-already granted (first tap/keypress anywhere arms it where browsers
-require a gesture; explicit pause is respected), background memory
+button or a Live session, voice only on voice-button tap (no
+auto-ready), background memory
 dedupe/importance with Decision 2 only for ambiguous duplicate pairs,
 and Decision 2 event-condition classification. Planned, not live —
 server-side ledger memory redesign (PR #32 direction), session
 compaction frontier, embeddings/vector retrieval, and any Neon/Postgres
 move; encrypted Blob remains canonical until measured need proves it.
+
+**Full server side — no client-side agent logic:** signed in with
+GitHub, backend, memory, schedules, chat, history, MCP discovery,
+routing, execution, the Gemini key and the tool index all live on
+Starfall's server (your own Vercel copy) tied to your GitHub OAuth
+identity. The browser is a thin shell only: microphone, speaker,
+rendering, input and cache. Background schedules and agents keep
+running with your machine off and browser closed — machine off
+changes nothing. Guest mode is a labelled demo until sign-in.
+
+**Remote MCP servers only — no local MCP:** every connector is a
+public HTTPS MCP server. Localhost and private-address connectors
+are rejected plainly. Connect with the prefilled
+`Authorization: Bearer` field (paste your key only, no OAuth
+needed), arbitrary custom headers (one `Name: value` per line,
+e.g. `x-api-key: …`), or **Sign in with OAuth** where the server
+offers it — a quiet choice, auto-detected after an auth answer.
+Keys and headers are stored encrypted on your server, never
+returned to the browser, never logged, never in the tool index.
 
 **Connectors, unified:** Upsy + your pods are the only defaults, listed
 with instructions and links — [Upsy](https://upsy.ai) ·
@@ -156,7 +169,7 @@ with instructions and links — [Upsy](https://upsy.ai) ·
 [WinPod](https://github.com/shifatmasud/winpod) (Windows) ·
 [BrowserPod](https://github.com/shifatmasud/browserpod) (browser).
 No other preset connectors; anything else is a **custom connector** you
-add by HTTPS link. **Upsy is one connector, server-side only** — one
+add by remote HTTPS link. **Upsy is one connector, server-side only** — one
 Connect tap, OAuth on Starfall's server, token never in the browser;
 the same grant powers the live app and the 24/7 executor, machine on
 or off. Pods need their machine on.
