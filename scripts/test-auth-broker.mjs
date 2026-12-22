@@ -7,8 +7,8 @@ import { existsSync, readFileSync } from "node:fs";
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
 assert.equal(existsSync(new URL("../api/_broker.ts", import.meta.url)), true);
-assert.equal(existsSync(new URL("../api/auth/broker-callback.ts", import.meta.url)), true);
-assert.equal(existsSync(new URL("../api/auth/broker-keys.ts", import.meta.url)), true);
+assert.equal(existsSync(new URL("../api/auth/_broker-callback.ts", import.meta.url)), true);
+assert.equal(existsSync(new URL("../api/auth/_broker-keys.ts", import.meta.url)), true);
 
 const broker = await import("../api/_broker.ts");
 const {
@@ -64,9 +64,9 @@ assert.ok(OWNER_ONLY_MESSAGE.length < 140, "blocked message stays short");
 assert.doesNotMatch(OWNER_ONLY_MESSAGE, /quota|owner-only|hosting only/i);
 
 // Wiring guards.
-assert.match(read("../api/auth/github.ts"), /broker/i);
-assert.match(read("../api/auth/callback.ts"), /broker/i);
-assert.match(read("../api/auth/me.ts"), /broker|configured/);
+assert.match(read("../api/auth/_github.ts"), /broker/i);
+assert.match(read("../api/auth/_callback.ts"), /broker/i);
+assert.match(read("../api/auth/_me.ts"), /broker|configured/);
 const app = read("../src/App.tsx");
 assert.match(app, /Connect Vercel/);
 assert.doesNotMatch(app, /Owner-only here|nobody else spends|hosting only/);

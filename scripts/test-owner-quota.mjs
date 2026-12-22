@@ -17,9 +17,9 @@ assert.match(owner, /isOwnerProfile/);
 assert.match(owner, /ownerOnlyResponse|OWNER_ONLY/);
 
 // Every quota-consuming endpoint gates on the owner.
-for (const f of ["../api/computer.ts", "../api/sandbox.ts", "../api/account.ts",
+for (const f of ["../api/computer.ts", "../api/_sandbox.ts", "../api/account.ts",
   "../api/automation.ts", "../api/connector.ts", "../api/upsy.ts",
-  "../api/gemini.ts", "../api/decide.ts", "../api/mcp.ts",
+  "../api/gemini.ts", "../api/_decide.ts", "../api/mcp.ts",
   "../api/memory.ts", "../api/mcp-server.ts"]) {
   assert.match(read(f), /isDeploymentOwner|profileFor|OWNER_ONLY|ownerOnly/,
     `${f} must owner-gate quota use`);
@@ -28,16 +28,16 @@ for (const f of ["../api/computer.ts", "../api/sandbox.ts", "../api/account.ts",
 // before provisioning any Blob profile.
 assert.match(read("../api/_profile.ts"), /isDeploymentOwner/);
 // No auto-provisioning for non-owners at login/me.
-assert.match(read("../api/auth/callback.ts"), /isDeploymentOwner/);
-assert.match(read("../api/auth/me.ts"), /isDeploymentOwner/);
-assert.match(read("../api/auth/me.ts"), /owner,/);
+assert.match(read("../api/auth/_callback.ts"), /isDeploymentOwner/);
+assert.match(read("../api/auth/_me.ts"), /isDeploymentOwner/);
+assert.match(read("../api/auth/_me.ts"), /owner,/);
 // Cron executor only runs owner-stamped profiles; unstamped legacy
 // profiles are skipped until the owner next syncs (quota first).
-const cronRun = read("../api/cron/run.ts");
+const cronRun = read("../api/cron/_run.ts");
 assert.match(cronRun, /isOwnerProfile/);
 assert.match(read("../api/_account.ts"), /ownerLogin|ownerSub/);
 // No deployment Gemini key fallback: nobody rides the owner's key/quota.
-assert.ok(!/process\.env\.GEMINI_API_KEY/.test(read("../api/decide.ts")),
+assert.ok(!/process\.env\.GEMINI_API_KEY/.test(read("../api/_decide.ts")),
   "decide must not fall back to a deployment Gemini key");
 // Sync-code vaults (anonymous) cannot create server storage either.
 assert.match(read("../api/automation.ts"), /OWNER_ONLY|ownerOnly|isDeploymentOwner/);
