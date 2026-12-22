@@ -36,8 +36,11 @@ export interface AccountData {
   records: Record<string, unknown>[];
   schedules: Record<string, unknown>[];
   messages: { id: string; text: string; createdAt: number }[];
-  /** Persistent chat thread per account (tombstones + clear marker in). */
+  /** Persistent chats per account: every message carries chatId;
+   *  tombstones + chat-delete/clear markers included. */
   thread: Record<string, unknown>[];
+  /** Which chat is open, last-write-wins across devices. */
+  activeChat: { id: string; updatedAt: number };
   /** Synced connector configs (incl. tokens, encrypted at rest like the rest). */
   connectors: Record<string, unknown>[];
   /**
@@ -84,7 +87,8 @@ export async function automationVault(sub: string): Promise<{ vault: string; aut
 export function defaultAccount(now = Date.now()): AccountData {
   return {
     version: 1, provisionedAt: now, updatedAt: now,
-    settings: { ...ACCOUNT_DEFAULTS }, records: [], schedules: [], messages: [], thread: [], connectors: [],
+    settings: { ...ACCOUNT_DEFAULTS }, records: [], schedules: [], messages: [], thread: [],
+    activeChat: { id: "", updatedAt: 0 }, connectors: [],
     toolIndex: { updatedAt: 0, cards: [] },
   };
 }
@@ -107,6 +111,9 @@ export async function readAccount(sub: string): Promise<AccountData | null> {
       schedules: Array.isArray(parsed.schedules) ? parsed.schedules : [],
       messages: Array.isArray(parsed.messages) ? parsed.messages : [],
       thread: Array.isArray(parsed.thread) ? parsed.thread : [],
+      activeChat: parsed.activeChat && typeof parsed.activeChat.id === "string"
+        ? { id: parsed.activeChat.id.slice(0, 100), updatedAt: Number(parsed.activeChat.updatedAt ?? 0) || 0 }
+        : { id: "", updatedAt: 0 },
       connectors: Array.isArray(parsed.connectors) ? parsed.connectors : [],
       toolIndex: sanitizeToolIndex(parsed.toolIndex, { updatedAt: 0, cards: [] }),
     };
@@ -118,7 +125,7 @@ export async function writeAccount(sub: string, data: AccountData): Promise<Acco
   data.records = data.records.slice(0, 500);
   data.schedules = data.schedules.slice(0, 200);
   data.messages = data.messages.slice(0, 50);
-  data.thread = (data.thread ?? []).slice(0, 220);
+  data.thread = (data.thread ?? []).slice(0, 650);
   data.connectors = (data.connectors ?? []).slice(0, 50);
   data.toolIndex = sanitizeToolIndex(data.toolIndex, { updatedAt: 0, cards: [] });
   const vault = await accountVault(sub);
@@ -338,6 +345,7 @@ export function sanitizeAccountInput(
       const deleted = Boolean(m.deleted) || SECRET_RE.test(rawText);
       return {
         id: String(m.id).slice(0, 100),
+        chatId: typeof m.chatId === "string" && m.chatId ? m.chatId.slice(0, 100) : "chat_legacy",
         role: m.role === "assistant" ? "assistant" : "user",
         text: deleted ? "" : rawText.slice(0, 4000),
         createdAt: Number(m.createdAt ?? 0) || 0,
@@ -354,8 +362,8 @@ export function sanitizeAccountInput(
           })).slice(0, 5),
       };
     })
-    .slice(0, 220);
-  const thread = mergeById(base.thread ?? [], threadIn, 220);
+    .slice(0, 650);
+  const thread = mergeById(base.thread ?? [], threadIn, 650);
   const connectorsIn = (Array.isArray(body.connectors) ? body.connectors : base.connectors ?? [])
     .filter((c): c is Record<string, unknown> => Boolean(c) && typeof c === "object"
       && typeof (c as Record<string, unknown>).id === "string"
@@ -375,5 +383,10 @@ export function sanitizeAccountInput(
     .slice(0, 50);
   const connectors = mergeById(base.connectors ?? [], connectorsIn, 50);
   const toolIndex = sanitizeToolIndex(body.toolIndex, base.toolIndex ?? { updatedAt: 0, cards: [] });
-  return { ...base, settings, records, schedules, messages, thread, connectors, toolIndex };
+  const activeIn = body.activeChat as { id?: unknown; updatedAt?: unknown } | undefined;
+  const activeChat = activeIn && typeof activeIn.id === "string"
+    && (Number(activeIn.updatedAt ?? 0) || 0) >= (base.activeChat?.updatedAt ?? 0)
+    ? { id: activeIn.id.slice(0, 100), updatedAt: Number(activeIn.updatedAt ?? 0) || 0 }
+    : (base.activeChat ?? { id: "", updatedAt: 0 });
+  return { ...base, settings, records, schedules, messages, thread, activeChat, connectors, toolIndex };
 }

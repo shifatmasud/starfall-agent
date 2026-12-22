@@ -11,14 +11,14 @@
 //
 // One core, two callers: the 24/7 cron executor and the signed-in
 // /api/connector?action=dispatch endpoint. No duplicate router.
-import { assessRoute } from "../src/tool-router.ts";
-import { planToolArguments, plainToolError, schemaSummary } from "../src/tool-args.ts";
+import { assessRoute } from "./_tool-router.js";
+import { planToolArguments, plainToolError, schemaSummary } from "./_tool-args.js";
 import {
   isPhoneIntent, nestedDestructive, parseNestedTools, parseUpsyApps,
   relevantUpsyApps,
-} from "../src/upsy-apps.ts";
-import { candidateId } from "../src/tool-candidates.ts";
-import { mapPool } from "../src/pool.ts";
+} from "./_upsy-apps.js";
+import { candidateId } from "./_tool-candidates.js";
+import { mapPool } from "./_pool.js";
 import type { CloudProfile, CloudServer } from "./_cloud.js";
 const UPSY_SERVER_ID = "upsy"; // api/_upsy.ts canonical id
 
@@ -230,6 +230,8 @@ export async function routeAndExecuteServer(
     args?: Record<string, unknown>;
     trusted?: boolean;
     confirmed?: boolean;
+    /** Memory-first context (memories, then thread) read before acting. */
+    contextText?: string;
   },
 ): Promise<ServerDispatchResult> {
   const { route, changed } = await routeServerCandidate(
@@ -251,7 +253,9 @@ export async function routeAndExecuteServer(
     tool: candidate.tool,
     description: candidate.description,
     inputSchema: candidate.inputSchema,
-    intent: text,
+    // Memory-first: context read before the current request; routing
+    // above stays on the request alone so memories never hijack it.
+    intent: opts.contextText ? `${opts.contextText}\n\nCurrent request: ${text}` : text,
     provided: opts.args ?? {},
   });
   if (!plan.ok) {

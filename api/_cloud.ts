@@ -155,7 +155,7 @@ export async function deleteProfile(vault: string): Promise<void> {
 export async function listProfiles(): Promise<{ vault: string; profile: CloudProfile }[]> {
   const { blobs } = await list({ prefix: "automation/", limit: 1000 });
   // Parallel bounded: sequential reads made cron O(profiles x Blob RTT).
-  const { mapPool } = await import("../src/pool.ts");
+  const { mapPool } = await import("./_pool.js");
   const rows = await mapPool(blobs, 8, async (blob) => {
     const vault = blob.pathname.replace("automation/", "").replace(".json", "");
     const profile = await readProfile(vault);

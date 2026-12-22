@@ -19,6 +19,8 @@ import { profileFor } from "./_profile.js";
 import { ownerOnlyResponse } from "./_owner.js";
 import { decryptSecret } from "./_cloud.js";
 import { POST as decidePost } from "./_decide.js";
+import { readAccount } from "./_account.js";
+import { assembleMemoryFirstContext } from "./_context-assembly.js";
 
 const GOOGLE = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -60,7 +62,17 @@ async function handler(req: Request): Promise<Response> {
         && /^image\/(jpeg|png|webp)$/.test(String(i.mimeType ?? "")))
       .slice(0, 4);
     if (!text && !images.length) return json({ error: "Type something first." }, 400);
-    const context = String(body?.context ?? "").slice(0, 3_000);
+    // Memory-first law, full server-side: memories + thread are
+    // assembled HERE from the account vault. Client-sent context is
+    // ignored for signed-in lanes — the browser is a thin shell.
+    const account = await readAccount(ctx.sub);
+    const memoryFirst = assembleMemoryFirstContext({
+      records: (account?.records ?? []) as never[],
+      thread: (account?.thread ?? []) as never[],
+      query: text, lane: "text",
+      memoryEnabled: account?.settings.memoryEnabled !== false,
+      activeChatId: account?.activeChat?.id || undefined,
+    });
     try {
       const res = await fetch(`${GOOGLE}/models/gemini-flash-latest:generateContent`, {
         method: "POST",
@@ -70,13 +82,20 @@ async function handler(req: Request): Promise<Response> {
             "You are Starfall, a quiet, humane assistant. Answer in plain, "
             + "warm, short sentences. The person typed this; reply in text. "
             + "Actions on their apps/devices run through Starfall tools "
-            + "separately — never claim you did an action here."
-            + (context ? `\nContext you may use: ${context}` : ""),
+            + "separately — never claim you did an action here.\n\n"
+            + memoryFirst.stablePrefix,
           }] },
-          contents: [{ role: "user", parts: [
-            ...images.map((i) => ({ inlineData: { mimeType: i.mimeType, data: i.data } })),
-            { text },
-          ] }],
+          contents: [
+            // Thread after memories, current request last.
+            ...memoryFirst.thread.map((m) => ({
+              role: m.role === "user" ? "user" : "model",
+              parts: [{ text: m.text }],
+            })),
+            { role: "user", parts: [
+              ...images.map((i) => ({ inlineData: { mimeType: i.mimeType, data: i.data } })),
+              { text },
+            ] },
+          ],
           generationConfig: { maxOutputTokens: 1024 },
         }),
         signal: AbortSignal.timeout(30_000),

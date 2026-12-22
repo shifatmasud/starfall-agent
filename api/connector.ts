@@ -15,9 +15,11 @@ import {
 import { profileFor } from "./_profile.js";
 import { ownerOnlyResponse } from "./_owner.js";
 import { migrateUpsy, UPSY_SERVER_ID } from "./_upsy.js";
-import { buildMcpHeaders, validateCustomHeaders } from "../src/mcp-headers.ts";
+import { buildMcpHeaders, validateCustomHeaders } from "./_mcp-headers.js";
 import { chooseServerTool, routeAndExecuteServer } from "./_dispatch.js";
 import { mcpCallServer } from "./_mcp-call.js";
+import { readAccount } from "./_account.js";
+import { assembleMemoryFirstContext } from "./_context-assembly.js";
 
 function isPrivateHost(host: string): boolean {
   const h = host.toLowerCase();
@@ -109,6 +111,16 @@ async function handler(req: Request): Promise<Response> {
     } | null;
     const text = String(body?.text ?? "").slice(0, 2000).trim();
     if (!text) return json({ error: "Say or type what to do first." }, 400);
+    // Memory-first law: server agent reads memories, then thread,
+    // before acting. Assembled from the vault, never client-sent.
+    const account = await readAccount(ctx.sub).catch(() => null);
+    const memoryFirst = account ? assembleMemoryFirstContext({
+      records: account.records as never[],
+      thread: (account.thread ?? []) as never[],
+      query: text, lane: "background",
+      memoryEnabled: account.settings.memoryEnabled !== false,
+      activeChatId: account.activeChat?.id || undefined,
+    }) : null;
     const out = action === "choose"
       ? await chooseServerTool(ctx.profile, text, {
         call: mcpCallServer,
@@ -119,6 +131,7 @@ async function handler(req: Request): Promise<Response> {
       suggestedTool: body?.suggestedTool ? String(body.suggestedTool).slice(0, 120) : undefined,
       args: (body?.args && typeof body.args === "object") ? body.args : undefined,
       confirmed: body?.confirmed === true,
+      contextText: memoryFirst?.combined,
     });
     if (out.changed) await writeProfile(ctx.vault, ctx.profile);
     return json({ ok: true, ...out, changed: undefined });

@@ -5,6 +5,8 @@ import { decide, type DecideRequest } from "../server/decide.js";
 import { decryptSecret, rateLimited, clientIp } from "./_cloud.js";
 import { profileFor } from "./_profile.js";
 import { ownerOnlyResponse } from "./_owner.js";
+import { readAccount } from "./_account.js";
+import { assembleMemoryFirstContext } from "./_context-assembly.js";
 
 async function handler(req: Request): Promise<Response> {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
@@ -25,6 +27,21 @@ async function handler(req: Request): Promise<Response> {
   const ctx = await profileFor(req).catch(() => null);
   if (!ctx) return ownerOnlyResponse();
   const key = ctx.profile.byokEnc ? await decryptSecret(ctx.profile.byokEnc) : "";
+  // Memory-first law: Decision reads saved memories, then thread,
+  // before classifying. Assembled server-side from the vault; the
+  // lane's own task context follows, never precedes memories.
+  const account = await readAccount(ctx.sub);
+  const memoryFirst = assembleMemoryFirstContext({
+    records: (account?.records ?? []) as never[],
+    thread: (account?.thread ?? []) as never[],
+    query: body.state?.voice?.transcript ?? "",
+    lane: "decision",
+    memoryEnabled: account?.settings.memoryEnabled !== false,
+      activeChatId: account?.activeChat?.id || undefined,
+    memoryCharBudget: 1_200, threadCharBudget: 1_500,
+  });
+  body.contextText = [memoryFirst.combined, body.contextText ?? ""]
+    .filter(Boolean).join("\n").slice(0, 6_000);
   const result = await decide(body, key);
   return Response.json(result);
 }

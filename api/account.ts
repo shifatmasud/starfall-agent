@@ -44,6 +44,7 @@ async function handler(req: Request): Promise<Response> {
       settings: account.settings,
       records: account.records, schedules: account.schedules,
       messages: account.messages, thread: account.thread ?? [],
+      activeChat: account.activeChat ?? { id: "", updatedAt: 0 },
       connectors: account.connectors ?? [], toolIndex: account.toolIndex ?? { updatedAt: 0, cards: [] },
       updatedAt: account.updatedAt,
       encryption: "server-side AES-GCM at rest (not end-to-end); sync code is the optional end-to-end copy",
@@ -52,7 +53,7 @@ async function handler(req: Request): Promise<Response> {
 
   if (req.method === "PUT" || req.method === "POST") {
     const raw = await req.text();
-    if (raw.length > 512 * 1024) return json({ error: "account payload too large" }, 413);
+    if (raw.length > 768 * 1024) return json({ error: "account payload too large" }, 413);
     let body: Record<string, unknown>;
     try { body = JSON.parse(raw) as Record<string, unknown>; } catch {
       return json({ error: "bad json" }, 400);
@@ -68,6 +69,8 @@ async function handler(req: Request): Promise<Response> {
       settings: saved.settings, updatedAt: saved.updatedAt,
       records: saved.records.length, schedules: saved.schedules.length,
       thread: (saved.thread ?? []).filter((m) => !m.deleted).length,
+      chats: new Set((saved.thread ?? []).filter((m) => !m.deleted).map((m) => String(m.chatId ?? "chat_legacy"))).size,
+      activeChat: saved.activeChat ?? { id: "", updatedAt: 0 },
       connectors: (saved.connectors ?? []).filter((c) => !c.deleted).length,
       toolIndexCards: saved.toolIndex?.cards.length ?? 0,
       cloudSchedules: saved.schedules.filter(

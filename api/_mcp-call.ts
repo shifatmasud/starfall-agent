@@ -3,7 +3,7 @@
 // from the encrypted profile store: Authorization: Bearer key plus
 // arbitrary custom headers, injected here, never returned/logged.
 import { decryptSecret, type CloudServer } from "./_cloud.js";
-import { buildMcpHeaders } from "../src/mcp-headers.ts";
+import { buildMcpHeaders } from "./_mcp-headers.js";
 
 export async function mcpCallServer(
   server: CloudServer,
