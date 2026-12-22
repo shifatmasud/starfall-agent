@@ -26,6 +26,39 @@
 // message somehow contains one — models never see them.
 export type ContextLane = "live" | "text" | "decision" | "background";
 
+// Memoh patterns, adapted (never AGPL code): typed fragments with
+// slot/trust/conflict/budget/retention, a deterministic compaction
+// frontier separate from long-term memory, stable-prefix hashing and
+// per-fragment telemetry. Retrieve-before-chat lives here;
+// form-after-chat lives in src/memory-optimizer.ts.
+export type ContextSlot = "law" | "memory" | "summary" | "thread" | "past-chats";
+export interface ContextFragment {
+  slot: ContextSlot;
+  trust: "system" | "durable" | "session" | "recent" | "retrieved";
+  retention: "pinned" | "budgeted" | "recent-window" | "matching-only";
+  conflictKey: string;
+  charBudget: number;
+  usedChars: number;
+  estimatedTokens: number;
+  sourceIds: string[];
+  text: string;
+}
+export interface ContextDrop { id: string; reason: "deleted" | "unsafe" | "superseded" | "duplicate" | "budget" | "limit" }
+export interface CompactionFrontier {
+  coveredThroughMessageId: string;
+  sourceHash: string;
+  messageCount: number;
+  sourceChars: number;
+  summaryChars: number;
+  estimatedTokens: number;
+}
+const LANE_BUDGETS: Record<ContextLane, { memory: number; summary: number; thread: number; past: number }> = {
+  live: { memory: 1_800, summary: 900, thread: 3_000, past: 800 },
+  text: { memory: 1_800, summary: 900, thread: 3_000, past: 800 },
+  decision: { memory: 900, summary: 450, thread: 1_400, past: 300 },
+  background: { memory: 900, summary: 450, thread: 1_400, past: 300 },
+};
+
 export interface ContextMemoryRecord {
   id: string;
   kind: string;
@@ -87,53 +120,90 @@ function words(text: string): string[] {
  * tokens. Output order is stable (kind, importance, recency, id) so
  * the prefix stays cacheable across turns with the same memories.
  */
+const STOP = new Set(["the","and","for","with","that","this","from","correction","prefers","prefer","likes","like","never","always","only","when","what","your","you"]);
+function significant(text: string): Set<string> {
+  return new Set(words(text).filter((w) => !STOP.has(w)));
+}
+function overlap(a: Set<string>, b: Set<string>): number {
+  if (!a.size || !b.size) return 0;
+  let hit = 0; for (const w of a) if (b.has(w)) hit += 1;
+  return hit / Math.min(a.size, b.size);
+}
+
+export function selectMemoriesDetailed(
+  all: ContextMemoryRecord[],
+  query: string,
+  opts: { now?: number; charBudget?: number; limit?: number } = {},
+): { memories: ContextMemoryRecord[]; dropped: ContextDrop[] } {
+  const now = opts.now ?? Date.now();
+  const budget = opts.charBudget ?? MEMORY_CHAR_BUDGET;
+  const limit = opts.limit ?? MEMORY_RECORD_LIMIT;
+  const queryWords = words(query);
+  const dropped: ContextDrop[] = [];
+  const visible: ContextMemoryRecord[] = [];
+  for (const r of all ?? []) {
+    if (!r || typeof r.text !== "string") continue;
+    if (r.deleted) { dropped.push({ id: r.id, reason: "deleted" }); continue; }
+    if (!isSafeContextText(r.text)) { dropped.push({ id: r.id, reason: "unsafe" }); continue; }
+    visible.push(r);
+  }
+  // BM25-ish lexical retrieval (IDF + length norm), zero model tokens.
+  const docs = visible.map((r) => words(`${r.kind} ${r.text}`));
+  const avgLen = docs.reduce((n, d) => n + d.length, 0) / Math.max(1, docs.length);
+  const df = new Map<string, number>();
+  for (const d of docs) for (const w of new Set(d)) df.set(w, (df.get(w) ?? 0) + 1);
+  const scored = visible.map((r, i) => {
+    const doc = docs[i]; const tf = new Map<string, number>();
+    for (const w of doc) tf.set(w, (tf.get(w) ?? 0) + 1);
+    let bm25 = 0;
+    for (const w of queryWords) {
+      const f = tf.get(w) ?? 0; if (!f) continue;
+      const idf = Math.log(1 + (visible.length - (df.get(w) ?? 0) + 0.5) / ((df.get(w) ?? 0) + 0.5));
+      bm25 += idf * (f * 2.2) / (f + 1.2 * (0.25 + 0.75 * doc.length / Math.max(1, avgLen)));
+    }
+    const ageDays = Math.max(0, (now - (r.updatedAt ?? r.createdAt ?? now)) / 86_400_000);
+    const recency = 1 / (1 + ageDays / 30);
+    const score = bm25 * 2 + (KIND_WEIGHT[r.kind] ?? 0.8)
+      + (r.importance ?? 0.5) * 1.2 + (r.confidence ?? 0.8) * 0.5 + recency * 0.5;
+    return { r, score, sig: significant(r.text) };
+  }).sort((a, b) => b.score - a.score
+    || (b.r.updatedAt ?? 0) - (a.r.updatedAt ?? 0) || a.r.id.localeCompare(b.r.id));
+
+  const picked: typeof scored = [];
+  let used = 0;
+  for (const item of scored) {
+    const { r } = item;
+    // Conflict gate: a newer correction supersedes an older record it
+    // substantially overlaps; the older truth never reaches a model.
+    const supersededByCorrection = scored.some((other) =>
+      other.r.kind === "correction" && r.kind !== "correction"
+      && (other.r.updatedAt ?? 0) > (r.updatedAt ?? 0)
+      && overlap(item.sig, other.sig) >= 0.45
+      && [...item.sig].filter((w) => other.sig.has(w)).length >= 2);
+    if (supersededByCorrection) { dropped.push({ id: r.id, reason: "superseded" }); continue; }
+    if (picked.some((p) => overlap(item.sig, p.sig) >= 0.82)) {
+      dropped.push({ id: r.id, reason: "duplicate" }); continue;
+    }
+    if (picked.length >= limit) { dropped.push({ id: r.id, reason: "limit" }); continue; }
+    const lineLen = r.text.trim().length + r.kind.length + 6;
+    if (used + lineLen > budget && picked.length) {
+      dropped.push({ id: r.id, reason: "budget" }); continue;
+    }
+    picked.push(item); used += lineLen;
+  }
+  const memories = picked.map((p) => p.r).sort((a, b) =>
+    (KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind))
+    || (b.importance ?? 0) - (a.importance ?? 0)
+    || (b.updatedAt ?? 0) - (a.updatedAt ?? 0) || a.id.localeCompare(b.id));
+  return { memories, dropped };
+}
+
 export function selectMemories(
   all: ContextMemoryRecord[],
   query: string,
   opts: { now?: number; charBudget?: number; limit?: number } = {},
 ): ContextMemoryRecord[] {
-  const now = opts.now ?? Date.now();
-  const budget = opts.charBudget ?? MEMORY_CHAR_BUDGET;
-  const limit = opts.limit ?? MEMORY_RECORD_LIMIT;
-  const queryWords = words(query);
-  const visible = (all ?? []).filter(
-    (r) => r && !r.deleted && typeof r.text === "string" && isSafeContextText(r.text),
-  );
-  const scored = visible.map((r) => {
-    const hay = new Set(words(`${r.kind} ${r.text}`));
-    const hits = queryWords.filter((w) => hay.has(w)).length;
-    const relevance = queryWords.length ? hits / queryWords.length : 0;
-    const ageDays = Math.max(0, (now - (r.updatedAt ?? r.createdAt ?? now)) / 86_400_000);
-    const recency = 1 / (1 + ageDays / 30);
-    const score = relevance * 4
-      + (KIND_WEIGHT[r.kind] ?? 0.8)
-      + (r.importance ?? 0.5) * 1.2
-      + (r.confidence ?? 0.8) * 0.5
-      + recency * 0.5;
-    return { r, score, hits };
-  }).sort((a, b) => b.score - a.score
-    || (b.r.updatedAt ?? 0) - (a.r.updatedAt ?? 0)
-    || a.r.id.localeCompare(b.r.id));
-
-  const picked: ContextMemoryRecord[] = [];
-  let used = 0;
-  const seenText = new Set<string>();
-  for (const { r } of scored) {
-    if (picked.length >= limit) break;
-    const key = r.text.trim().toLowerCase();
-    if (seenText.has(key)) continue;
-    const lineLen = r.text.trim().length + r.kind.length + 6;
-    if (used + lineLen > budget && picked.length) continue;
-    picked.push(r);
-    seenText.add(key);
-    used += lineLen;
-  }
-  // Stable presentation order for prefix caching: durable kinds first.
-  return picked.sort((a, b) =>
-    (KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind))
-    || (b.importance ?? 0) - (a.importance ?? 0)
-    || (b.updatedAt ?? 0) - (a.updatedAt ?? 0)
-    || a.id.localeCompare(b.id));
+  return selectMemoriesDetailed(all, query, opts).memories;
 }
 
 /**
@@ -142,12 +212,9 @@ export function selectMemories(
  * user turn was cut (a tool/result exchange is never split).
  * Clear markers and tombstones honoured, secrets stripped.
  */
-export function threadWindow(
-  all: ContextThreadMessage[],
-  opts: { charBudget?: number; limit?: number; activeChatId?: string } = {},
+export function visibleThreadMessages(
+  all: ContextThreadMessage[], activeChatId?: string,
 ): ContextThreadMessage[] {
-  const budget = opts.charBudget ?? THREAD_CHAR_BUDGET;
-  const limit = opts.limit ?? THREAD_MESSAGE_LIMIT;
   const clearedAt = (all ?? [])
     .filter((m) => m?.id?.startsWith("thread-clear:"))
     .reduce((max, m) => Math.max(max, m.updatedAt ?? m.createdAt ?? 0), 0);
@@ -155,28 +222,90 @@ export function threadWindow(
     .filter((m) => m && !m.deleted && !m.id.startsWith("thread-clear:")
       && !m.id.startsWith("chat-delete:")
       && typeof m.text === "string" && isSafeContextText(m.text));
-  // One chat only: the open chat, else the newest message's chat.
-  // Legacy messages (no chatId / chat_legacy) honour the clear marker.
-  const activeChatId = opts.activeChatId
+  const chatId = activeChatId
     || [...live].sort((a, b) => (b.updatedAt ?? b.createdAt ?? 0) - (a.updatedAt ?? a.createdAt ?? 0))[0]?.chatId
     || "chat_legacy";
-  const visible = live
-    .filter((m) => (m.chatId || "chat_legacy") === activeChatId
-      && (activeChatId !== "chat_legacy" || (m.createdAt ?? 0) > clearedAt))
+  return live
+    .filter((m) => (m.chatId || "chat_legacy") === chatId
+      && (chatId !== "chat_legacy" || (m.createdAt ?? 0) > clearedAt))
     .sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0)
-      || (a.updatedAt ?? 0) - (b.updatedAt ?? 0)
-      || a.id.localeCompare(b.id));
+      || (a.updatedAt ?? 0) - (b.updatedAt ?? 0) || a.id.localeCompare(b.id));
+}
+
+export function threadWindow(
+  all: ContextThreadMessage[],
+  opts: { charBudget?: number; limit?: number; activeChatId?: string } = {},
+): ContextThreadMessage[] {
+  const budget = opts.charBudget ?? THREAD_CHAR_BUDGET;
+  const limit = opts.limit ?? THREAD_MESSAGE_LIMIT;
+  const visible = visibleThreadMessages(all, opts.activeChatId);
   const kept: ContextThreadMessage[] = [];
   let used = 0;
   for (let i = visible.length - 1; i >= 0 && kept.length < limit; i--) {
     const len = visible[i].text.trim().length + 12;
     if (used + len > budget && kept.length) break;
-    kept.push(visible[i]);
-    used += len;
+    kept.push(visible[i]); used += len;
   }
   kept.reverse();
   while (kept.length && kept[0].role === "assistant") kept.shift();
   return kept;
+}
+
+const SALIENT_RE = /\b(decision|decided|open task|todo|to do|remember|prefer|correction|launch|verify|fix|root cause|never|always|only when|deadline|name is|call me)\b/i;
+/**
+ * Deterministic compaction frontier: older turns outside the recent
+ * window become a bounded extractive summary (decisions/open tasks
+ * first), raw thread retained. No model call; a summary that is not
+ * smaller than its source is discarded.
+ */
+export function compactionFrontier(
+  all: ContextThreadMessage[],
+  opts: { activeChatId?: string; threadCharBudget?: number; summaryCharBudget?: number } = {},
+): { summaryText: string; frontier: CompactionFrontier } {
+  const visible = visibleThreadMessages(all, opts.activeChatId);
+  const window = threadWindow(all, {
+    charBudget: opts.threadCharBudget, activeChatId: opts.activeChatId,
+  });
+  const windowIds = new Set(window.map((m) => m.id));
+  const older = visible.filter((m) => !windowIds.has(m.id));
+  const budget = opts.summaryCharBudget ?? 900;
+  const empty: CompactionFrontier = {
+    coveredThroughMessageId: "", sourceHash: "", messageCount: 0,
+    sourceChars: 0, summaryChars: 0, estimatedTokens: 0,
+  };
+  if (!older.length) return { summaryText: "", frontier: empty };
+  const ranked = older.map((m, i) => ({
+    m, i,
+    score: (SALIENT_RE.test(m.text) ? 4 : 0) + (m.role === "user" ? 1 : 0)
+      + i / Math.max(1, older.length),
+  })).sort((a, b) => b.score - a.score || b.i - a.i);
+  const chosen: typeof ranked = [];
+  let used = 0;
+  for (const item of ranked) {
+    const line = `- (${item.m.role}) ${item.m.text.replace(/\s+/g, " ").trim().slice(0, 220)}`;
+    if (used + line.length > budget && chosen.length) continue;
+    chosen.push(item); used += line.length + 1;
+    if (chosen.length >= 8) break;
+  }
+  chosen.sort((a, b) => a.i - b.i);
+  const summaryText = chosen
+    .map(({ m }) => `- (${m.role}) ${m.text.replace(/\s+/g, " ").trim().slice(0, 220)}`)
+    .join("\n").slice(0, budget);
+  const sourceChars = older.reduce((n, m) => n + m.text.length, 0);
+  if (!summaryText || summaryText.length >= sourceChars) {
+    return { summaryText: "", frontier: empty };
+  }
+  return {
+    summaryText,
+    frontier: {
+      coveredThroughMessageId: older[older.length - 1].id,
+      sourceHash: hashText(older.map((m) => `${m.id}:${m.text}`).join("\n")),
+      messageCount: older.length,
+      sourceChars,
+      summaryChars: summaryText.length,
+      estimatedTokens: Math.ceil(summaryText.length / 4),
+    },
+  };
 }
 
 function hashText(text: string): string {
@@ -213,16 +342,16 @@ export function relevantPastChatLines(
 
 export interface MemoryFirstContext {
   lane: ContextLane;
-  /** Law + memories. Cacheable; changes only when memories change. */
   stablePrefix: string;
-  /** Thread block. Dynamic, always after memories. */
   dynamicSuffix: string;
-  /** stablePrefix + dynamicSuffix, ready to prepend to a request. */
   combined: string;
   memoryText: string;
+  summaryText: string;
   threadText: string;
   memories: ContextMemoryRecord[];
   thread: ContextThreadMessage[];
+  fragments: ContextFragment[];
+  compaction: CompactionFrontier;
   cacheKey: string;
   stats: {
     memoryCount: number;
@@ -230,6 +359,9 @@ export interface MemoryFirstContext {
     memoryChars: number;
     threadChars: number;
     estimatedTokens: number;
+    fragmentTokens: Record<ContextSlot, number>;
+    dropped: ContextDrop[];
+    dynamicHash: string;
   };
 }
 
@@ -244,17 +376,27 @@ export function assembleMemoryFirstContext(opts: {
   threadCharBudget?: number;
   activeChatId?: string;
 }): MemoryFirstContext {
+  const budgets = LANE_BUDGETS[opts.lane];
+  const memoryBudget = opts.memoryCharBudget ?? budgets.memory;
+  const threadBudget = opts.threadCharBudget ?? budgets.thread;
   const enabled = opts.memoryEnabled !== false;
-  const memories = enabled
-    ? selectMemories(opts.records ?? [], opts.query ?? "", {
-      now: opts.now, charBudget: opts.memoryCharBudget,
+  const selected = enabled
+    ? selectMemoriesDetailed(opts.records ?? [], opts.query ?? "", {
+      now: opts.now, charBudget: memoryBudget,
     })
-    : [];
+    : { memories: [], dropped: [] as ContextDrop[] };
+  const memories = selected.memories;
   const thread = threadWindow(opts.thread ?? [], {
-    charBudget: opts.threadCharBudget, activeChatId: opts.activeChatId,
+    charBudget: threadBudget, activeChatId: opts.activeChatId,
+  });
+  const { summaryText, frontier: compaction } = compactionFrontier(opts.thread ?? [], {
+    activeChatId: opts.activeChatId,
+    threadCharBudget: threadBudget,
+    summaryCharBudget: budgets.summary,
   });
   const pastChatText = relevantPastChatLines(
-    opts.thread ?? [], thread[0]?.chatId || opts.activeChatId || "chat_legacy", opts.query ?? "",
+    opts.thread ?? [], thread[0]?.chatId || opts.activeChatId || "chat_legacy",
+    opts.query ?? "", budgets.past,
   );
   const memoryText = memories.length
     ? memories.map((r) => `- (${r.kind}) ${r.text.trim()}`).join("\n")
@@ -265,18 +407,45 @@ export function assembleMemoryFirstContext(opts: {
     ? thread.map((m) => `${m.role === "user" ? "Person" : "Starfall"}: ${m.text.trim()}`).join("\n")
     : "(no earlier messages in this chat thread)";
   const stablePrefix = `${MEMORY_FIRST_LAW}\n\nMEMORIES FIRST — saved memories:\n${memoryText}`;
-  const dynamicSuffix = `\n\nCHAT THREAD — recent conversation, read after memories:\n${threadText}`
+  const dynamicSuffix = (summaryText
+      ? `\n\nSESSION SUMMARY — older turns in this chat, compacted:\n${summaryText}` : "")
+    + `\n\nCHAT THREAD — recent conversation, read after memories:\n${threadText}`
     + (pastChatText ? `\n\nRELEVANT PAST CHATS — only matching snippets:\n${pastChatText}` : "");
   const combined = stablePrefix + dynamicSuffix;
+  const fragment = (
+    slot: ContextSlot, trust: ContextFragment["trust"],
+    retention: ContextFragment["retention"], conflictKey: string,
+    contentBudget: number, text: string, sourceIds: string[],
+  ): ContextFragment => ({
+    slot, trust, retention, conflictKey,
+    charBudget: contentBudget + 80, // heading allowance
+    usedChars: text.length,
+    estimatedTokens: Math.ceil(text.length / 4),
+    sourceIds, text,
+  });
+  const fragments: ContextFragment[] = [
+    fragment("law", "system", "pinned", "memory-first-law", MEMORY_FIRST_LAW.length, MEMORY_FIRST_LAW, []),
+    fragment("memory", "durable", "budgeted", "saved-memories", memoryBudget, memoryText, memories.map((r) => r.id)),
+    fragment("summary", "session", "budgeted", "session-compaction", budgets.summary, summaryText,
+      compaction.coveredThroughMessageId ? [compaction.coveredThroughMessageId] : []),
+    fragment("thread", "recent", "recent-window", "open-chat", threadBudget, threadText, thread.map((m) => m.id)),
+    fragment("past-chats", "retrieved", "matching-only", "past-chats", budgets.past, pastChatText, []),
+  ];
+  const fragmentTokens = Object.fromEntries(
+    fragments.map((f) => [f.slot, f.estimatedTokens]),
+  ) as Record<ContextSlot, number>;
   return {
     lane: opts.lane,
     stablePrefix,
     dynamicSuffix,
     combined,
     memoryText,
+    summaryText,
     threadText,
     memories,
     thread,
+    fragments,
+    compaction,
     cacheKey: `memfirst-${hashText(stablePrefix)}`,
     stats: {
       memoryCount: memories.length,
@@ -284,6 +453,9 @@ export function assembleMemoryFirstContext(opts: {
       memoryChars: memoryText.length,
       threadChars: threadText.length,
       estimatedTokens: Math.ceil(combined.length / 4),
+      fragmentTokens,
+      dropped: selected.dropped,
+      dynamicHash: `dyn-${hashText(dynamicSuffix)}`,
     },
   };
 }
