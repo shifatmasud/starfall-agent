@@ -49,6 +49,7 @@ import {
   startOAuth, discoverOAuth, completeOAuthIfReturning,
   refreshOAuthToken, clearOAuthTokens,
 } from "./mcp-oauth";
+import { savePendingIntent, takePendingIntent } from "./connect-resume";
 import { argBool, argString, parseAppCommand, scopeFrom, sectionFrom, themeFrom, urlFrom } from "./app-tools";
 import {
   decide as decideDirect, testGeminiKey, matchToolLocally, type ToolCandidate,
@@ -593,6 +594,7 @@ export default function App() {
   const attachmentsRef = useRef<PendingAttachment[]>([]);
   attachmentsRef.current = attachments;
   const typedRef = useRef("");
+  const sendPromptRef = useRef<(t:string)=>void>(()=>{});
   const liveTokenPrewarmRef = useRef<TokenPrewarm | null>(null);
   if (!liveTokenPrewarmRef.current) liveTokenPrewarmRef.current = new TokenPrewarm(fetchLiveToken);
   typedRef.current = typed;
@@ -1383,7 +1385,15 @@ export default function App() {
       }));
       log("Signed in and saved safely on this device. Connecting automatically…", "mcp");
       const signed = serversRef.current.find((x) => x.id === result.serverId);
-      if (signed?.url) void testMcp(signed, { quiet: true });
+      if (signed?.url) {
+        const ok = await testMcp(signed, { quiet: true });
+        // Resume-after-connect: carry on with the request typed when
+        // sign-in started, once, only if this connector connected.
+        if (ok) {
+          const intent = takePendingIntent(window.localStorage, result.serverId, Date.now());
+          if (intent) { log("Connected. Carrying on with your request.", "mcp"); sendPromptRef.current(intent); }
+        }
+      }
     }).catch((err) => log(err instanceof Error ? err.message : "Sign-in failed.", "mcp"));
     return () => {
       window.removeEventListener("beforeinstallprompt", onPrompt);
@@ -2534,6 +2544,7 @@ export default function App() {
     });
   };
 
+  sendPromptRef.current = sendPrompt;
   // Drain the offline outbox once, in order, when connection returns.
   useEffect(() => {
     const drain = () => {
@@ -5029,6 +5040,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   className="btn-auto btn-tap"
                                   style={BTN_M_STYLE}
                                   onClick={() => {
+                                    savePendingIntent(window.localStorage, { serverId: server.id, text: typedRef.current, now: Date.now() });
                                     void startOAuth(server.id, server.url).catch((err) => {
                                       const msg = err instanceof Error ? err.message : "Sign-in unavailable.";
                                       updateServer(server.id, { note: msg });

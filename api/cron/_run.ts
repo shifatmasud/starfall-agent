@@ -29,6 +29,7 @@ import { storeConfigured } from "../_store.js";
 import {
   decideRun, encodeRunState, backoffMs, MAX_ATTEMPTS, HEARTBEAT_MS,
 } from "../_run-state.js";
+import { formatRoutineOutput } from "../_routine-output.js";
 import { consolidateIfOverdue } from "../_consolidate.js";
 
 /* ---- auth: Cloudflare Cron internal secret only ---- */
@@ -97,7 +98,8 @@ async function runSchedule(
     || !/^(open|scroll|click|tap|send|type|search|play|check|read|list|get)\b/i.test(action);
   if (isReminder) {
     if (inQuietHours(profile.timezone)) return "held-quiet-hours";
-    const sent = await push(profile, "Starfall reminder", action);
+    const r = formatRoutineOutput({ kind: "reminder", action });
+    const sent = await push(profile, r.title, r.body);
     if (!sent) queueConfirm(profile, schedule); // visible next app open
     return sent ? "reminder-pushed" : "reminder-no-push-subscription";
   }
@@ -125,18 +127,19 @@ async function runSchedule(
   });
   if (out.kind === "none" || out.kind === "clarify") {
     queueConfirm(profile, schedule);
-    await push(profile, "Starfall needs your yes",
-      `${action} — open Starfall to confirm which hand to use.`);
+    const r = formatRoutineOutput({ kind: "needs-yes", action });
+    await push(profile, r.title, r.body);
     return "queued-confirm-ambiguous-route";
   }
   if (out.kind === "needs_confirmation") {
     queueConfirm(profile, schedule);
-    await push(profile, "Starfall needs your yes",
-      `${action} — open Starfall to confirm. Risky steps never run silently.`);
+    const r = formatRoutineOutput({ kind: "needs-yes", action });
+    await push(profile, r.title, r.body);
     return "queued-confirm-risky";
   }
   if (out.kind === "error") throw new Error(out.question ?? "Tool error");
-  await push(profile, "Starfall done", `${action} — ${(out.result ?? "").slice(0, 140)}`);
+  const r = formatRoutineOutput({ kind: "done", action, result: out.result ?? "" });
+  await push(profile, r.title, r.body);
   return `ran:${out.serverName}/${out.tool} via server-dispatch`;
 }
 
@@ -229,8 +232,8 @@ async function handler(req: Request): Promise<Response> {
           profile.runs[runKey] = encodeRunState("failed", decision.attempt, Date.now());
           profile.history.push({ at: now, scheduleId: schedule.id, status: "failed", note });
           queueConfirm(profile, schedule); // visible next app open
-          await push(profile, "Starfall could not finish",
-            `${schedule.actionText} — tried ${MAX_ATTEMPTS} times. Open Starfall to see it.`);
+          const r = formatRoutineOutput({ kind: "failed", action: schedule.actionText });
+          await push(profile, r.title, `${r.body} Tried ${MAX_ATTEMPTS} times.`);
           notes.push(`${schedule.id}:failed-final`);
         } else {
           profile.runs[runKey] = encodeRunState("failed", decision.attempt, Date.now());

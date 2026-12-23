@@ -1,0 +1,16 @@
+import assert from "node:assert";
+import { savePendingIntent, takePendingIntent } from "../src/connect-resume.ts";
+import { formatRoutineOutput } from "../api/_routine-output.ts";
+const store=new Map(); const s={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+savePendingIntent(s,{serverId:"a",text:"check my mail",now:1000});
+assert.equal(takePendingIntent(s,"b",2000),null,"wrong connector no resume");
+assert.equal(takePendingIntent(s,"a",2000),"check my mail");
+assert.equal(takePendingIntent(s,"a",2000),null,"once only");
+savePendingIntent(s,{serverId:"a",text:"old",now:0});
+assert.equal(takePendingIntent(s,"a",31*60_000),null,"TTL");
+const done=formatRoutineOutput({kind:"done",action:"check mail",result:"2 new"});
+assert.equal(done.title,"Starfall done"); assert.match(done.body,/check mail/); assert.equal(done.ownerWaiting,false);
+assert.deepEqual(done.deliver,["push"]);
+const yes=formatRoutineOutput({kind:"needs-yes",action:"send mail"});
+assert.deepEqual(yes.deliver,["push","confirm-queue"]); assert.doesNotMatch(yes.body,/\?$/);
+console.log("botstack patterns ok");
