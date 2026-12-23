@@ -21,6 +21,7 @@ import { GET as upsyGet, POST as upsyPost, DELETE as upsyDelete } from "../api/u
 import { GET as chatgptGet, POST as chatgptPost, DELETE as chatgptDelete } from "../api/chatgpt.js";
 import { GET as oauthGet, POST as oauthPost, OPTIONS as oauthOptions } from "../api/oauth.js";
 import { HEARTBEAT_MS, clampWake } from "../api/_run-state.js";
+import { captureCheckIn, captureException, captureHttpError, routeName } from "../api/_sentry.js";
 
 export interface Env {
   ASSETS: { fetch(req: Request): Promise<Response> };
@@ -43,7 +44,7 @@ const ROUTES:Record<string,Partial<Record<string,Handler>>>={
   upsy:{GET:upsyGet,POST:upsyPost,DELETE:upsyDelete},
   chatgpt:{GET:chatgptGet,POST:chatgptPost,DELETE:chatgptDelete},
 };
-const SECRET_KEYS=["AUTH_SECRET","CRON_SECRET","CLOUDFLARE_OAUTH_CLIENT_ID","CLOUDFLARE_OAUTH_CLIENT_SECRET","CLOUDFLARE_OAUTH_SCOPES","CLOUDFLARE_ACCOUNT_ID","STARFALL_OWNER_CLOUDFLARE_ACCOUNT_ID","STARFALL_OWNER_EMAIL","STARFALL_OWNER_NAME","STARFALL_MODE","STARFALL_ENTRY_URL","STARFALL_RELEASE_VERSION","HANDOFF_SECRET","VAPID_PUBLIC_KEY","VAPID_PRIVATE_KEY","VAPID_SUBJECT"];
+const SECRET_KEYS=["AUTH_SECRET","CRON_SECRET","CLOUDFLARE_OAUTH_CLIENT_ID","CLOUDFLARE_OAUTH_CLIENT_SECRET","CLOUDFLARE_OAUTH_SCOPES","CLOUDFLARE_ACCOUNT_ID","STARFALL_OWNER_CLOUDFLARE_ACCOUNT_ID","STARFALL_OWNER_EMAIL","STARFALL_OWNER_NAME","STARFALL_MODE","STARFALL_ENTRY_URL","STARFALL_RELEASE_VERSION","SENTRY_DSN","SENTRY_RELEASE","HANDOFF_SECRET","VAPID_PUBLIC_KEY","VAPID_PRIVATE_KEY","VAPID_SUBJECT"];
 function bindEnv(env:Env){
   (globalThis as {__STARFALL_ASSETS?:unknown}).__STARFALL_ASSETS=env.ASSETS;
   (globalThis as {__STARFALL_BROWSER?:unknown}).__STARFALL_BROWSER=env.BROWSER;
@@ -108,7 +109,8 @@ export class StarfallOwner {
     // in the run can never kill the chain.
     await this.state.storage.setAlarm(Date.now()+HEARTBEAT_MS).catch(()=>undefined);
     const secret=String(this.env.CRON_SECRET??"");
-    const res=await api(new Request("https://starfall.internal/api/cron/run",{method:"POST",headers:{Authorization:`Bearer ${secret}`}}),this.env,this.vault).catch(()=>null);
+    const res=await api(new Request("https://starfall.internal/api/cron/run",{method:"POST",headers:{Authorization:`Bearer ${secret}`}}),this.env,this.vault)
+      .catch(async e=>{await captureException(this.env,e,{route:"/api/cron",method:"POST",cron:"alarm"});return null});
     // Wake sooner when the executor knows work is due sooner
     // (retry backoff, held reminder, next schedule).
     const wakeAt=Number((await res?.clone().json().catch(()=>null))?.nextWakeAt??0);
@@ -116,7 +118,22 @@ export class StarfallOwner {
   }
 }
 export default {
-  async fetch(req:Request,env:Env):Promise<Response>{
+  // Sentry shell: a throw becomes a plain 500 (never a raw Cloudflare
+  // error page) plus one scrubbed event; a handler 5xx is reported
+  // too. Fire-and-forget via waitUntil, zero cost when nothing broke
+  // and silent entirely without a DSN secret.
+  async fetch(req:Request,env:Env,ctx:ExecutionContext):Promise<Response>{
+    const route=routeName(new URL(req.url).pathname);
+    try{
+      const res=await this.fetchInner(req,env);
+      if(res.status>=500)ctx.waitUntil(captureHttpError(env,{route,method:req.method,status:res.status}));
+      return res;
+    }catch(e){
+      ctx.waitUntil(captureException(env,e,{route,method:req.method,status:500}));
+      return json({error:"Something went wrong. Try again."},500);
+    }
+  },
+  async fetchInner(req:Request,env:Env):Promise<Response>{
     const url=new URL(req.url);
     bindEnv(env);
     // Entry mode: landing + auth/provision + release only. No user
@@ -159,7 +176,15 @@ export default {
     const path=daily?"/api/cron":"/api/cron/run";
     const stub=ownerStub(env);
     ctx.waitUntil((async()=>{
-      const res=await api(new Request(`https://starfall.internal${path}`,{method:"POST",headers:{Authorization:`Bearer ${secret}`}}),env).catch(()=>null);
+      const started=Date.now();
+      const slug=daily?"starfall-cron-daily":"starfall-cron-5m";
+      let ok=true;
+      const res=await api(new Request(`https://starfall.internal${path}`,{method:"POST",headers:{Authorization:`Bearer ${secret}`}}),env)
+        .catch(async e=>{ok=false;await captureException(env,e,{route:"/api/cron",method:"POST",cron:event.cron});return null});
+      if(res&&res.status>=500){ok=false;await captureHttpError(env,{route:"/api/cron",method:"POST",status:res.status})}
+      // Cron check-in: Sentry alerts on a missed run too, the one
+      // failure mode error events alone can never see.
+      await captureCheckIn(env,{slug,schedule:event.cron,status:ok?"ok":"error",durationMs:Date.now()-started});
       // Arm DO alarm at the executor's next wake (heartbeat ceiling)
       // as missed-tick insurance; the alarm then self-re-arms.
       const wakeAt=Number((await res?.clone().json().catch(()=>null))?.nextWakeAt??0);
