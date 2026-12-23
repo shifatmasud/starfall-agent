@@ -6,7 +6,7 @@
 // only from kenveroworks/benson (MIT); no code copied.
 const OBSERVE = /(^|_)(status|get_tree|tree|snapshot|screenshot|screen|tabs|list_windows|notifications)$/i;
 export const isObserveTool = (tool: string) => OBSERVE.test(tool);
-const rank = (t: string) => /status|tabs|list_windows/.test(t) ? 0 : /tree|snapshot/.test(t) ? 1 : 2;
+const rank = (t: string) => /status|tabs|list_windows/.test(t) ? 0 : /tree|snapshot/.test(t) ? 1 : /screenshot|screen/.test(t) ? 2 : 3;
 export interface ObserveCandidate { tool: string; serverId: string; nested?: { app: string }; inputSchema?: Record<string, unknown> }
 export function selectObserveBatch<T extends ObserveCandidate>(winner: T, all: T[]): T[] {
   if (!isObserveTool(winner.tool)) return [winner];

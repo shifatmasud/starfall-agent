@@ -182,6 +182,7 @@ async function routeServerCandidate(
 ): Promise<{
   route: ReturnType<typeof assessRoute<ServerCandidate>>;
   changed: boolean;
+  candidates: ServerCandidate[];
 }> {
   const known = candidatesFromProfile(profile);
   // Learned route (harness pattern): a repeat command that already
@@ -209,9 +210,20 @@ async function routeServerCandidate(
       } : undefined);
     if (candidate) {
       const winner = { tool: candidate, score: 99, card: "" };
+      // Learned route must still batch observe siblings: rebuild
+      // them from nested cache + known, else batch collapses to 1.
+      const cache = (profile as CloudProfile & { nestedCache?: { tools: NestedCacheTool[] } }).nestedCache;
+      const sibs: ServerCandidate[] = learned.nested && upsy
+        ? (cache?.tools ?? []).filter((t) => t.app === learned.nested!.app).map((t) => {
+            const c: ServerCandidate = { id: "", serverId: upsy.id,
+              serverName: `Upsy · ${t.appName}`, tool: t.name,
+              description: t.description, inputSchema: t.inputSchema,
+              destructive: nestedDestructive(t.name), scope: "read",
+              server: upsy, nested: { app: t.app, appName: t.appName, via: "app_call" } };
+            c.id = candidateId(c); return c; }) : [];
       return {
         route: { kind: "clear", ranked: [winner], winner, margin: 99 },
-        changed: false,
+        changed: false, candidates: [...known, ...sibs],
       };
     }
   }
@@ -221,15 +233,16 @@ async function routeServerCandidate(
       .test(text)
     || Boolean(suggestedTool
       && !known.some((c) => c.tool === suggestedTool || c.id === suggestedTool));
-  let changed = false;
+  let changed = false; let all = known;
   if (route.kind !== "clear" || nestedSignal) {
     const discovered = await discoverNestedServer(profile, call, text, suggestedTool);
     changed = discovered.changed;
     if (discovered.candidates.length) {
-      route = assessRoute([...known, ...discovered.candidates], text, suggestedTool);
+      all = [...known, ...discovered.candidates];
+      route = assessRoute(all, text, suggestedTool);
     }
   }
-  return { route, changed };
+  return { route, changed, candidates: all };
 }
 
 /** Choose-only lane for Live propose_action: server routes, Live types args. */
@@ -325,7 +338,7 @@ export async function routeAndExecuteServer(
     // Pod observe batch: status+tree+screenshot in parallel, one
     // agent trip instead of three; unchanged hash skips re-vision.
     const batch = isObserveTool(candidate.tool)
-      ? selectObserveBatch(candidate, route.ranked.map((r) => r.tool)) : [candidate];
+      ? selectObserveBatch(candidate, routed.candidates) : [candidate];
     const detail = wantsDetail(text);
     const raws = await Promise.all(batch.map(async (c) => {
       const a = /screenshot|screen/.test(c.tool)

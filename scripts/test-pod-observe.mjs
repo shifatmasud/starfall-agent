@@ -1,10 +1,10 @@
 import assert from "node:assert";
 import { isObserveTool, selectObserveBatch, observeHash, screenshotArgs } from "../api/_pod-observe.ts";
 const C=(tool,app="phone")=>({tool,serverId:"upsy",nested:{app,appName:app,via:"app_call"},server:{id:"upsy"},serverName:app,description:"",destructive:false,scope:"read",id:tool});
-const tools=[C("phone_status"),C("get_tree"),C("screenshot"),C("click"),C("pc_status","pc"),C("pc_screenshot","pc")];
+const tools=[C("phone_status"),C("phone_get_tree"),C("phone_screenshot"),C("phone_notifications"),C("click"),C("pc_status","pc"),C("pc_screenshot","pc")];
 assert.equal(isObserveTool("get_tree"),true); assert.equal(isObserveTool("click"),false);
-assert.deepEqual(selectObserveBatch(tools[0],tools).map(x=>x.tool),["phone_status","get_tree","screenshot"]);
-assert.deepEqual(selectObserveBatch(tools[4],tools).map(x=>x.tool),["pc_status","pc_screenshot"]);
+assert.deepEqual(selectObserveBatch(tools[0],tools).map(x=>x.tool),["phone_status","phone_get_tree","phone_screenshot","phone_notifications"]);
+assert.deepEqual(selectObserveBatch(tools[5],tools).map(x=>x.tool),["pc_status","pc_screenshot"]);
 assert.equal(observeHash("a"),observeHash("a")); assert.notEqual(observeHash("a"),observeHash("b"));
 assert.deepEqual(screenshotArgs({properties:{maxWidth:{}}},false),{maxWidth:1024});
 assert.deepEqual(screenshotArgs({properties:{width:{}}},true),{width:1280});
