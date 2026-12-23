@@ -25,6 +25,7 @@
 // Secrets/private endpoints are stripped here even if a record or
 // message somehow contains one — models never see them.
 import { forgottenTokenHashes, stemWord } from "./_memory-policy.js";
+import { recallFacts } from "./_hindsight-recall.js";
 
 export type ContextLane = "live" | "text" | "decision" | "background";
 
@@ -198,6 +199,9 @@ export function selectMemoriesDetailed(
     for (const d of docs) if (d.set.has(w)) df += 1;
     idf.set(w, Math.log(1 + (visible.length - df + 0.5) / (df + 0.5)));
   }
+  const recall = recallFacts(visible, query, { now, limit: visible.length });
+  const rrfById = new Map(recall.map((h) => [h.record.id, h.rrf]));
+  const entityHit = new Set(recall.filter((h) => h.arms.entity > 0).map((h) => h.record.id));
   const scored = visible.map((r, i) => {
     const doc = docs[i];
     let bm25 = 0;
@@ -207,9 +211,11 @@ export function selectMemoriesDetailed(
     }
     const ageDays = Math.max(0, (now - (r.updatedAt ?? r.createdAt ?? now)) / 86_400_000);
     const recency = 1 / (1 + ageDays / 30);
-    const score = bm25 * 2 + (KIND_WEIGHT[r.kind] ?? 0.8)
-      + (r.importance ?? 0.5) * 1.2 + (r.confidence ?? 0.8) * 0.5 + recency * 0.5;
-    return { r, score, bm25, sig: null as Set<string> | null };
+    // Hindsight slice: 4-arm RRF (lexical/entity/temporal/core)
+    // ordering; bm25 kept for the relevance gate below.
+    const score = (rrfById.get(r.id) ?? 0) * 100 + bm25
+      + (r.confidence ?? 0.8) * 0.1 + recency * 0.1;
+    return { r, score, bm25: bm25 + (entityHit.has(r.id) ? 1 : 0), sig: null as Set<string> | null };
   }).sort((a, b) => b.score - a.score
     || (b.r.updatedAt ?? 0) - (a.r.updatedAt ?? 0) || a.r.id.localeCompare(b.r.id));
 
