@@ -410,7 +410,7 @@ export default function App() {
   const [syncCodeInput, setSyncCodeInput] = useState("");
   const [github, setGithub] = useState<{
     configured: boolean;
-    user: { login: string; name: string; avatar: string } | null;
+    user: { login: string; name: string; avatar: string; email?: string } | null;
     owner?: boolean;
     deployOwn?: string;
     entryUrl?: string;
@@ -3501,15 +3501,30 @@ export default function App() {
     setStatus("Chat deleted.");
   };
 
-  // Cloudflare/Google avatar, cloud-saved; initials fallback.
-  const avatarUrl = (() => {
+  // Full avatar image, never just initials: provider/GitHub/Gravatar
+  // resolved server-side; if that misses, try GitHub candidates directly
+  // (email local-part, then name slug — Cloudflare email often differs
+  // from the GitHub login) as <img> before initials. onError advances.
+  const [avatarTry, setAvatarTry] = useState(0);
+  const avatarCandidates = (() => {
+    const out: string[] = [];
+    const push = (v: string) => { if (v && !out.includes(v)) out.push(v); };
     try {
       const u = new URL(github?.user?.avatar || cloudAvatar || "");
-      if (u.protocol !== "https:" || !["lh3.googleusercontent.com","avatars.githubusercontent.com","www.gravatar.com","secure.gravatar.com"].includes(u.hostname)) return "";
-      if (u.hostname === "avatars.githubusercontent.com") u.searchParams.set("s", "64");
-      return u.toString();
-    } catch { return ""; }
+      if (u.protocol === "https:" && ["lh3.googleusercontent.com","avatars.githubusercontent.com","www.gravatar.com","secure.gravatar.com"].includes(u.hostname)) {
+        if (u.hostname === "avatars.githubusercontent.com" || u.hostname.includes("gravatar.com")) u.searchParams.set("s", "256");
+        push(u.toString());
+      }
+    } catch { /* candidates below */ }
+    const email = (github?.user?.email || github?.user?.login || "").trim().toLowerCase();
+    const clean = (v: string) => v.toLowerCase().replace(/[^a-z0-9-]/g, "");
+    if (email.includes("@")) { const l = clean(email.split("@")[0].replace(/[._+]/g, "")); if (l.length >= 2) push(`https://github.com/${l}.png?size=256`); }
+    const nm = (github?.user?.name || "").trim().toLowerCase();
+    if (nm) { const slug = clean(nm.replace(/[^a-z0-9]/g, "")); if (slug.length >= 2) push(`https://github.com/${slug}.png?size=256`); }
+    return out;
   })();
+  const avatarUrl = avatarCandidates[Math.min(avatarTry, Math.max(avatarCandidates.length - 1, 0))] ?? "";
+  const avatarFailed = avatarTry >= avatarCandidates.length;
   const avatarInitials = (github?.user?.name || github?.user?.login || "S").trim().split(/\s+/).slice(0,2).map((w) => w[0]?.toUpperCase()).join("") || "✦";
   const showInstallNav = !installed && (Boolean(installEvent) || isIos());
   const isSettings = route.page === "settings";
@@ -4582,7 +4597,7 @@ export default function App() {
             {github?.user ? (
               <>
                 <span className="account-avatar" aria-hidden="true">
-                  {avatarUrl ? <img src={avatarUrl} alt="" width={20} height={20} referrerPolicy="no-referrer" /> : <span className="avatar-initials">{avatarInitials}</span>}
+                  {avatarUrl && !avatarFailed ? <img src={avatarUrl} alt="" width={20} height={20} referrerPolicy="no-referrer" onError={() => setAvatarTry((t) => t + 1)} /> : <span className="avatar-initials">{avatarInitials}</span>}
                 </span>
                 <span className="rail-account-label">{github.user.name || github.user.login}</span>
               </>
@@ -6094,7 +6109,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           <>
                             <div className="account-profile">
                               <span className="account-profile-avatar" aria-hidden="true">
-                                  {avatarUrl ? <img src={avatarUrl} alt="" width={44} height={44} referrerPolicy="no-referrer" /> : <span className="avatar-initials avatar-initials-lg">{avatarInitials}</span>}
+                                  {avatarUrl && !avatarFailed ? <img src={avatarUrl} alt="" width={44} height={44} referrerPolicy="no-referrer" onError={() => setAvatarTry((t) => t + 1)} /> : <span className="avatar-initials avatar-initials-lg">{avatarInitials}</span>}
                                 </span>
                               <div className="account-profile-meta">
                                 <strong className="account-profile-name">{github.user.name || github.user.login}</strong>

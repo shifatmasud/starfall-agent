@@ -12,6 +12,6 @@ async function handler(req:Request):Promise<Response>{
   }
   const headers:[string,string][]=[["Content-Type","application/json"],["Cache-Control","no-store"]];
   const renewed=owner?await maybeRenewSession(user):null; if(renewed)headers.push(["Set-Cookie",renewed]);
-  return new Response(JSON.stringify({configured:cloudflareConfigured(),provider:"cloudflare",mode,entryUrl:(process.env.STARFALL_ENTRY_URL??"").trim(),releaseVersion:(process.env.STARFALL_RELEASE_VERSION??"").trim(),user:user?{login:user.login,name:user.name||(owner?ownerDisplayName(user):""),avatar:owner?await resolveAvatarUrl(user):user.avatar,email:user.email}:null,owner,deployOwn:"",defaults:{memory:true,scheduling24:true,quietHours:"21:30-06:30"},account}),{headers:headers as unknown as HeadersInit});
+  return new Response(JSON.stringify({configured:cloudflareConfigured(),provider:"cloudflare",mode,entryUrl:(process.env.STARFALL_ENTRY_URL??"").trim(),releaseVersion:(process.env.STARFALL_RELEASE_VERSION??"").trim(),user:user?{login:user.login,name:user.name||(owner?ownerDisplayName(user):""),avatar:owner?await resolveAvatarUrl({...user,name:user.name||ownerDisplayName(user),githubLogin:(process.env.STARFALL_OWNER_GITHUB_LOGIN??'').trim()}):user.avatar,email:user.email}:null,owner,deployOwn:"",defaults:{memory:true,scheduling24:true,quietHours:"21:30-06:30"},account}),{headers:headers as unknown as HeadersInit});
 }
 export const GET=handler;
