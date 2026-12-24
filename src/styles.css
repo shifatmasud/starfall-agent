@@ -333,7 +333,7 @@ button[data-success] svg { flex: none; display: block; }
   overscroll-behavior: contain;
 }
 .rail-chat-group {
-  margin: var(--shade-space-s) 0 var(--shade-space-2xs);
+  margin: var(--shade-space-m) 0 var(--shade-space-2xs);
   padding: 0 var(--shade-space-l);
   font-size: var(--shade-label-s-size);
   line-height: var(--shade-label-s-lh);
@@ -417,7 +417,8 @@ button[data-success] svg { flex: none; display: block; }
 /* Rail group headings = Recents label style (shared selector above),
    same taxonomy as Settings; space + muted type group, no lines. */
 .rail-nav-label {
-  margin-top: var(--shade-space-s);
+  /* Group separation M above vs XS to its first item below. */
+  margin-top: var(--shade-space-m);
 }
 .rail-nav-label:first-child {
   margin-top: 0;
@@ -1461,7 +1462,7 @@ button[data-success] svg { flex: none; display: block; }
   gap: var(--shade-space-xl);
   width: 100%;
   min-height: var(--shade-height-xl);
-  padding: var(--shade-space-l) var(--shade-space-m);
+  padding: var(--shade-space-m);
   border: none;
   border-radius: var(--shade-radius-xl);
   background: transparent;
@@ -1569,7 +1570,8 @@ button[data-success] svg { flex: none; display: block; }
 .account-actions {
   display: flex;
   flex-direction: column;
-  gap: var(--shade-space-m);
+  /* Paired actions sit at S, inside the XL group separation. */
+  gap: var(--shade-space-s);
   margin: 0;
 }
 .account-actions.is-signed-out {
@@ -1577,7 +1579,7 @@ button[data-success] svg { flex: none; display: block; }
 }
 .account-actions-pair {
   display: flex;
-  gap: var(--shade-space-m);
+  gap: var(--shade-space-s);
   width: 100%;
 }
 .account-action-btn {
@@ -2072,13 +2074,17 @@ p, .settings-row-helper, .settings-intro, .rail-chats-empty {
 
 /* 0 guest sign-in gate: one quiet choice, Shade tokens only. */
 .auth-gate{min-height:100dvh;display:grid;place-items:center;padding:var(--shade-space-l);background:var(--shade-base-surface-1);color:var(--shade-base-content-1)}
-.auth-gate-card{width:min(100%,var(--layout-card-max));display:flex;flex-direction:column;align-items:center;text-align:center;gap:var(--shade-space-l)}
+.auth-gate-card{width:min(100%,var(--layout-card-max));display:flex;flex-direction:column;align-items:center;text-align:center;gap:var(--shade-space-s)}
+/* Title/copy hug at S+XS; the action separates by M more (net 20px). */
+.auth-gate-copy{margin-top:var(--shade-space-xs)}
+.auth-gate-btn{margin-top:var(--shade-space-m)}
+.mcp-consent-actions .auth-gate-btn{margin-top:0}
 .auth-gate-star{width:var(--shade-height-l);height:var(--shade-height-l)}
 .auth-gate-title{margin:0;font-family:var(--shade-font-display);font-size:var(--shade-display-m-size);line-height:var(--shade-display-m-lh);font-weight:var(--shade-display-m-weight);letter-spacing:var(--shade-display-m-ls)}
 .auth-gate-copy{margin:0;color:var(--shade-base-content-2);font-size:var(--shade-body-l-size);line-height:var(--shade-body-l-lh)}
 .auth-gate-btn{width:100%}
 .mcp-consent-title{margin:0;font-size:var(--shade-title-l-size);line-height:var(--shade-title-l-lh);font-weight:var(--shade-title-l-weight);letter-spacing:var(--shade-title-l-ls)}
-.mcp-consent-actions{width:100%;display:flex;flex-direction:column;gap:var(--shade-space-m)}
+.mcp-consent-actions{width:100%;display:flex;flex-direction:column;gap:var(--shade-space-s);margin-top:var(--shade-space-m)}
 .mcp-consent-actions form{width:100%}
 .avatar-initials{display:grid;place-items:center;width:100%;height:100%;font-weight:var(--shade-label-l-weight);color:var(--shade-base-content-1)}
 .avatar-initials-lg{font-size:var(--shade-label-l-size)}

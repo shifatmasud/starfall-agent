@@ -1,0 +1,40 @@
+// Proximity grouping scale (2026-12-24, same ladder as DroidPod/
+// BrowserPod): label->content XS/S, within a group M, between
+// groups/cards XL — Shade Space tokens only. Locks the measured
+// inversions this fixed: heading->row text (24) was tighter than
+// row->row text (32) which nearly matched group separation (48);
+// record cards sat S apart inside L padding; disclosure/subblock
+// spacing double-counted (M + M voids).
+import assert from "node:assert";
+import { readFileSync } from "node:fs";
+
+const settings = readFileSync("src/styles.settings.css", "utf8");
+const styles = readFileSync("src/styles.css", "utf8");
+const rule = (css, sel) => {
+  const m = css.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*\\{([^}]*)\\}"));
+  assert.ok(m, `missing rule ${sel}`);
+  return m[1];
+};
+
+// Between groups/cards = XL; heading hugs rows at XS.
+assert.match(rule(settings, ".settings-groups,\n.settings-detail-stack"), /gap: var\(--shade-space-xl\)/);
+assert.match(rule(settings, ".settings-group"), /gap: var\(--shade-space-xs\)/);
+// Row vertical inset M: row text 24px apart, inside group separation.
+assert.match(settings, /\.settings-row-btn,\n\.settings-choice-row,\n\.settings-disclosure-trigger \{[^}]*padding: var\(--shade-space-m\);/s);
+// Card title/helper hug at S; actions separate by XS more (net M).
+assert.match(settings, /\.settings-card \{[^}]*gap: var\(--shade-space-s\);/s);
+assert.match(rule(settings, ".settings-card-actions"), /margin-top: var\(--shade-space-xs\)/);
+// No double-counted void after a disclosure header or into a subblock.
+assert.match(rule(settings, ".settings-disclosure-body"), /padding: var\(--shade-space-xs\) 0 0/);
+assert.match(rule(settings, ".settings-subblock"), /padding-top: var\(--shade-space-s\)/);
+// Record cards: XL between cards, never tighter than card padding.
+assert.match(settings, /\.settings-record-item \+ \.settings-record-item \{ margin-top: var\(--shade-space-xl\); \}/);
+// AI selector rows separate at L, label->control stays XS.
+assert.match(settings, /\.ai-settings \{[^}]*gap: var\(--shade-space-l\)/);
+// Rail group labels: M above, XS to first item.
+assert.match(styles, /\n\.rail-nav-label \{[^}]*margin-top: var\(--shade-space-m\);/s);
+// Paired actions at S, inside the XL group separation.
+assert.match(rule(styles, ".account-actions"), /gap: var\(--shade-space-s\)/);
+assert.match(rule(styles, ".account-actions-pair"), /gap: var\(--shade-space-s\)/);
+
+console.log("proximity scale ok");

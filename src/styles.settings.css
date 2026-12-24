@@ -3,6 +3,11 @@
    - Ultra peaceful quiet UI (Shifat 2026-12-21): space & contrast are the
      layout tools. No container colors, no borders, no dividers/lines here;
      grouping is generous spacing + type contrast, hover/focus give feedback.
+   Proximity ladder (2026-12-24, same scale as DroidPod/BrowserPod):
+   label->content XS/S, within a group M, between groups/cards XL.
+   Measured before: heading->row text 24 < row->row text 32 ~ group
+   separation 48, so rows read as loose as groups. Now heading->row
+   16, row->row 24, group->group 36 (text level, Space tokens only).
    - Touch targets >= 48px (--shade-space-5xl), high contrast, reduced-motion safe.
    ========================================================================== */
 
@@ -46,7 +51,7 @@
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: var(--shade-space-2xl);
+  gap: var(--shade-space-l);
   padding-bottom: var(--shade-space-2xl);
 }
 
@@ -54,7 +59,8 @@
 .settings-detail-stack {
   display: flex;
   flex-direction: column;
-  gap: var(--shade-space-2xl);
+  /* Between groups/cards = XL, the pod card-gap standard. */
+  gap: var(--shade-space-xl);
 }
 
 .settings-group {
@@ -63,7 +69,9 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--shade-space-s);
+  /* Heading hugs its rows: XS + row inset M = 16px to first label,
+     tighter than the 24px between row text blocks. */
+  gap: var(--shade-space-xs);
 }
 
 .settings-group-heading {
@@ -74,6 +82,11 @@
   font-weight: var(--shade-title-s-weight);
   letter-spacing: var(--shade-title-s-ls);
   color: var(--shade-base-content-1);
+}
+
+.settings-card-helper + .settings-row-list,
+.settings-card-helper + .settings-card {
+  margin-top: var(--shade-space-s);
 }
 
 .settings-row-list {
@@ -91,7 +104,9 @@
 .settings-disclosure-trigger {
   width: 100%;
   min-height: var(--shade-space-6xl);
-  padding: var(--shade-space-l) var(--shade-space-m);
+  /* Vertical inset M: row text blocks sit 24px apart, clearly inside
+     the 36px group separation. Min-height keeps the touch target. */
+  padding: var(--shade-space-m);
   border: none;
   background: transparent;
   color: var(--shade-base-content-1);
@@ -192,7 +207,9 @@
   border: none;
   display: flex;
   flex-direction: column;
-  gap: var(--shade-space-m);
+  /* Title/helper/labels hug at S; actions add XS below (net M), so
+     label->content is tighter than content->action. */
+  gap: var(--shade-space-s);
 }
 
 .settings-disclosure {
@@ -214,7 +231,9 @@
 }
 
 .settings-disclosure-body {
-  padding: var(--shade-space-m) 0 0;
+  /* Trigger inset M + XS = L to first control; no double-counted
+     void after the disclosure header (was M + M). */
+  padding: var(--shade-space-xs) 0 0;
   border: none;
   display: flex;
   flex-direction: column;
@@ -247,6 +266,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--shade-space-s);
+  margin-top: var(--shade-space-xs);
 }
 
 .settings-field-label {
@@ -289,7 +309,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--shade-space-xs);
-  padding-top: var(--shade-space-m);
+  /* Parent gap S + S = L between subgroups (was M + M double count). */
+  padding-top: var(--shade-space-s);
   border: none;
 }
 
@@ -309,7 +330,9 @@
   border-radius: var(--shade-radius-xl);
   box-shadow: var(--shade-border-1px-content2);
 }
-.settings-record-item + .settings-record-item { margin-top: var(--shade-space-s); }
+/* Between record cards = XL (pod card gap); was S, tighter than the
+   card's own L padding, so records read as one blob. */
+.settings-record-item + .settings-record-item { margin-top: var(--shade-space-xl); }
 
 .settings-record-head {
   display: flex;
@@ -423,7 +446,7 @@
    brings input/actions back onto the row-label edge (optical alignment);
    generous bottom space separates it from the next row. */
 .settings-disclosure-body.connector-body {
-  padding: var(--shade-space-xs) var(--shade-space-m) var(--shade-space-xl);
+  padding: var(--shade-space-xs) var(--shade-space-m) var(--shade-space-l);
 }
 .connector-actions > button { flex: 1 1 0; }
 
@@ -470,12 +493,12 @@ textarea.settings-input {
 }
 
 /* Account Preferences: Sound + Theme only (bare minimum). */
-.settings-theme-row{display:flex;align-items:center;justify-content:space-between;gap:var(--shade-space-m);min-height:var(--shade-space-6xl);padding:var(--shade-space-l) var(--shade-space-m)}
+.settings-theme-row{display:flex;align-items:center;justify-content:space-between;gap:var(--shade-space-m);min-height:var(--shade-space-6xl);padding:var(--shade-space-m)}
 .settings-theme-segmented{flex:1;min-width:min(var(--layout-segmented-min),100%);max-width:var(--layout-card-max)}
 @media (max-width:480px){.settings-theme-row{align-items:stretch;flex-direction:column}.settings-theme-segmented{max-width:none}}
 
 /* Essential AI selectors: label left, quiet select right. Tokens only. */
-.ai-settings { display: flex; flex-direction: column; gap: var(--shade-space-m); }
+.ai-settings { display: flex; flex-direction: column; gap: var(--shade-space-l); }
 .ai-setting { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; gap: var(--shade-space-m); }
 .ai-setting > span { font-size: var(--shade-label-l-size); line-height: var(--shade-label-l-lh); font-weight: var(--shade-label-l-weight); color: var(--shade-base-content-2); }
 .ai-setting .shade-select, .ai-setting > div { min-width: 0; }

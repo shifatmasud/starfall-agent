@@ -5022,7 +5022,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             }}
                           />
                         </div>
-                        <div className="settings-input-row" style={{ marginTop: shadeTokens.Space.S }}>
+                        <div className="settings-input-row">
                           <span className="mono" aria-hidden="true">Authorization: Bearer</span>
                           <input
                             type="password"
@@ -5131,7 +5131,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               />
                             </div>
                             {server.serverSide && (
-                              <div className="settings-card-actions" style={{ marginTop: shadeTokens.Space.S }}>
+                              <div className="settings-card-actions">
                                 <Button transition={gentleSpring}
                                   type="button"
                                   variant="destructive"
@@ -5145,7 +5145,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 </Button>
                               </div>
                             )}
-                            <div className="settings-input-row" style={{ marginTop: shadeTokens.Space.S }}>
+                            <div className="settings-input-row">
                               <input
                                 type="text"
                                 className="settings-input"
