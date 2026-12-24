@@ -259,7 +259,7 @@ export function SettingsView({
                     <span className="settings-row-icon"><Plug size={20} weight="bold" aria-hidden="true" /></span>
                     <span className="settings-row-text">
                       <span className="settings-row-label">Connectors</span>
-                      <span className="settings-row-helper">Upsy, pods and links Starfall can use.</span>
+                      <span className="settings-row-helper">Upsy, pods and links.</span>
                     </span>
                   </span>
                   <span className="settings-row-trail">
@@ -371,7 +371,7 @@ export function SettingsView({
                     <span className="settings-row-icon"><UserCircle size={20} weight="bold" aria-hidden="true" /></span>
                     <span className="settings-row-text">
                       <span className="settings-row-label">Account</span>
-                      <span className="settings-row-helper">Profile, theme, sound, backup.</span>
+                      <span className="settings-row-helper">Profile, theme, sound.</span>
                     </span>
                   </span>
                   <span className="settings-row-trail">

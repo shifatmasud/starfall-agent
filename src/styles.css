@@ -417,8 +417,9 @@ button[data-success] svg { flex: none; display: block; }
 /* Rail group headings = Recents label style (shared selector above),
    same taxonomy as Settings; space + muted type group, no lines. */
 .rail-nav-label {
-  /* Group separation M above vs XS to its first item below. */
-  margin-top: var(--shade-space-m);
+  /* Group separation XL above (36px text level) vs 12px to first
+     item below: 3x contrast, same ladder as Settings. */
+  margin-top: var(--shade-space-xl);
 }
 .rail-nav-label:first-child {
   margin-top: 0;

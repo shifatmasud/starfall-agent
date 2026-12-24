@@ -16,9 +16,11 @@ const rule = (css, sel) => {
   return m[1];
 };
 
-// Between groups/cards = XL; heading hugs rows at XS.
-assert.match(rule(settings, ".settings-groups,\n.settings-detail-stack"), /gap: var\(--shade-space-xl\)/);
-assert.match(rule(settings, ".settings-group"), /gap: var\(--shade-space-xs\)/);
+// Ladder 12/24/52 (>=2x each step, agy audit): groups 3XL, detail
+// sections 2XL, heading gap 0 so row inset M alone hugs the label.
+assert.match(rule(settings, ".settings-groups"), /gap: var\(--shade-space-3xl\)/);
+assert.match(rule(settings, ".settings-detail-stack"), /gap: var\(--shade-space-2xl\)/);
+assert.match(rule(settings, ".settings-group"), /gap: 0;/);
 // Row vertical inset M: row text 24px apart, inside group separation.
 assert.match(settings, /\.settings-row-btn,\n\.settings-choice-row,\n\.settings-disclosure-trigger \{[^}]*padding: var\(--shade-space-m\);/s);
 // Card title/helper hug at S; actions separate by XS more (net M).
@@ -31,8 +33,8 @@ assert.match(rule(settings, ".settings-subblock"), /padding-top: var\(--shade-sp
 assert.match(settings, /\.settings-record-item \+ \.settings-record-item \{ margin-top: var\(--shade-space-xl\); \}/);
 // AI selector rows separate at L, label->control stays XS.
 assert.match(settings, /\.ai-settings \{[^}]*gap: var\(--shade-space-l\)/);
-// Rail group labels: M above, XS to first item.
-assert.match(styles, /\n\.rail-nav-label \{[^}]*margin-top: var\(--shade-space-m\);/s);
+// Rail group labels: XL above, 12px text-level to first item.
+assert.match(styles, /\n\.rail-nav-label \{[^}]*margin-top: var\(--shade-space-xl\);/s);
 // Paired actions at S, inside the XL group separation.
 assert.match(rule(styles, ".account-actions"), /gap: var\(--shade-space-s\)/);
 assert.match(rule(styles, ".account-actions-pair"), /gap: var\(--shade-space-s\)/);
