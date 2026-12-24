@@ -3,13 +3,29 @@
  * 2026-12-21); markup, classes and motion identical.
  * AccordionBody: height only, fully opaque (blur/fade = page transition only).
  */
-import { useState, type ReactNode } from "react";
+import { forwardRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import Accordion from "./core/Accordion";
 import Toggle from "./core/Toggle";
 import StateLayer from "./core/sub-components/StateLayer";
 import { useTheme } from "./core/sub-components/theme-shim";
 import { shadeTokens } from "../theme";
+
+
+/** Row/disclosure trigger — the one reusable raw-button primitive
+ * (design-system lint, Shifat 2026-12-24). Full-width list rows and
+ * disclosure headers are not Shade pill Buttons: they carry their own
+ * token-styled classes (.settings-row-btn, .rail-chat-open, ...) and
+ * the shared HoverPillRows StateLayer, so wrapping them in core Button
+ * would add pill fill/padding/sound and degrade the row. This primitive
+ * renders the identical <button> DOM; pill actions still use core
+ * Button. check-tokens.mjs fails any raw <button> outside core/** and
+ * this definition, so new rows reuse this instead of hand-rolling. */
+export const RowButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(
+  function RowButton({ type = "button", ...rest }, ref) {
+    return <button ref={ref} type={type} {...rest} />;
+  },
+);
 
 /** Exact Button StateLayer for hover surfaces that are not Shade Buttons
  *  (disclosure triggers): Content 1 at Opacity.Hover, 300ms grow/shrink

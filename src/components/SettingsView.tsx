@@ -12,6 +12,7 @@ import { Link as LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { Plug } from "@phosphor-icons/react/dist/csr/Plug";
 import { UserCircle } from "@phosphor-icons/react/dist/csr/UserCircle";
 import { Button } from "./core/Button";
+import { RowButton } from "./primitives";
 import { gentleSpring } from "../motion";
 import { McpIcon } from "./McpIcon";
 import { HoverLayerGroup, HoverPillRows } from "./core/HoverPillRows";
@@ -247,7 +248,7 @@ export function SettingsView({
             <h3 id="sg-connections" className="settings-group-heading">Connections</h3>
             <HoverPillRows as="ul" scrubBlocksScroll className="settings-row-list">
               <motion.li layout="position" className="settings-row-item">
-                <button
+                <RowButton
                   ref={(el) => { rowRefs.current.connectors = el; }}
                   type="button"
                   data-hover-row className="settings-row-btn"
@@ -264,10 +265,10 @@ export function SettingsView({
                     <span className="settings-row-meta">{summaries.connectors}</span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </span>
-                </button>
+                </RowButton>
               </motion.li>
               <motion.li layout="position" className="settings-row-item">
-                <button
+                <RowButton
                   ref={(el) => { rowRefs.current.mcp = el; }}
                   type="button"
                   data-hover-row className="settings-row-btn"
@@ -284,7 +285,7 @@ export function SettingsView({
                     <span className="settings-row-meta">Guide</span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </span>
-                </button>
+                </RowButton>
               </motion.li>
             </HoverPillRows>
           </motion.section>
@@ -293,7 +294,7 @@ export function SettingsView({
             <h3 id="sg-preferences" className="settings-group-heading">Preferences</h3>
             <HoverPillRows as="ul" scrubBlocksScroll className="settings-row-list">
               <motion.li layout="position" className="settings-row-item">
-                <button
+                <RowButton
                   ref={(el) => { rowRefs.current.memory = el; }}
                   type="button"
                   data-hover-row className="settings-row-btn"
@@ -310,10 +311,10 @@ export function SettingsView({
                     <span className="settings-row-meta">{summaries.memory}</span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </span>
-                </button>
+                </RowButton>
               </motion.li>
               <motion.li layout="position" className="settings-row-item">
-                <button
+                <RowButton
                   ref={(el) => { rowRefs.current.schedules = el; }}
                   type="button"
                   data-hover-row className="settings-row-btn"
@@ -330,7 +331,7 @@ export function SettingsView({
                     <span className="settings-row-meta">{summaries.schedules}</span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </span>
-                </button>
+                </RowButton>
               </motion.li>
             </HoverPillRows>
           </motion.section>
@@ -339,7 +340,7 @@ export function SettingsView({
             <h3 id="sg-account" className="settings-group-heading">Account & App</h3>
             <HoverPillRows as="ul" scrubBlocksScroll className="settings-row-list">
               <motion.li layout="position" className="settings-row-item">
-                <button
+                <RowButton
                   ref={(el) => { rowRefs.current.key = el; }}
                   type="button"
                   data-hover-row className="settings-row-btn"
@@ -356,10 +357,10 @@ export function SettingsView({
                     <span className="settings-row-meta">{summaries.key}</span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </span>
-                </button>
+                </RowButton>
               </motion.li>
               <motion.li layout="position" className="settings-row-item">
-                <button
+                <RowButton
                   ref={(el) => { rowRefs.current.account = el; }}
                   type="button"
                   data-hover-row className="settings-row-btn"
@@ -376,11 +377,11 @@ export function SettingsView({
                     <span className="settings-row-meta">{summaries.account}</span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </span>
-                </button>
+                </RowButton>
               </motion.li>
               {summaries.showInstall && (
                 <motion.li layout="position" className="settings-row-item">
-                  <button
+                  <RowButton
                     ref={(el) => { rowRefs.current.install = el; }}
                     type="button"
                     data-hover-row className="settings-row-btn"
@@ -396,7 +397,7 @@ export function SettingsView({
                     <span className="settings-row-trail">
                       <CaretRight size={16} weight="bold" aria-hidden="true" />
                     </span>
-                  </button>
+                  </RowButton>
                 </motion.li>
               )}
             </HoverPillRows>

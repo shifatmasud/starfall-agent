@@ -144,7 +144,7 @@ import { parseRoute, routeHash, routesEqual, type Route, type SettingsSection } 
 import { mapPool } from "./pool";
 import { validateCustomHeaders } from "./mcp-headers";
 import { needsServerAuth, plainRouteLabel, plainScopeLabel, plainServerStatus } from "./labels";
-import { AccordionBody, HoverState, LabelSlot, MoreDisclosure, SwitchRow } from "./components/primitives";
+import { AccordionBody, HoverState, LabelSlot, MoreDisclosure, RowButton, SwitchRow } from "./components/primitives";
 import { canUseViewTransition, isReducedMotion } from "./route-motion";
 import { STORAGE_KEYS } from "./storage-keys";
 import { stampLocalPrefs, readLocalPrefs, type CloudPrefs } from "./cloud-prefs";
@@ -4414,7 +4414,7 @@ export default function App() {
                       </div>
                     ) : (
                       <div data-hover-row className={`rail-chat-row ${isActive ? "is-active" : ""}`}>
-                        <button
+                        <RowButton
                           type="button"
                           className="rail-chat-open"
                           aria-current={isActive ? "page" : undefined}
@@ -4422,8 +4422,8 @@ export default function App() {
                           onClick={() => openChat(chat.id)}
                         >
                           {chat.title}
-                        </button>
-                        <button
+                        </RowButton>
+                        <RowButton
                           type="button"
                           className="rail-chat-delete"
                           aria-label={`Delete chat: ${chat.title}`}
@@ -4431,7 +4431,7 @@ export default function App() {
                           onClick={() => setConfirmDeleteChatId(chat.id)}
                         >
                           <Trash size={15} weight="regular" aria-hidden="true" />
-                        </button>
+                        </RowButton>
                       </div>
                     )}
                   </div>
@@ -4780,8 +4780,6 @@ export default function App() {
                         display: "inline-flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        width: 20,
-                        height: 20,
                         flex: "none",
                         pointerEvents: "none",
                       }}
@@ -4942,7 +4940,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                       : "";
                 return (
                   <li className="settings-row-item" key={server.id}>
-                    <button
+                    <RowButton
                       type="button"
                       data-hover-row className="settings-row-btn"
                       aria-expanded={isExpanded}
@@ -4970,7 +4968,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           className={`settings-chevron ${isExpanded ? "is-open" : ""}`}
                         />
                       </span>
-                    </button>
+                    </RowButton>
                     <AccordionBody open={isExpanded} className="settings-disclosure-body connector-body">
                         {showNote && <p className="settings-card-helper">{server.note}</p>}
                         <p className="settings-card-helper">{cloudLabel(server)}</p>
@@ -5197,7 +5195,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                         <div className="settings-group">
                           <HoverPillRows as="ul" className="settings-row-list" pillRadius={`${shadeTokens.Radius.L}px`}>
                             <li className="settings-row-item">
-                              <button
+                              <RowButton
                                 type="button"
                                 data-hover-row className="settings-row-btn"
                                 onClick={() => navigate({ page: "settings", section: "upsy" })}
@@ -5214,7 +5212,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   </span>
                                   <CaretRight size={16} aria-hidden="true" />
                                 </span>
-                              </button>
+                              </RowButton>
                             </li>
                             {primaryServers.map(renderConnectorItem)}
                           </HoverPillRows>
@@ -5238,7 +5236,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                         </motion.section>
 
                         <motion.section layout="position" className="settings-card settings-disclosure" data-layout="position">
-                          <button
+                          <RowButton
                             type="button"
                             data-hover-row className="settings-disclosure-trigger"
                             aria-expanded={moreConnectorsOpen}
@@ -5253,7 +5251,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               aria-hidden="true"
                               className={`settings-chevron ${moreConnectorsOpen ? "is-open" : ""}`}
                             />
-                          </button>
+                          </RowButton>
                           <AccordionBody open={moreConnectorsOpen}>
                               {builderServers.length > 0 && (
                                 <HoverPillRows as="ul" className="settings-row-list" pillRadius={`${shadeTokens.Radius.L}px`}>
@@ -5359,7 +5357,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                       <div className="settings-detail-stack">
                                                 {!memory ? <p className="hint">Loading memory…</p> : (
                           <><motion.section layout="position" className="settings-card settings-disclosure" data-layout="position">
-                              <button
+                              <RowButton
                                 type="button"
                                 data-hover-row className="settings-disclosure-trigger"
                                 aria-expanded={addMemoryOpen}
@@ -5375,7 +5373,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   aria-hidden="true"
                                   className={`settings-chevron ${addMemoryOpen ? "is-open" : ""}`}
                                 />
-                              </button>
+                              </RowButton>
                               <AccordionBody open={addMemoryOpen}>
                                   <div className="field-row">
                                     <ShadeSelect className="shade-select" ariaLabel="Memory kind" value={newMemKind} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}

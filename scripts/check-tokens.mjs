@@ -1,13 +1,30 @@
-// Token guard (hardcoded purge, Shifat 2026-12-23): design values live
-// in src/theme.ts (+ motion.ts springs). Fails on hardcoded hex/rgb/hsl
-// colors, px literals, cubic-bezier eases, or plain CSS borders in src/.
+// Design-system lint (hardcoded purge Shifat 2026-12-23; extended
+// 2026-12-24): Shade-DS values live in src/theme.ts (+ motion.ts
+// springs) and UI is built from Shade-DS components. Fails CI
+// (`npm run check`, part of `npm run verify`) on, outside token/theme
+// files:
+// - hardcoded colors: hex, rgb()/hsl(), CSS named colors
+// - hardcoded spacing/size: px and rem literals, numeric JSX style
+//   spacing/size/fontSize/borderRadius values (zero is not a value;
+//   em stays allowed — it scales with the type token, e.g. logo lockup)
+// - plain CSS borders in any form (border, border-top, borderWidth,
+//   borderColor, outline, ...): use getBorder1px/getOutline2px
+//   (border:none / outline:none resets and var(--shade-*) allowed)
+// - hardcoded eases/durations: cubic-bezier, CSS ms/s, numeric
+//   motion duration outside motion.ts
+// - hardcoded font-family literals
+// - raw <button>/<select> outside core/**: pill actions use core
+//   Button, row/disclosure triggers use primitives RowButton
 // Documented exemptions, each with a reason that cannot be tokenized:
 // - src/theme.ts + theme-shim: the token source itself.
-// - src/components/core/**: exact Shade-DS clones; upstream px values are
-//   the component spec (colors still checked).
-// - src/components/PageRipple.tsx: exact reference-effect parameters.
+// - src/motion.ts: spring/ease token source (duration rule only).
+// - src/components/core/**: exact Shade-DS clones; upstream px/border
+//   values are the component spec (colors still checked).
+// - src/components/PageRipple.tsx: exact reference-effect parameters
+//   (px rule only, as before).
+// - src/components/primitives.tsx: RowButton is the one reusable
+//   raw-button primitive (raw-button rule only).
 // - @media / matchMedia breakpoints: CSS cannot use var() there.
-// - 0px: zero is not a design value. border:none resets allowed.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -16,6 +33,11 @@ const COLOR_ALLOW = new Set([
   "src/components/core/sub-components/theme-shim.ts",
 ]);
 const PX_ALLOW = new Set([...COLOR_ALLOW, "src/components/PageRipple.tsx"]);
+const RAW_BUTTON_ALLOW = new Set(["src/components/primitives.tsx"]);
+const NAMED_COLORS =
+  "black|white|red|green|blue|yellow|orange|purple|pink|brown|gray|grey|cyan|magenta|lime|olive|maroon|navy|teal|aqua|fuchsia|silver|gold|beige|ivory|coral|salmon|khaki|lavender|violet|indigo|crimson|tomato|turquoise|plum|orchid|slateblue|darkgray|darkgrey|lightgray|lightgrey|dimgray|dimgrey|hotpink|deeppink|skyblue|steelblue|seagreen|forestgreen|royalblue|midnightblue|rebeccapurple";
+const SPACING_PROPS =
+  "padding|paddingTop|paddingBottom|paddingLeft|paddingRight|paddingInline|paddingBlock|margin|marginTop|marginBottom|marginLeft|marginRight|marginInline|marginBlock|gap|rowGap|columnGap|fontSize|borderRadius|borderTopLeftRadius|borderTopRightRadius|borderBottomLeftRadius|borderBottomRightRadius|width|height|minWidth|minHeight|maxWidth|maxHeight|top|left|right|bottom|inset";
 const walk = (d) =>
   readdirSync(d).flatMap((f) => {
     const p = join(d, f);
@@ -29,6 +51,7 @@ const fail = (file, i, what, line) => {
 };
 for (const file of walk("src")) {
   if (!/\.(ts|tsx|css)$/.test(file)) continue;
+  const inCore = file.startsWith("src/components/core/");
   const text = readFileSync(file, "utf8");
   let inBlockComment = false;
   for (const [i, raw] of text.split("\n").entries()) {
@@ -45,24 +68,84 @@ for (const file of walk("src")) {
       if (/\b(?:rgb|rgba|hsl|hsla)\(\s*\d/.test(line)) {
         fail(file, i, "hardcoded rgb/hsl — use a Shade-DS token", line);
       }
+      // Named colors as a whole declaration value (transparent,
+      // currentColor, inherit, var(--*) stay allowed).
+      if (
+        new RegExp(
+          `\\b(?:color|background|backgroundColor|fill|stroke|borderColor)\\s*:\\s*["']?(?:${NAMED_COLORS})["']?\\s*[,;}]`,
+          "i",
+        ).test(line)
+      ) {
+        fail(file, i, "hardcoded named color — use a Shade-DS token", line);
+      }
     }
     const pxExempt =
-      PX_ALLOW.has(file) ||
-      file.startsWith("src/components/core/") ||
-      /@media|matchMedia/.test(line);
+      PX_ALLOW.has(file) || inCore || /@media|matchMedia/.test(line);
     if (!pxExempt) {
       const stripped = line.replace(/var\(--[\w-]+\)/g, "");
       const px = stripped.match(/\b(\d+(?:\.\d+)?)px\b/g) ?? [];
       if (px.some((v) => Number.parseFloat(v) !== 0)) {
         fail(file, i, "hardcoded px — use a Shade-DS/layout token", line);
       }
+      if (/\b\d+(?:\.\d+)?rem\b/.test(stripped)) {
+        fail(file, i, "hardcoded rem — use a Shade-DS/layout token", line);
+      }
+      // Numeric JSX style spacing/size (React turns these into px).
+      // CSS needs a unit, so px/rem above cover it; %/em/dvh are
+      // relative layout, not hardcoded design values.
+      const num = file.endsWith(".css") ? null : line.match(
+        new RegExp(`\\b(?:${SPACING_PROPS})\\s*:\\s*(-?\\d+(?:\\.\\d+)?)\\b`),
+      );
+      if (num && Number.parseFloat(num[1]) !== 0) {
+        fail(file, i, "hardcoded numeric spacing/size — use a Shade-DS token", line);
+      }
     }
     if (file.endsWith(".css") && /cubic-bezier\(/.test(line)) {
       fail(file, i, "hardcoded ease — use var(--ease-*) token", line);
     }
-    const borderVal = COLOR_ALLOW.has(file) ? null : line.match(/^\s*border\s*:\s*["']?([a-z]+)/)?.[1];
-    if (borderVal && borderVal !== "none") {
-      fail(file, i, "plain CSS border — use getBorder1px technique", line);
+    if (
+      file.endsWith(".css") &&
+      /\b(?:transition|animation)(?:-[\w-]+)?\s*:[^;]*\b\d+(?:\.\d+)?(?:ms|s)\b/.test(line)
+    ) {
+      fail(file, i, "hardcoded duration — use var(--shade-time-*) token", line);
+    }
+    if (
+      !inCore &&
+      file !== "src/motion.ts" &&
+      !COLOR_ALLOW.has(file) &&
+      /\bduration\s*:\s*(\d+(?:\.\d+)?)\b/.test(line) &&
+      Number.parseFloat(line.match(/\bduration\s*:\s*(\d+(?:\.\d+)?)\b/)[1]) !== 0
+    ) {
+      fail(file, i, "hardcoded duration — use a motion.ts token", line);
+    }
+    if (
+      !inCore &&
+      !COLOR_ALLOW.has(file) &&
+      /\bfont-?[Ff]amily\s*:\s*["']?(?!var\(|inherit\b)[A-Za-z]/.test(line)
+    ) {
+      fail(file, i, "hardcoded font-family — use a Shade-DS font token", line);
+    }
+    // Plain borders/outlines in any form, anywhere on the line.
+    // border-radius / borderRadius and none/var resets stay allowed.
+    if (!inCore && !COLOR_ALLOW.has(file)) {
+      const borderDecl = line.match(
+        /\b(border(?:-(?:top|bottom|left|right|width|style|color|inline|block)(?:-(?:width|style|color))?)?|border(?:Top|Bottom|Left|Right|Width|Style|Color|Inline|Block)(?:Width|Style|Color)?|outline(?:-(?:width|style|color|offset))?|outline(?:Width|Style|Color|Offset)?)\s*:\s*["']?([^"',;}]+)/,
+      );
+      if (borderDecl) {
+        const value = borderDecl[2].trim();
+        if (value !== "none" && !value.startsWith("var(--")) {
+          fail(file, i, "plain CSS border/outline — use getBorder1px/getOutline2px technique", line);
+        }
+      }
+    }
+    // Raw interactive elements: reuse Shade-DS components.
+    if (
+      file.endsWith(".tsx") &&
+      !inCore &&
+      !RAW_BUTTON_ALLOW.has(file) &&
+      /<(button|select)\b/.test(line)
+    ) {
+      fail(file, i, "raw <button>/<select> — use core Button/Select or primitives RowButton", line);
     }
   }
 }
@@ -70,4 +153,4 @@ if (bad) {
   console.error(`check-tokens: ${bad} violation(s)`);
   process.exit(1);
 }
-console.log("check-tokens: clean (no hardcoded color/px/ease outside token source)");
+console.log("check-tokens: clean (design-system lint: no hardcoded color/spacing/border/ease/font, no raw button/select outside token source + core)");
