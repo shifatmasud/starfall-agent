@@ -34,8 +34,13 @@ assert.match(rule(settings, ".settings-subblock"), /padding-top: var\(--shade-sp
 assert.match(settings, /\.settings-record-item \+ \.settings-record-item \{ margin-top: var\(--shade-space-xl\); \}/);
 // AI selector rows separate at L, label->control stays XS.
 assert.match(settings, /\.ai-settings \{[^}]*gap: var\(--shade-space-l\)/);
-// Rail group labels: XL above, 12px text-level to first item.
-assert.match(styles, /\n\.rail-nav-label \{[^}]*margin-top: var\(--shade-space-xl\);/s);
+// Sidebar same 24/24/52 ladder: label 3XL above / M below, no flex
+// gap in nav or chat list (row inset M + M = 24 item->item text).
+assert.match(styles, /\n\.rail-nav-label \{[^}]*margin-top: var\(--shade-space-3xl\);[^}]*margin-bottom: var\(--shade-space-m\);/s);
+assert.doesNotMatch(rule(styles, ".rail-nav"), /gap:/);
+assert.doesNotMatch(rule(styles, ".rail-chat-list"), /gap:/);
+assert.match(rule(styles, ".rail-chat-group"), /margin: var\(--shade-space-3xl\) 0 var\(--shade-space-m\)/);
+assert.match(rule(styles, ".rail-chats-label"), /margin-top: var\(--shade-space-m\);[^}]*margin-bottom: var\(--shade-space-m\)/s);
 // Paired actions at S, inside the XL group separation.
 assert.match(rule(styles, ".account-actions"), /gap: var\(--shade-space-s\)/);
 assert.match(rule(styles, ".account-actions-pair"), /gap: var\(--shade-space-s\)/);

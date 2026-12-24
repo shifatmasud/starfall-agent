@@ -281,7 +281,6 @@ button[data-success] svg { flex: none; display: block; }
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: var(--shade-space-xs);
   min-height: 0;
 }
 .rail-search {
@@ -315,6 +314,12 @@ button[data-success] svg { flex: none; display: block; }
   letter-spacing: var(--shade-label-s-ls);
   color: var(--shade-base-content-muted);
 }
+/* Recents label spacing lives on the label (M above search, M to
+   content) so the ladder is measured once, never double-counted. */
+.rail-chats-label {
+  margin-top: var(--shade-space-m);
+  margin-bottom: var(--shade-space-m);
+}
 .rail-chats-empty {
   margin: 0;
   padding: 0 var(--shade-space-l);
@@ -327,18 +332,24 @@ button[data-success] svg { flex: none; display: block; }
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--shade-space-2xs);
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
 }
+/* Same 24/24/52 optical ladder as Settings (Shifat 2026-12-24):
+   group label -> row text M + row inset M = 24, row -> row text
+   inset M + M = 24 (no flex gap), row -> next group label text
+   inset M + 3XL = 52. First group hugs under Recents label. */
 .rail-chat-group {
-  margin: var(--shade-space-m) 0 var(--shade-space-2xs);
+  margin: var(--shade-space-3xl) 0 var(--shade-space-m);
   padding: 0 var(--shade-space-l);
   font-size: var(--shade-label-s-size);
   line-height: var(--shade-label-s-lh);
   font-weight: var(--shade-label-s-weight);
   color: var(--shade-base-content-muted);
+}
+.rail-chat-list > :first-child .rail-chat-group {
+  margin-top: 0;
 }
 .rail-chat-row {
   display: flex;
@@ -412,14 +423,17 @@ button[data-success] svg { flex: none; display: block; }
 .rail-nav {
   display: flex;
   flex-direction: column;
-  gap: var(--shade-space-xs);
 }
 /* Rail group headings = Recents label style (shared selector above),
-   same taxonomy as Settings; space + muted type group, no lines. */
+   same taxonomy as Settings; space + muted type group, no lines.
+   Same 24/24/52 optical ladder as Settings (Shifat 2026-12-24,
+   sidebar was forgotten): label -> first item text M + row inset
+   M = 24, item -> item text inset M + M = 24 (no flex gap, the
+   44px row already carries the rhythm), item -> next label text
+   inset M + 3XL = 52. Setup->AI key now equals AI key->Account. */
 .rail-nav-label {
-  /* Group separation XL above (36px text level) vs 12px to first
-     item below: 3x contrast, same ladder as Settings. */
-  margin-top: var(--shade-space-xl);
+  margin-top: var(--shade-space-3xl);
+  margin-bottom: var(--shade-space-m);
 }
 .rail-nav-label:first-child {
   margin-top: 0;
