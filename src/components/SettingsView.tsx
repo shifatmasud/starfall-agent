@@ -17,6 +17,7 @@ import { gentleSpring } from "../motion";
 import { McpIcon } from "./McpIcon";
 import { HoverLayerGroup, HoverPillRows } from "./core/HoverPillRows";
 import { shadeTokens } from "../theme";
+import { SETTINGS_GROUPS } from "../route";
 
 export type SettingsDetailId =
   | "upsy"
@@ -245,7 +246,7 @@ export function SettingsView({
       {detail === null ? (
         <HoverLayerGroup className="settings-groups settings-scroll">
           <motion.section layout="position" className="settings-group" aria-labelledby="sg-connections">
-            <h3 id="sg-connections" className="settings-group-heading">Connections</h3>
+            <h3 id="sg-connections" className="settings-group-heading">{SETTINGS_GROUPS[0].label}</h3>
             <HoverPillRows as="ul" scrubBlocksScroll className="settings-row-list">
               <motion.li layout="position" className="settings-row-item">
                 <RowButton
@@ -258,7 +259,7 @@ export function SettingsView({
                     <span className="settings-row-icon"><Plug size={20} weight="bold" aria-hidden="true" /></span>
                     <span className="settings-row-text">
                       <span className="settings-row-label">Connectors</span>
-                      <span className="settings-row-helper">Upsy, pods and custom links.</span>
+                      <span className="settings-row-helper">Upsy, pods and links Starfall can use.</span>
                     </span>
                   </span>
                   <span className="settings-row-trail">
@@ -290,8 +291,8 @@ export function SettingsView({
             </HoverPillRows>
           </motion.section>
 
-          <motion.section layout="position" className="settings-group" aria-labelledby="sg-preferences">
-            <h3 id="sg-preferences" className="settings-group-heading">Preferences</h3>
+          <motion.section layout="position" className="settings-group" aria-labelledby="sg-remember">
+            <h3 id="sg-remember" className="settings-group-heading">{SETTINGS_GROUPS[1].label}</h3>
             <HoverPillRows as="ul" scrubBlocksScroll className="settings-row-list">
               <motion.li layout="position" className="settings-row-item">
                 <RowButton
@@ -304,7 +305,7 @@ export function SettingsView({
                     <span className="settings-row-icon"><Brain size={20} weight="bold" aria-hidden="true" /></span>
                     <span className="settings-row-text">
                       <span className="settings-row-label">Memory</span>
-                      <span className="settings-row-helper">Saved facts.</span>
+                      <span className="settings-row-helper">Facts Starfall remembers.</span>
                     </span>
                   </span>
                   <span className="settings-row-trail">
@@ -324,7 +325,7 @@ export function SettingsView({
                     <span className="settings-row-icon"><Clock size={20} weight="bold" aria-hidden="true" /></span>
                     <span className="settings-row-text">
                       <span className="settings-row-label">Schedules</span>
-                      <span className="settings-row-helper">Recurring tasks.</span>
+                      <span className="settings-row-helper">Tasks Starfall runs later.</span>
                     </span>
                   </span>
                   <span className="settings-row-trail">
@@ -336,8 +337,8 @@ export function SettingsView({
             </HoverPillRows>
           </motion.section>
 
-          <motion.section layout="position" className="settings-group" aria-labelledby="sg-account">
-            <h3 id="sg-account" className="settings-group-heading">Account & App</h3>
+          <motion.section layout="position" className="settings-group" aria-labelledby="sg-setup">
+            <h3 id="sg-setup" className="settings-group-heading">{SETTINGS_GROUPS[2].label}</h3>
             <HoverPillRows as="ul" scrubBlocksScroll className="settings-row-list">
               <motion.li layout="position" className="settings-row-item">
                 <RowButton
@@ -370,7 +371,7 @@ export function SettingsView({
                     <span className="settings-row-icon"><UserCircle size={20} weight="bold" aria-hidden="true" /></span>
                     <span className="settings-row-text">
                       <span className="settings-row-label">Account</span>
-                      <span className="settings-row-helper">Profile and backup.</span>
+                      <span className="settings-row-helper">Profile, theme, sound, backup.</span>
                     </span>
                   </span>
                   <span className="settings-row-trail">

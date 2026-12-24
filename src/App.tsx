@@ -140,7 +140,7 @@ import {
   catalogForServer, cloudLabel, POD_PRESETS, needsKeyBeforeConnect, isCloudUploadable, remoteMcpUrlError, unifyServers,
   UPSY_CONNECT_PATH, UPSY_DISCONNECT_PATH, UPSY_MCP_URL, UPSY_STATUS_PATH,
 } from "./connectors";
-import { parseRoute, routeHash, routesEqual, type Route, type SettingsSection } from "./route";
+import { parseRoute, routeHash, routesEqual, SETTINGS_GROUPS, type Route, type SettingsSection } from "./route";
 import { mapPool } from "./pool";
 import { validateCustomHeaders } from "./mcp-headers";
 import { needsServerAuth, plainRouteLabel, plainScopeLabel, plainServerStatus } from "./labels";
@@ -4443,6 +4443,7 @@ export default function App() {
 
         <div className="rail-controls">
         <HoverPillRows as="nav" scrubBlocksScroll className="rail-nav" aria-label="Sections" pillRadius={`${shadeTokens.Radius.M}px`}>
+          <p className="rail-nav-label">{SETTINGS_GROUPS[0].label}</p>
           <a
             data-hover-row className={`rail-item ${route.page === "settings" && (route.section === "connectors" || route.section === "upsy") ? "active" : ""}`}
             href="#/settings/connectors"
@@ -4483,6 +4484,7 @@ export default function App() {
             </span>
             <span className="rail-label">MCP</span>
           </a>
+          <p className="rail-nav-label">{SETTINGS_GROUPS[1].label}</p>
           <a
             data-hover-row className={`rail-item ${route.page === "settings" && (route.section === "memory") ? "active" : ""}`}
             href="#/settings/memory"
@@ -4523,6 +4525,7 @@ export default function App() {
             </span>
             <span className="rail-label">Schedules</span>
           </a>
+          <p className="rail-nav-label">{SETTINGS_GROUPS[2].label}</p>
           <a
             data-hover-row className={`rail-item ${route.page === "settings" && (route.section === "key") ? "active" : ""}`}
             href="#/settings/key"
@@ -4566,8 +4569,6 @@ export default function App() {
               <span className="rail-label">Install</span>
             </a>
           )}
-        </HoverPillRows>
-
         <div className="rail-bottom">
           <a
             data-hover-row className={`rail-item rail-account ${github?.user ? "" : github?.configured ? "" : "rail-local"} ${route.page === "settings" && route.section === "account" ? "active" : ""}`}
@@ -4602,6 +4603,7 @@ export default function App() {
             )}
           </a>
         </div>
+        </HoverPillRows>
         </div>
       </aside>
 

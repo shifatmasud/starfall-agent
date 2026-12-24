@@ -1,6 +1,6 @@
 // Pure route/label mock tests (modular DX refactor 2026-12-21).
 import assert from "node:assert/strict";
-import { parseRoute, routeHash, routesEqual } from "../src/route.ts";
+import { parseRoute, routeHash, routesEqual, SETTINGS_GROUPS, SETTINGS_SECTIONS } from "../src/route.ts";
 import { plainServerStatus, plainScopeLabel, needsServerAuth } from "../src/labels.ts";
 assert.deepEqual(parseRoute(""), { page: "main" });
 assert.deepEqual(parseRoute("#/settings"), { page: "settings", section: null });
@@ -20,4 +20,9 @@ assert.equal(plainServerStatus({ paused: false, status: "connected" }), "Connect
 assert.equal(plainScopeLabel("delete"), "Delete");
 assert.equal(needsServerAuth({ status: "unreachable", note: "401 unauthorized" }), true);
 assert.equal(needsServerAuth({ status: "connected", note: "401" }), false);
-console.log("route/label mock tests passed (14)");
+// One IA taxonomy: every list section in exactly one group, order kept;
+// Upsy nests in Connectors (no own row). Rail + Settings share labels.
+assert.deepEqual(SETTINGS_GROUPS.map((g) => g.label), ["Connections", "Remember & run", "Setup"]);
+assert.deepEqual(SETTINGS_GROUPS.flatMap((g) => [...g.sections]),
+  SETTINGS_SECTIONS.filter((x) => x !== "upsy"));
+console.log("route/label mock tests passed (16)");

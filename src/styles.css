@@ -306,7 +306,7 @@ button[data-success] svg { flex: none; display: block; }
   outline: none;
 }
 .rail-search input::placeholder { color: var(--shade-base-content-muted); }
-.rail-chats-label {
+.rail-chats-label, .rail-nav-label {
   margin: var(--shade-space-s) 0 0;
   padding: 0 var(--shade-space-l);
   font-size: var(--shade-label-s-size);
@@ -413,6 +413,14 @@ button[data-success] svg { flex: none; display: block; }
   display: flex;
   flex-direction: column;
   gap: var(--shade-space-xs);
+}
+/* Rail group headings = Recents label style (shared selector above),
+   same taxonomy as Settings; space + muted type group, no lines. */
+.rail-nav-label {
+  margin-top: var(--shade-space-s);
+}
+.rail-nav-label:first-child {
+  margin-top: 0;
 }
 .rail-item {
   isolation: isolate;

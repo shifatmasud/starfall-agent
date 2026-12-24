@@ -15,6 +15,25 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   "upsy", "connectors", "mcp", "memory", "schedules", "key", "account", "install",
 ];
 
+/**
+ * One IA taxonomy everywhere (2026-12-24): rail and Settings list share
+ * these exact groups, in this order, so a section is learned once.
+ * Grouped by the job, not the tech: Connections = hands in/out,
+ * Remember & run = memory + later tasks, Setup = key/account/install.
+ * ("Preferences" was wrong: Memory/Schedules are capabilities; the real
+ * preferences — Theme/Sound — live inside Account.) Upsy nests inside
+ * Connectors, so it has no rail/list row of its own. Routes unchanged.
+ */
+export const SETTINGS_GROUPS: readonly {
+  id: string;
+  label: string;
+  sections: readonly SettingsSection[];
+}[] = [
+  { id: "connections", label: "Connections", sections: ["connectors", "mcp"] },
+  { id: "remember", label: "Remember & run", sections: ["memory", "schedules"] },
+  { id: "setup", label: "Setup", sections: ["key", "account", "install"] },
+];
+
 export function parseRoute(hash: string): Route {
   if (!hash || hash === "#" || hash === "#/") return { page: "main" };
   if (hash === "#/settings" || hash === "#/settings/") {
