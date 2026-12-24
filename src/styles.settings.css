@@ -6,8 +6,11 @@
    Proximity ladder (2026-12-24, agy audit after Shifat: "Looks
    wrong. Spacing is bug"): a flat 16/24/36 staircase (1.5x each)
    melts groups into rows; optical grouping needs >=2x contrast.
-   Now heading->row 12, row->row 24, group->group 52 (text level,
-   Space tokens only) = 2.0x / 2.17x, generous not tightened.
+   Now heading->row 24, row->row 24, group->group 52 (text level,
+   Space tokens only): Shifat marked Setup->AI key vs helper->Account
+   (2026-12-24) — both gaps visually the same optical distance, group
+   break stays 2.17x. Heading/helper are both 14/20 and both next
+   labels 16/24, so equal box gaps = equal baseline-to-cap gaps.
    - Touch targets >= 48px (--shade-space-5xl), high contrast, reduced-motion safe.
    ========================================================================== */
 
@@ -76,9 +79,9 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  /* Heading hugs its rows: row inset M alone = 12px to first label,
-     half the 24px between row text blocks. */
-  gap: 0;
+  /* Gap M + first row inset M = 24px heading->label, exactly the
+     24px helper->next-label (row inset M + M): same optical gap. */
+  gap: var(--shade-space-m);
 }
 
 .settings-group-heading {

@@ -16,11 +16,12 @@ const rule = (css, sel) => {
   return m[1];
 };
 
-// Ladder 12/24/52 (>=2x each step, agy audit): groups 3XL, detail
-// sections 2XL, heading gap 0 so row inset M alone hugs the label.
+// Ladder 24/24/52: heading->row equals helper->next-row optically
+// (both 14/20 -> 16/24, Shifat 2026-12-24), group break 2.17x.
+// Groups 3XL, detail sections 2XL, group gap M + row inset M = 24.
 assert.match(rule(settings, ".settings-groups"), /gap: var\(--shade-space-3xl\)/);
 assert.match(rule(settings, ".settings-detail-stack"), /gap: var\(--shade-space-2xl\)/);
-assert.match(rule(settings, ".settings-group"), /gap: 0;/);
+assert.match(rule(settings, ".settings-group"), /gap: var\(--shade-space-m\);/);
 // Row vertical inset M: row text 24px apart, inside group separation.
 assert.match(settings, /\.settings-row-btn,\n\.settings-choice-row,\n\.settings-disclosure-trigger \{[^}]*padding: var\(--shade-space-m\);/s);
 // Card title/helper hug at S; actions separate by XS more (net M).
