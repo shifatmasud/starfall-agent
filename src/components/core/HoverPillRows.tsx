@@ -4,9 +4,11 @@
  * for every hover" + "Hover pill free bg layer moves smooth, not
  * per-row retrigger" + "Same state layer grows shrinks").
  * Exactly one layer per container: it never remounts per row, so
- * moving row to row springs the same layer (Select pill spring
- * 500/38) instead of fading a new one in. Enter grows it, leave
- * shrinks it — same layer, Time.3x = 300ms both ways.
+ * moving row to row moves the same layer instead of fading a new
+ * one in. Enter grows it (ease-out), leave shrinks it (ease-in),
+ * row-to-row move eases out — same layer, shared motion.ts
+ * transition, Shade-DS Time["3x"] = exactly 300ms every way.
+ * No fast spring: that read as too fast (Shifat 2026-12-24).
  * Look/motion = exact Button StateLayer (Shifat 2026-12-23): a
  * circle grows from the pointer to hypot(w,h)*2 and shrinks back
  * to the pointer, Content 1 at constant Opacity.Hover. No fade,
@@ -19,6 +21,7 @@ import React, { createContext, useContext, useRef, useState } from 'react';
 import { motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
 import { useTheme } from './sub-components/theme-shim';
 import { shadeTokens } from '../../theme';
+import { stateLayerGrowTransition, stateLayerMoveTransition, stateLayerShrinkTransition } from '../../motion';
 import { beginScrub, moveScrub, endScrubSuppressesClick, suppressNextClick, type ScrubState } from '../../touch-scrub';
 
 interface HoverPillRowsProps {
@@ -34,9 +37,6 @@ interface HoverPillRowsProps {
 
 interface Rect { top: number; left: number; width: number; height: number; radius: string }
 
-const MOVE = { type: 'spring', stiffness: 500, damping: 38 } as const;
-const GROW = { duration: shadeTokens.Time["3x"] / 1000, ease: [0.22, 1, 0.36, 1] as const };
-const SHRINK = { duration: shadeTokens.Time["3x"] / 1000, ease: [0.4, 0, 1, 1] as const };
 
 interface HoverLayer {
   handlers: Record<string, (e: never) => void>;
@@ -159,7 +159,8 @@ function useHoverLayer(pillRadius?: string | number): HoverLayer & { containerRe
         top: rect.top, left: rect.left, width: rect.width, height: rect.height,
       }}
       transition={reducedMotion ? { duration: 0 } : {
-        top: MOVE, left: MOVE, width: MOVE, height: MOVE,
+        top: stateLayerMoveTransition, left: stateLayerMoveTransition,
+        width: stateLayerMoveTransition, height: stateLayerMoveTransition,
       }}
       style={{
         position: 'absolute', zIndex: 0, pointerEvents: 'none',
@@ -174,7 +175,7 @@ function useHoverLayer(pillRadius?: string | number): HoverLayer & { containerRe
           width: visible ? Math.hypot(rect.width, rect.height) * 2 : 0,
           height: visible ? Math.hypot(rect.width, rect.height) * 2 : 0,
         }}
-        transition={reducedMotion ? { duration: 0 } : (visible ? GROW : SHRINK)}
+        transition={reducedMotion ? { duration: 0 } : (visible ? stateLayerGrowTransition : stateLayerShrinkTransition)}
         style={{
           position: 'absolute', left: circleX, top: circleY,
           x: '-50%', y: '-50%', borderRadius: '50%',

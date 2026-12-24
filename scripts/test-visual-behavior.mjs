@@ -187,7 +187,24 @@ check("every hover = one free StateLayer layer, smooth move, grow/shrink, no ret
   assert.match(hover, /Opacity\.Hover/);
   assert.match(hover, /key=\{`hover-state-layer-\$\{generation\}`\}/);
   assert.ok(!/createPortal/.test(hover), "per-row portal retriggers");
-  assert.match(hover, /stiffness: 500, damping: 38/);
+  // Exactly 300ms gentle (Shifat 2026-12-24): one shared motion.ts
+  // transition, Shade-DS Time["3x"] token, ease-out grow/move,
+  // ease-in shrink — reused by StateLayer, HoverPillRows, Select.
+  // No fast spring move, no hardcoded duration anywhere.
+  const motion = read("src/motion.ts");
+  assert.match(motion, /stateLayerGrowTransition = \{ duration: shadeTokens\.Time\["3x"\] \/ 1000, ease: easeOut \}/);
+  assert.match(motion, /stateLayerShrinkTransition = \{ duration: shadeTokens\.Time\["3x"\] \/ 1000, ease: easeIn \}/);
+  assert.match(motion, /easeOut = \[0\.22, 1, 0\.36, 1\]/, "grow must ease out");
+  assert.match(motion, /easeIn = \[0\.4, 0, 1, 1\]/, "shrink must ease in");
+  assert.match(motion, /stateLayerMoveTransition = stateLayerGrowTransition/);
+  assert.ok(!/stiffness: 500/.test(hover), "hover move fast spring returned");
+  assert.match(hover, /stateLayerMoveTransition/);
+  assert.match(hover, /visible \? stateLayerGrowTransition : stateLayerShrinkTransition/);
+  assert.match(stateLayer, /active \? stateLayerGrowTransition : stateLayerShrinkTransition/);
+  assert.ok(!/duration: 0\.3/.test(select), "select hardcoded hover duration");
+  assert.ok(!/stiffness: 500, damping: 38/.test(select), "select fast hover spring");
+  assert.equal((select.match(/stateLayerMoveTransition/g) || []).length, 3, "select grid+list move must reuse shared transition");
+  assert.equal((select.match(/stateLayerShrinkTransition : stateLayerGrowTransition/g) || []).length, 2, "select grid+list grow/shrink must reuse shared transition");
   // List hover = exact Button StateLayer grow/shrink (Shifat 2026-12-23):
   // circle grows from pointer, shrinks to pointer, constant opacity.
   // No fade, no blur, no scale.
@@ -196,8 +213,7 @@ check("every hover = one free StateLayer layer, smooth move, grow/shrink, no ret
   assert.ok(!/blur\(/.test(hover), "list hover blurs");
   assert.match(hover, /Math\.hypot\(rect\.width, rect\.height\) \* 2/, "circle diameter must match Button StateLayer");
   assert.match(hover, /borderRadius: '50%'/, "grow layer must be the Button circle");
-  assert.match(hover, /ease: \[0\.22, 1, 0\.36, 1\]/, "grow ease must match Button StateLayer");
-  assert.match(hover, /ease: \[0\.4, 0, 1, 1\]/, "shrink ease must match Button StateLayer");
+  assert.ok(!/ease: \[/.test(hover), "hover re-declares ease instead of reusing shared transition");
   assert.equal((select.match(/opacity: hoveredIdx/g) || []).length, 1, "select list hover fades (only grid floating label may)");
   assert.ok(!/scale: hoveredIdx === -1 \? 0\.96/.test(select), "select list hover scales");
   assert.match(select, /Math\.hypot/, "select circle grow missing");

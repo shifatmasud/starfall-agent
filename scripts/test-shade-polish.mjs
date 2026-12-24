@@ -35,9 +35,11 @@ ok(inputUses >= 3, `ShadeInput uses ${inputUses} < 3 (key + memory + schedule)`)
 // Every hover = exact Button StateLayer (Shifat 2026-12-22, supersedes
 // the Select following pill on rows; Select dropdown keeps its pill).
 for (const s of ["hover-state-layer", "shadeTokens.Opacity.Hover",
-  "theme.Color.Base.Content[1]", "stiffness: 500, damping: 38",
+  "theme.Color.Base.Content[1]", "stateLayerMoveTransition",
+  "stateLayerGrowTransition", "stateLayerShrinkTransition",
   "data-hover-row", "useReducedMotion"])
   ok(pill.includes(s), `HoverPillRows StateLayer marker missing: ${s}`);
+ok(!pill.includes("stiffness: 500"), "HoverPillRows fast spring move returned (must be shared 300ms transition)");
 ok(!pill.includes("createPortal"), "per-row portal retriggers hover");
 ok(app.includes('from "./components/core/HoverPillRows"'), "App does not import HoverPillRows");
 const pillUses = (app.match(/<HoverPillRows/g) || []).length;

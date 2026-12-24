@@ -32,6 +32,16 @@ export const easeInBackSoft = [0.36, 0, 0.66, -0.25] as const;
 import { shadeTokens } from "./theme";
 /** Durations are exact Shade-DS Theme.tsx Time tokens, never invented. */
 export const appearTransition = { duration: shadeTokens.Time["3x"] / 1000, ease: easeOutBack } as const;
+/** Hover StateLayer (Shifat 2026-12-24): grow/move ease-out, shrink
+ *  ease-in, both exactly Shade-DS Time["3x"] = 300ms. Single shared
+ *  transition reused by Button StateLayer, HoverPillRows and Select —
+ *  never re-declare the duration/ease per component, and never a fast
+ *  spring for the row-to-row move (that read as too fast). */
+export const easeOut = [0.22, 1, 0.36, 1] as const;
+export const easeIn = [0.4, 0, 1, 1] as const;
+export const stateLayerGrowTransition = { duration: shadeTokens.Time["3x"] / 1000, ease: easeOut } as const;
+export const stateLayerShrinkTransition = { duration: shadeTokens.Time["3x"] / 1000, ease: easeIn } as const;
+export const stateLayerMoveTransition = stateLayerGrowTransition;
 export const departTransition = { duration: shadeTokens.Time.Subtle[2] / 1000, ease: easeInBackSoft } as const;
 export const accordionOpenTransition = { height: { duration: shadeTokens.Time["3x"] / 1000, ease: easeOutBackSoft } } as const;
 export const accordionCloseTransition = { height: { duration: shadeTokens.Time.Subtle[2] / 1000, ease: easeInBackSoft } } as const;

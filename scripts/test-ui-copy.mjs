@@ -18,8 +18,10 @@ assert.match(css, /text-wrap:\s*pretty/, "body copy pretty wrap (no orphans)");
 assert.match(css, /@media \(pointer:\s*coarse\)/, "coarse-pointer targets (Fitts)");
 assert.match(css, /touch-action:\s*manipulation/, "no tap delay (Doherty/feedback)");
 const stateLayer = readFileSync(new URL("../src/components/core/sub-components/StateLayer.tsx", import.meta.url), "utf8");
-assert.match(stateLayer, /STATE_GROW_TRANSITION = \{\s*duration: shadeTokens\.Time\["3x"\] \/ 1000/);
-assert.match(stateLayer, /STATE_SHRINK_TRANSITION = \{\s*duration: shadeTokens\.Time\["3x"\] \/ 1000/);
+// Hover StateLayer: shared motion.ts transition, ease-out grow /
+// ease-in shrink, both exactly Shade-DS Time["3x"] = 300ms.
+assert.match(stateLayer, /active \? stateLayerGrowTransition : stateLayerShrinkTransition/);
+assert.doesNotMatch(stateLayer, /duration: 0\.3|stiffness:/);
 // Gentle motion audit: no snappy 100/150ms app transitions.
 for (const f of ["../src/styles.css", "../src/styles.settings.css"]) {
   const css = readFileSync(new URL(f, import.meta.url), "utf8");

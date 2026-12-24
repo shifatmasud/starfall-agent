@@ -12,9 +12,11 @@ const shim = read("src/components/core/sub-components/theme-shim.ts");
 const app = read("src/App.tsx");
 const pkg = read("package.json");
 
-// Exact upstream Select markers (portal, hover pill geometry/spring, blur label).
+// Exact upstream Select markers (portal, hover pill geometry, blur label);
+// hover motion = shared 300ms StateLayer transition, never hardcoded/spring.
 for (const s of ["createPortal", "data-select-overlay", "select-hover-pill-list",
-  "stiffness: 500", "damping: 38", "pillRect.top + 2", "pillRect.left + 4",
+  "stateLayerMoveTransition", "stateLayerGrowTransition", "stateLayerShrinkTransition",
+  "pillRect.top + 2", "pillRect.left + 4",
   "Math.max(0, pillRect.width - 8)", "Math.max(0, pillRect.height - 4)",
   "filter: 'blur(4px)'", "playSound('chime')", "playSound('tick')",
   "theme.border.getBorder1px(isOpen ? theme.Color.Base.Content[1] : theme.Color.Base.Surface[3])",
@@ -30,6 +32,8 @@ for (const s of ["touchMovedRef", "TOUCH_SLOP", "scrollIntoView", "aria-haspopup
 ok(!select.includes("onTouchEnd={() => {\n        const targetIdx = hoveredIdx"),
   "Select still selects on any touch end (scroll-to-browse picks an option)");
 ok(select.includes("theme.height['Height.M']"), "Select option/trigger touch height missing");
+ok(!select.includes("duration: 0.3"), "Select hardcoded hover duration returned (reuse Shade Time token)");
+ok(!select.includes("stiffness: 500, damping: 38"), "Select fast hover spring returned (must be shared 300ms transition)");
 
 // Exact upstream TextArea markers.
 for (const s of ["theme.Type.Expressive.Data", "theme.space['Space.12XL']",

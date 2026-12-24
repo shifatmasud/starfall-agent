@@ -6,19 +6,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion, type MotionValue } from 'framer-motion';
 import { useHost, useHostEvents, useHostRect } from '../../../hooks/useHost';
-import { shadeTokens } from '../../../theme';
+import { stateLayerGrowTransition, stateLayerShrinkTransition } from '../../../motion';
 
-// Hover state layer (Shifat 2026-12-22): grow and shrink both exactly
-// 300ms — Shade-DS Theme.tsx Time["3x"] token, never a raw number.
-const STATE_GROW_TRANSITION = {
-  duration: shadeTokens.Time["3x"] / 1000,
-  ease: [0.22, 1, 0.36, 1] as const,
-};
-const STATE_SHRINK_TRANSITION = {
-  duration: shadeTokens.Time["3x"] / 1000,
-  ease: [0.4, 0, 1, 1] as const,
-};
-const FORCED_SPRING = { type: 'spring', stiffness: 600, damping: 34 } as const;
+// Hover state layer: shared motion.ts transition — ease-out grow,
+// ease-in shrink, both exactly Shade-DS Time["3x"] (300ms).
 
 interface LayerInstance {
   id: number;
@@ -113,7 +104,7 @@ export default function StateLayer({
         <motion.div
           initial={reducedMotion ? false : { scale: 0.95 }}
           animate={{ scale: 1 }}
-          transition={reducedMotion ? { duration: 0 } : (transition || FORCED_SPRING)}
+          transition={reducedMotion ? { duration: 0 } : (transition || stateLayerGrowTransition)}
           style={{ position: 'absolute', inset: 0, backgroundColor: color as any, opacity }}
         />
       </div>
@@ -123,7 +114,7 @@ export default function StateLayer({
   const getLayerTransition = (active: boolean) => {
     if (reducedMotion) return { duration: 0 };
     if (transition) return transition;
-    return active ? STATE_GROW_TRANSITION : STATE_SHRINK_TRANSITION;
+    return active ? stateLayerGrowTransition : stateLayerShrinkTransition;
   };
 
   return (
@@ -147,7 +138,7 @@ export default function StateLayer({
               }}
               initial={{ width: 0, height: 0 }}
               animate={{ width: layer.isActive ? maxDiameter : 0, height: layer.isActive ? maxDiameter : 0 }}
-              exit={{ width: 0, height: 0, transition: reducedMotion ? { duration: 0 } : (transition || STATE_SHRINK_TRANSITION) }}
+              exit={{ width: 0, height: 0, transition: reducedMotion ? { duration: 0 } : (transition || stateLayerShrinkTransition) }}
               transition={getLayerTransition(layer.isActive)}
               onAnimationComplete={() => { if (!layer.isActive) setLayers(prev => prev.filter(l => l.id !== layer.id)); }}
             />
