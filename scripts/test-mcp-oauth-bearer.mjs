@@ -121,4 +121,49 @@ r=await oauth.POST(new Request("https://starfall.example/api/oauth/authorize",{m
  body:new URLSearchParams({response_type:"code",client_id:"nope",redirect_uri:"http://127.0.0.1:8765/callback",code_challenge:challenge,code_challenge_method:"S256"})}));
 assert.equal(r.status,400); assert.match(r.headers.get("content-type")||"",/text\/html/,"browser form error is plain HTML");
 assert.doesNotMatch(await r.text(),/\{"error"/,"no raw JSON for browser form");
+
+// Consent Connect hang regression (2026-12-25): Connect sat on
+// "Connecting…" ~2min when the owner DO store was locked/busy — the
+// vault stub fetch had no deadline, so the authorize POST waited
+// unbounded. Store ops must deadline + retry reads once, authorize
+// must answer a plain retry page fast, and the SPA button must
+// re-enable itself (watchdog) instead of spinning forever.
+{
+  const store = await import("../api/_store.ts");
+  process.env.STARFALL_VAULT_TIMEOUT_MS = "60";
+  let calls = 0;
+  const hangingStub = { fetch: () => { calls++; return new Promise(() => {}); } };
+  const vault = store.createDurableObjectVault(hangingStub);
+  const t0 = Date.now();
+  await assert.rejects(
+    store.runWithVault(vault, () => store.get("mcp-auth/clients/x.json")),
+    (e) => store.isStoreTimeout(e), "locked store read deadlines, never hangs");
+  assert.ok(Date.now() - t0 < 2000, `read deadline fast (${Date.now() - t0}ms)`);
+  assert.equal(calls, 2, "read retried exactly once");
+  // Lock clears on retry: read succeeds.
+  let n = 0;
+  const flakyStub = { fetch: async () => (++n === 1
+    ? new Promise(() => {})
+    : new Response(JSON.stringify({ value: "ok" }), { headers: { "Content-Type": "application/json" } })) };
+  const got = await store.runWithVault(store.createDurableObjectVault(flakyStub),
+    () => store.get("k"));
+  assert.equal(await new Response(got.stream).text(), "ok", "retry after lock clears succeeds");
+  // Authorize POST against a locked store: plain retry page, fast, no hang.
+  const t1 = Date.now();
+  r = await store.runWithVault(vault, () => oauth.POST(new Request(
+    "https://starfall.example/api/oauth/authorize", { method: "POST",
+      headers: { cookie, "Content-Type": "application/x-www-form-urlencoded", Accept: "text/html" },
+      body: new URLSearchParams({ response_type: "code", client_id: client.client_id,
+        redirect_uri: "http://127.0.0.1:8765/callback", code_challenge: challenge,
+        code_challenge_method: "S256", state: "xyz", resource: "https://starfall.example/mcp" }) })));
+  assert.ok(Date.now() - t1 < 3000, `authorize deadlines fast (${Date.now() - t1}ms)`);
+  assert.equal(r.status, 503, "locked store authorize is plain 503, not a 2min hang");
+  assert.match(r.headers.get("content-type") || "", /text\/html/);
+  const retryHtml = await r.text();
+  assert.match(retryHtml, /tap Connect again/i, "retry page says what to do");
+  assert.doesNotMatch(retryHtml, /\{"error"/, "no raw JSON on locked-store retry");
+  delete process.env.STARFALL_VAULT_TIMEOUT_MS;
+  assert.match(consentSrc, /setTimeout/, "consent Connecting has a watchdog");
+  assert.match(consentSrc, /Still connecting/, "watchdog shows a plain still-connecting notice");
+}
 console.log("mcp oauth+bearer full-access tests passed");
