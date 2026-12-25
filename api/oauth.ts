@@ -124,8 +124,19 @@ async function handlerInner(req: Request): Promise<Response> {
     const q = req.method === "POST"
       ? new URLSearchParams(await req.text()) : url.searchParams;
     const p = paramsOf(q, origin);
-    // Parallel: client lookup (store) + session check (local).
-    const [client, user] = await Promise.all([readClient(p.clientId), readSession(req)]);
+    // sf_consent skip (agy 2026-12-25 consent busy): consentPage only
+    // issues the signed sf_consent AFTER readClient validated this
+    // exact client+redirect+challenge+state, and the hash binds all
+    // four — a valid token is that validation, carried statelessly.
+    // The consent POST then pays NO vault read (and createCode is
+    // stateless too), so Connect cannot queue behind the busy owner
+    // DO. No/invalid token: fall back to the vault lookup as before.
+    const hash = await consentHash(p);
+    const signedConsent = await verifyPayload<{ h: string }>(q.get("sf_consent") ?? "");
+    const consentProven = signedConsent?.h === hash;
+    const [client, user] = await Promise.all([
+      consentProven ? Promise.resolve(null) : readClient(p.clientId),
+      readSession(req)]);
     // Browser-form POST errors are plain pages, never raw JSON in a
     // webview (silent-failure lesson, 2026-12-25). API callers keep JSON.
     const formError = (error: string, description: string) =>
@@ -133,7 +144,10 @@ async function handlerInner(req: Request): Promise<Response> {
         ? new Response(`<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>Starfall connect</title><body style='font-family:system-ui;padding:2rem;line-height:1.5'><h1>Connect could not finish</h1><p>${description}. Nothing was connected. Go back to the app and tap Connect again.</p><p><a href="/">Open Starfall</a></p></body>`,
             { status: 400, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } })
         : err(error, description);
-    if (!client || !client.redirectUris.includes(p.redirectUri)) return formError("invalid_client", "unknown client or redirect_uri");
+    if (!consentProven && (!client || !client.redirectUris.includes(p.redirectUri)))
+      return formError("invalid_client", "unknown client or redirect_uri");
+    if (consentProven && !validRedirect(p.redirectUri))
+      return formError("invalid_client", "unknown client or redirect_uri");
     if (q.get("response_type") !== "code" || q.get("code_challenge_method") !== "S256" || !p.challenge)
       return formError("invalid_request", "authorization code + PKCE S256 required");
     const owner = !!user && isDeploymentOwner(user);
@@ -144,7 +158,7 @@ async function handlerInner(req: Request): Promise<Response> {
       // signed-out consent WITH a visible notice. The SPA re-reads the
       // hash on hashchange, so this never looks like a silent no-op.
       // Never auto-consent from POST (login-CSRF): sign-in tap is next.
-      if (!owner) return consentPage(p, client.name, false, "session");
+      if (!owner) return consentPage(p, client?.name ?? "MCP agent", false, "session");
       return issueCodeRedirect(user!, p);
     }
     if (!owner) {
@@ -154,18 +168,16 @@ async function handlerInner(req: Request): Promise<Response> {
         if (p.state) back.searchParams.set("state", p.state);
         return new Response(null, { status: 302, headers: { Location: back.toString(), "Cache-Control": "no-store" } });
       }
-      return consentPage(p, client.name, false);
+      return consentPage(p, client?.name ?? "MCP agent", false);
     }
     // Already consented on the signed-out page, then signed in: the
     // cookie proves that tap was for this exact request — finish
     // without showing consent again. prompt=none is silent by request.
-    const hash = await consentHash(p);
-    const signed = await verifyPayload<{ h: string }>(q.get("sf_consent") ?? "");
-    const consented = signed?.h === hash ||
+    const consented = consentProven ||
       (q.get("sf_consent") === "1" &&
         (req.headers.get("cookie") ?? "").includes(`starfall_mcp_consent=${hash}`));
     if (consented || q.get("prompt") === "none") return issueCodeRedirect(user!, p);
-    return consentPage(p, client.name, true);
+    return consentPage(p, client?.name ?? "MCP agent", true);
   }
 
   if (path === "/api/oauth/token" && req.method === "POST") {
