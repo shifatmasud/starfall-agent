@@ -20,6 +20,37 @@ export interface VaultBackend {
   cas(key: string, expected: string | null, value: string): Promise<boolean>;
 }
 
+// Store deadline (2026-12-25 consent hang): the owner DO is
+// single-threaded, so a busy/locked DO (alarm cron, big sync writes)
+// queued vault calls unbounded — Consent Connect sat on
+// "Connecting…" ~2 minutes. Every store op now deadlines; reads
+// retry once (lock usually clears in seconds), writes deadline
+// without retry (a queued write may still land; callers re-tap).
+export class StoreTimeoutError extends Error {
+  constructor() { super("Starfall store took too long"); this.name = "StoreTimeoutError"; }
+}
+export const isStoreTimeout = (e: unknown): boolean =>
+  e instanceof StoreTimeoutError || (e as { name?: string } | null)?.name === "StoreTimeoutError";
+export function vaultTimeoutMs(): number {
+  const n = Number(process.env.STARFALL_VAULT_TIMEOUT_MS ?? 10_000);
+  return Number.isFinite(n) ? Math.min(60_000, Math.max(50, n)) : 10_000;
+}
+function deadline<T>(promise: Promise<T>, ms = vaultTimeoutMs()): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new StoreTimeoutError()), ms);
+    promise.then(
+      (v) => { clearTimeout(timer); resolve(v); },
+      (e) => { clearTimeout(timer); reject(e); });
+  });
+}
+async function readWithRetry<T>(fn: () => Promise<T>): Promise<T> {
+  try { return await deadline(fn()); }
+  catch (e) {
+    if (!isStoreTimeout(e)) throw e;
+    return deadline(fn()); // one retry: DO lock usually clears fast
+  }
+}
+
 // --- Durable Object SQLite backend (runs inside StarfallOwner) ---
 export interface SqlLike {
   exec(query: string, ...bindings: unknown[]): { toArray(): Record<string, unknown>[] };
@@ -141,11 +172,23 @@ export interface OwnerStubLike {
 
 export function createDurableObjectVault(stub: OwnerStubLike): VaultBackend {
   const call = async (body: Record<string, unknown>): Promise<Record<string, unknown>> => {
-    const res = await stub.fetch("https://owner/vault", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), vaultTimeoutMs());
+    let res: Response;
+    try {
+      res = await deadline(stub.fetch("https://owner/vault", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      }));
+    } catch (e) {
+      // Abort of a queued DO request surfaces as AbortError; the
+      // caller-facing truth is one thing: store took too long.
+      if (isStoreTimeout(e) || (e as { name?: string })?.name === "AbortError")
+        throw new StoreTimeoutError();
+      throw e;
+    } finally { clearTimeout(timer); }
     if (!res.ok) throw new Error(`Starfall vault is unavailable (${res.status})`);
     return (await res.json()) as Record<string, unknown>;
   };
@@ -262,7 +305,7 @@ export async function get(pathname: string): Promise<StoreGetResult | null> {
     }
     return null;
   }
-  const v = await vault.get(pathname);
+  const v = await readWithRetry(() => vault.get(pathname));
   return v === null ? null : result(v);
 }
 export async function put(pathname: string, body: string): Promise<void> {
@@ -271,7 +314,7 @@ export async function put(pathname: string, body: string): Promise<void> {
     if (storeKind() === "memory") { mem.set(pathname, body); return; }
     throw new Error("Starfall Durable Object vault is not connected yet");
   }
-  await vault.put(pathname, body);
+  await deadline(vault.put(pathname, body));
 }
 export async function del(pathname: string): Promise<void> {
   const vault = backend();
@@ -279,7 +322,7 @@ export async function del(pathname: string): Promise<void> {
     if (storeKind() === "memory") mem.delete(pathname);
     return;
   }
-  await vault.delete(pathname);
+  await deadline(vault.delete(pathname));
 }
 export async function list(
   options: { prefix: string; limit?: number },
@@ -298,7 +341,7 @@ export async function list(
     }
     return { blobs: [] };
   }
-  const keys = await vault.list(options.prefix, limit);
+  const keys = await readWithRetry(() => vault.list(options.prefix, limit));
   return { blobs: keys.map((pathname) => ({ pathname })) };
 }
 export function __resetMemoryStore() { mem.clear(); }
