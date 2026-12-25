@@ -39,13 +39,40 @@ interface ClientRecord { clientId: string; name: string; redirectUris: string[];
 interface CodeRecord extends TokenRecord { clientId: string; redirectUri: string; challenge: string; resource: string }
 export interface ApiKeyMeta { id: string; name: string; prefix: string; createdAt: number; lastUsedAt?: number }
 
+// Client metadata cache (agy 2026-12-25 consent busy): a ClientRecord
+// never changes after registration, yet every authorize GET and POST
+// paid a vault read on the single-threaded owner DO — exactly when
+// Connect could least afford queueing. Small isolate cache, TTL +
+// size bound, positive hits only (unknown ids always re-check).
+const CLIENT_CACHE_TTL_MS = 5 * 60_000;
+const CLIENT_CACHE_MAX = 128;
+const clientCache = new Map<string, { client: ClientRecord; exp: number }>();
+function cacheClient(client: ClientRecord) {
+  clientCache.delete(client.clientId);
+  clientCache.set(client.clientId, {
+    client: { ...client, redirectUris: [...client.redirectUris] },
+    exp: Date.now() + CLIENT_CACHE_TTL_MS,
+  });
+  while (clientCache.size > CLIENT_CACHE_MAX)
+    clientCache.delete(clientCache.keys().next().value as string);
+}
+
 export async function registerClient(name: string, redirectUris: string[]): Promise<ClientRecord> {
   const client: ClientRecord = { clientId: randomToken("sf_client_", 18), name: name.slice(0, 80) || "MCP agent", redirectUris, createdAt: Date.now() };
   await save(`mcp-auth/clients/${client.clientId}.json`, client);
+  cacheClient(client);
   return client;
 }
-export const readClient = (id: string) =>
-  /^sf_client_[A-Za-z0-9_-]+$/.test(id) ? load<ClientRecord>(`mcp-auth/clients/${id}.json`) : Promise.resolve(null);
+export async function readClient(id: string): Promise<ClientRecord | null> {
+  if (!/^sf_client_[A-Za-z0-9_-]+$/.test(id)) return null;
+  const hit = clientCache.get(id);
+  if (hit && hit.exp > Date.now())
+    return { ...hit.client, redirectUris: [...hit.client.redirectUris] };
+  if (hit) clientCache.delete(id);
+  const client = await load<ClientRecord>(`mcp-auth/clients/${id}.json`);
+  if (client) cacheClient(client);
+  return client;
+}
 
 export async function createCode(user: SessionUser, clientId: string, redirectUri: string, challenge: string, resource: string): Promise<string> {
   const code = randomToken("sf_code_", 32);
