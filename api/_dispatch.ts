@@ -72,7 +72,11 @@ export function candidatesFromProfile(profile: CloudProfile): ServerCandidate[] 
   const out: ServerCandidate[] = [];
   for (const server of profile.servers) {
     if (server.paused || !server.url.startsWith("https://")) continue;
+    // Self-loop guard: Starfall's own MCP (via Upsy or direct) is
+    // never a hand Starfall routes to.
+    if (/starfall\.page/i.test(server.url) || /^starfall$/i.test(server.name)) continue;
     for (const tool of server.tools ?? []) {
+      if (tool.name.startsWith("starfall_")) continue;
       if (!tool.allowed || !server.scopes.includes(tool.scope)) continue;
       if (tool.name === "app_tools" || tool.name === "app_call") continue;
       const candidate: ServerCandidate = {
@@ -146,7 +150,8 @@ async function discoverNestedServer(
     }
     const relevantIds = new Set(relevant.map((a) => a.id));
     const candidates = tools
-      .filter((t) => relevantIds.has(t.app))
+      .filter((t) => relevantIds.has(t.app) && !t.name.startsWith("starfall_")
+        && !/^starfall$/i.test(t.appName))
       .map((t) => {
         const candidate: ServerCandidate = {
           id: "",
@@ -189,7 +194,9 @@ async function routeServerCandidate(
   // succeeded skips nested discovery — the slowest decision step.
   // Safety gates after routing are unchanged; stale entries expire
   // in 7 days and are forgotten on execution error.
-  const learned = lookupRoute(profile.routeCache, text);
+  const learnedRaw = lookupRoute(profile.routeCache, text);
+  const learned = learnedRaw && !learnedRaw.tool.startsWith("starfall_")
+    && !/starfall/i.test(learnedRaw.serverName) ? learnedRaw : null;
   if (learned && (!suggestedTool || suggestedTool === learned.tool
     || suggestedTool === learned.id)) {
     const direct = known.find((c) => c.id === learned.id);
@@ -214,7 +221,7 @@ async function routeServerCandidate(
       // them from nested cache + known, else batch collapses to 1.
       const cache = (profile as CloudProfile & { nestedCache?: { tools: NestedCacheTool[] } }).nestedCache;
       const sibs: ServerCandidate[] = learned.nested && upsy
-        ? (cache?.tools ?? []).filter((t) => t.app === learned.nested!.app).map((t) => {
+        ? (cache?.tools ?? []).filter((t) => t.app === learned.nested!.app && !t.name.startsWith("starfall_")).map((t) => {
             const c: ServerCandidate = { id: "", serverId: upsy.id,
               serverName: `Upsy · ${t.appName}`, tool: t.name,
               description: t.description, inputSchema: t.inputSchema,

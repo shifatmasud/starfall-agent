@@ -127,14 +127,8 @@ const newId = () =>
   `mem_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
 /** Refuse secrets at the door — memory must never hold credentials. */
-export function looksSecret(text: string): boolean {
-  const t = text.toLowerCase();
-  if (/\b(api[_ -]?key|password|passwd|secret|token|otp|one[- ]time code|verification code|pin code|private key|seed phrase|recovery code)\b/.test(t)) return true;
-  if (/\b(sk-|AIza|ghp_|github_pat_|xox[bap]-|AKIA)[A-Za-z0-9_-]{8,}/.test(text)) return true;
-  if (/\b(?:\d[ -]?){13,19}\b/.test(text)) return true; // card-like number runs
-  if (/\bbearer\s+[A-Za-z0-9._-]{12,}/i.test(text)) return true;
-  return false;
-}
+import { looksSecret } from "../api/_secret.ts";
+export { looksSecret };
 
 export function cleanMemoryText(text: string): string {
   return text.replace(/\s+/g, " ").trim().slice(0, MAX_TEXT);

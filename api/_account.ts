@@ -12,6 +12,7 @@
 // devices can read. Nothing plain is logged; accounts are isolated by
 // Cloudflare account id (vault name is a hash of it, never the raw id).
 import { del, get, put } from "./_store.js";
+import { SECRET_RE } from "./_secret.js";
 import { sha256Hex } from "./_auth.js";
 import {
   decryptSecret, encryptSecret, readProfile, writeProfile,
@@ -260,7 +261,6 @@ export async function ensureAccount(sub: string, login?: string): Promise<{ acco
   return { account, created: true };
 }
 
-const SECRET_RE = /\b(api[_ -]?key|password|passwd|secret|token|otp|one[- ]time code|verification code|pin code|private key|seed phrase|recovery code)\b|\b(sk-|AIza|ghp_|github_pat_|xox[bap]-|AKIA)[A-Za-z0-9_-]{8,}|\bbearer\s+[A-Za-z0-9._-]{12,}/i;
 
 /**
  * Conflict-safe merge: the stored copy and the incoming copy merge by

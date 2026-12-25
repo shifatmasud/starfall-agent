@@ -33,7 +33,7 @@ const replyBody = (text) => ({ candidates: [{ finishReason: "STOP", content: { p
     },
   });
   assert.equal(out.reply, "hello");
-  assert.ok(seen[0] >= 2048, `floor for thinking+reply, got ${seen[0]}`);
+  assert.ok(seen[0] <= 1024, `thinking off, no floor, got ${seen[0]}`);
   assert.ok(seen[1] > seen[0], "retry grows token budget");
 }
 

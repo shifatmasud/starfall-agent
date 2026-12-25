@@ -51,7 +51,7 @@ export type GeminiTextResult =
 interface GoogleBody {
   candidates?: { finishReason?: string; content?: { parts?: { text?: string }[] } }[];
   promptFeedback?: { blockReason?: string };
-  error?: { status?: string };
+  error?: { status?: string; message?: string };
 }
 
 type GeminiFailure = { error: string; status: number; reason: string; upstreamStatus?: number; retryable: boolean };
@@ -87,20 +87,29 @@ type FetchImpl = (url: string, init: {
   method: string; headers: Record<string, string>; body: string; signal?: AbortSignal;
 }) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 
-/** One Google text call, one retry for transient/max-tokens only.
- *  Token floor leaves room for thinking + reply on Flash models. */
+/** One Google text call; transient/max-tokens retry once, thinking
+ *  config variants retry on thinking-related 400 only. */
 export async function geminiTextReply(opts: {
   key: string; model: string; system: string; contents: GeminiContent[];
   generation?: { temperature?: number; maxOutputTokens?: number };
   fetchImpl?: FetchImpl; timeoutMs?: number;
 }): Promise<GeminiTextResult> {
   const fetchImpl = opts.fetchImpl ?? (fetch as unknown as FetchImpl);
-  let maxOutputTokens = Math.max(2048, opts.generation?.maxOutputTokens ?? 0);
+  // Thinking off by default: dynamic thinking on flash-latest timed
+  // out the whole 25s deadline even on "hello" (2026-12-26 e2e).
+  // Gemini 3 aliases reject thinkingBudget; retry thinkingLevel
+  // minimal, then no thinkingConfig. Fast 400s, never a timeout.
+  const thinkingVariants: (Record<string, unknown> | null)[] = [
+    { thinkingBudget: 0 }, { thinkingLevel: "minimal" }, null,
+  ];
+  let thinkingIdx = 0;
+  let transientRetries = 0;
+  let maxOutputTokens = Math.min(8192, Math.max(512, opts.generation?.maxOutputTokens ?? 1024));
   let last: GeminiFailure | null = null;
   // One shared deadline across attempts: per-attempt 30s + retry was
   // 60s+ (model_ask 36-64s, client gave up first). Agy RCA 2026-12-26.
   const deadline = Date.now() + (opts.timeoutMs ?? 25_000);
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 4; attempt++) {
     const remaining = deadline - Date.now();
     if (remaining < 2_000) { last ??= { error: "Google took too long to answer. Try again.", status: 504, reason: "timeout", retryable: false }; break; }
     try {
@@ -110,7 +119,9 @@ export async function geminiTextReply(opts: {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: opts.system }] },
           contents: opts.contents,
-          generationConfig: { ...opts.generation, maxOutputTokens },
+          generationConfig: { ...opts.generation, maxOutputTokens,
+            ...(thinkingVariants[thinkingIdx]
+              ? { thinkingConfig: thinkingVariants[thinkingIdx] } : {}) },
         }),
         signal: AbortSignal.timeout(remaining),
       });
@@ -119,6 +130,12 @@ export async function geminiTextReply(opts: {
         ?.map((p) => p.text ?? "").join("").trim();
       if (res.ok && reply) return { reply: reply.slice(0, 12_000) };
       last = classify(res.ok ? 200 : res.status, data);
+      const upstreamMsg = String((data?.error as { message?: string } | undefined)?.message ?? "");
+      if (!res.ok && res.status === 400 && /thinking/i.test(upstreamMsg)
+        && thinkingIdx < thinkingVariants.length - 1) {
+        thinkingIdx += 1; last = { ...last, retryable: true };
+        if (!thinkingVariants[thinkingIdx]) maxOutputTokens = Math.max(2048, maxOutputTokens);
+      }
       if (res.ok && !reply && last.reason === "upstream") {
         last = { error: "Starfall could not answer just now. Try again.", status: 502, reason: "empty", retryable: true };
       }
@@ -128,9 +145,11 @@ export async function geminiTextReply(opts: {
         ? { error: "Google took too long to answer. Try again.", status: 504, reason: "timeout", retryable: false }
         : classify(0, null);
     }
-    if (!last.retryable || attempt === 1) break;
+    if (!last.retryable || attempt === 3) break;
+    if (last.reason !== "rejected" && transientRetries >= 1) break;
+    if (last.reason !== "rejected") transientRetries += 1;
     if (last.reason === "max_tokens") maxOutputTokens = Math.min(8192, maxOutputTokens * 2);
-    else await new Promise((r) => setTimeout(r, 400));
+    else if (last.reason !== "rejected") await new Promise((r) => setTimeout(r, 400));
   }
   const { retryable: _retryable, ...result } = last!;
   return result as GeminiTextResult;

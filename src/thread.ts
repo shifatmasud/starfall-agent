@@ -20,6 +20,7 @@
 // at the door: it becomes an empty tombstone, never stored or synced.
 // Attachment file contents/preview URLs never persist — meta only.
 import type { AttachmentKind } from "./attachments";
+import { SECRET_RE } from "../api/_secret.ts";
 
 /** Deterministic last-write-wins (same rule as auto-sync winsOver). */
 function winsOver(
@@ -60,7 +61,6 @@ export const CLEAR_MARKER_PREFIX = "thread-clear:";
 export const CHAT_DELETE_PREFIX = "chat-delete:";
 export const LEGACY_CHAT_ID = "chat_legacy";
 
-const SECRET_RE = /\b(api[_ -]?key|password|passwd|secret|token|otp|one[- ]time code|verification code|pin code|private key|seed phrase|recovery code)\b|\b(sk-|AIza|ghp_|github_pat_|xox[bap]-|AKIA)[A-Za-z0-9_-]{8,}|\bbearer\s+[A-Za-z0-9._-]{12,}/i;
 
 /** Local cache slot per account — accounts never share a thread. */
 export function threadStorageKey(accountKey: string): string {

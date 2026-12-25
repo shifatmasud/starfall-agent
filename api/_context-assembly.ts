@@ -25,6 +25,7 @@
 // Secrets/private endpoints are stripped here even if a record or
 // message somehow contains one — models never see them.
 import { forgottenTokenHashes, stemWord } from "./_memory-policy.js";
+import { SECRET_RE } from "./_secret.js";
 import { recallFacts } from "./_hindsight-recall.js";
 
 export type ContextLane = "live" | "text" | "decision" | "background";
@@ -108,7 +109,6 @@ const KIND_WEIGHT: Record<string, number> = {
 };
 // Same secret shapes refused at the memory/thread door (src/memory.ts,
 // src/thread.ts), re-checked here so no lane can leak one to a model.
-const SECRET_RE = /\b(api[_ -]?key|password|passwd|secret|token|otp|one[- ]time code|verification code|pin code|private key|seed phrase|recovery code)\b|\b(sk-|AIza|ghp_|github_pat_|xox[bap]-|AKIA)[A-Za-z0-9_-]{8,}|\bbearer\s+[A-Za-z0-9._-]{12,}/i;
 const PRIVATE_URL_RE = /https?:\/\/[^\s]*(\.internal|\.local|localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)[^\s]*/i;
 
 export function isSafeContextText(text: string): boolean {
@@ -202,6 +202,9 @@ export function selectMemoriesDetailed(
   const recall = recallFacts(visible, query, { now, limit: visible.length });
   const rrfById = new Map(recall.map((h) => [h.record.id, h.rrf]));
   const entityHit = new Set(recall.filter((h) => h.arms.entity > 0).map((h) => h.record.id));
+  const qLower = query.trim().toLowerCase();
+  const qPhrase = qLower.length >= 3
+    ? new RegExp(`\b${qLower.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\b`) : null;
   const scored = visible.map((r, i) => {
     const doc = docs[i];
     let bm25 = 0;
@@ -213,7 +216,12 @@ export function selectMemoriesDetailed(
     const recency = 1 / (1 + ageDays / 30);
     // Hindsight slice: 4-arm RRF (lexical/entity/temporal/core)
     // ordering; bm25 kept for the relevance gate below.
-    const score = (rrfById.get(r.id) ?? 0) * 100 + bm25
+    // Exact phrase / rare-token hit must outrank pinned core rows:
+    // unique-token recall ranked unrelated preferences first (e2e).
+    const exact = qPhrase && qPhrase.test(r.text.toLowerCase()) ? 1000 : 0;
+    const rare = queryWords.filter((w) => doc.set.has(w)
+      && (idf.get(w) ?? 0) > Math.log(1 + visible.length / 2)).length * 10;
+    const score = exact + rare + (rrfById.get(r.id) ?? 0) * 100 + bm25
       + (r.confidence ?? 0.8) * 0.1 + recency * 0.1;
     return { r, score, bm25: bm25 + (entityHit.has(r.id) ? 1 : 0), sig: null as Set<string> | null };
   }).sort((a, b) => b.score - a.score
@@ -258,10 +266,14 @@ export function selectMemoriesDetailed(
     picked.push(item); used += lineLen;
     if (CORE.has(r.kind)) corePicked += 1;
   }
-  const memories = picked.map((p) => p.r).sort((a, b) =>
-    (KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind))
-    || (b.importance ?? 0) - (a.importance ?? 0)
-    || (b.updatedAt ?? 0) - (a.updatedAt ?? 0) || a.id.localeCompare(b.id));
+  // Query present: relevance order is the answer (exact first).
+  // Empty query (Live start): stable kind order for cacheable prefix.
+  const memories = queryWords.length
+    ? picked.map((p) => p.r)
+    : picked.map((p) => p.r).sort((a, b) =>
+      (KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind))
+      || (b.importance ?? 0) - (a.importance ?? 0)
+      || (b.updatedAt ?? 0) - (a.updatedAt ?? 0) || a.id.localeCompare(b.id));
   return { memories, dropped };
 }
 

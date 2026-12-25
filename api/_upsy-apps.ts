@@ -18,6 +18,13 @@ export function isPhoneIntent(text: string, suggestedTool?: string): boolean {
     && /\b(phone|android|device|upsy|control|tap|open|screen|notification)\b/i.test(text);
 }
 
+/** Starfall's own MCP app inside Upsy: routing to it loops
+ *  Starfall -> Upsy -> Starfall. Never a routable hand. */
+export function isSelfUpsyApp(app: UpsyApp): boolean {
+  return /^starfall$/i.test(app.name.trim())
+    || /starfall\.page/i.test(`${app.name} ${app.description ?? ""}`);
+}
+
 /** Parse app_tools list text: "- mcp-xxxx: My phone, the user's own MCP server" */
 export function parseUpsyApps(result: string): UpsyApp[] {
   const apps: UpsyApp[] = [];
@@ -61,7 +68,7 @@ export function relevantUpsyApps(
   limit = 4,
 ): UpsyApp[] {
   const lower = ` ${text.toLowerCase()} `;
-  const scored = apps.map((app, i) => {
+  const scored = apps.filter((app) => !isSelfUpsyApp(app)).map((app, i) => {
     const name = app.name.toLowerCase();
     let score = 0;
     if (lower.includes(name)) score += 20;
@@ -85,7 +92,7 @@ export function relevantUpsyApps(
   // Unknown/custom tool language: bounded discovery sweep. Cached after
   // first expansion, so this is not paid every turn.
   if (suggestedTool || /\b(custom|upsy app|connected app|tool)\b/i.test(text)) {
-    return apps.slice(0, Math.min(limit, apps.length));
+    return apps.filter((a) => !isSelfUpsyApp(a)).slice(0, Math.min(limit, apps.length));
   }
   return [];
 }

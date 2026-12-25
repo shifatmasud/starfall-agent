@@ -19,7 +19,7 @@ import { profileFor } from "./_profile.js";
 import { ownerOnlyResponse } from "./_owner.js";
 import { decryptSecret } from "./_cloud.js";
 import { POST as decidePost } from "./_decide.js";
-import { readAccount } from "./_account.js";
+import { readAccount, writeAccount } from "./_account.js";
 import { assembleMemoryFirstContext } from "./_context-assembly.js";
 import { storeConfigured } from "./_store.js";
 import {
@@ -77,6 +77,28 @@ async function handler(req: Request): Promise<Response> {
     // assembled HERE from the account vault. Client-sent context is
     // ignored for signed-in lanes — the browser is a thin shell.
     const account = await readAccount(ctx.sub);
+    // Server lane owns the thread too: model_ask / typed replies
+    // must land in account.thread or chats_list reads empty forever.
+    const persistTurn = async (reply: string) => {
+      if (!text) return;
+      // Re-read fresh: upstream took seconds, concurrent sync must
+      // not be clobbered by the pre-request snapshot.
+      const fresh = await readAccount(ctx.sub).catch(() => null) ?? account;
+      if (!fresh) return;
+      const now = Date.now();
+      const chatId = fresh.activeChat?.id || "chat_legacy";
+      const turn = [
+        { id: `srv_${now.toString(36)}_u`, chatId, role: "user", text: text.slice(0, 4000),
+          createdAt: now, updatedAt: now, deviceId: "server", deleted: false, attachments: [] },
+        { id: `srv_${now.toString(36)}_a`, chatId, role: "assistant", text: reply.slice(0, 4000),
+          createdAt: now + 1, updatedAt: now + 1, deviceId: "server", deleted: false, attachments: [] },
+      ];
+      const byId = new Map((fresh.thread ?? []).map((m) => [String(m.id), m]));
+      for (const m of turn) byId.set(m.id, m);
+      fresh.thread = [...byId.values()]
+        .sort((a, b) => Number(a.createdAt ?? 0) - Number(b.createdAt ?? 0)).slice(-650);
+      await writeAccount(ctx.sub, fresh).catch(() => undefined);
+    };
     const ai = sanitizeAiSettings(account?.settings.prefs.ai);
     const memoryFirst = assembleMemoryFirstContext({
       records: (account?.records ?? []) as never[],
@@ -128,6 +150,7 @@ async function handler(req: Request): Promise<Response> {
           + memoryFirst.stablePrefix,
         thread: memoryFirst.thread, text, images,
       });
+      if ("reply" in out) await persistTurn(out.reply);
       return "reply" in out ? json({ reply: out.reply }) : json({ error: out.error }, 502);
     }
     const out = await geminiTextReply({
@@ -145,6 +168,7 @@ async function handler(req: Request): Promise<Response> {
       ]),
       generation: geminiGeneration(ai),
     });
+    if ("reply" in out) await persistTurn(out.reply);
     return "reply" in out ? json({ reply: out.reply }) : json({ error: out.error, reason: out.reason, ...(out.upstreamStatus ? { upstreamStatus: out.upstreamStatus } : {}) }, out.status);
   }
 

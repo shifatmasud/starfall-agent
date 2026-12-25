@@ -14,6 +14,8 @@ import { capMemoryRecords, memoryTokens, sanitizeMemoryRecord, tokenSimilarity }
 import { authenticateMcp, createApiKey, listApiKeys, revokeApiKey, type McpIdentity } from "./_mcp-auth.js";
 import { readProfile } from "./_cloud.js";
 import { migrateUpsy, upsyConnected, UPSY_SERVER_ID } from "./_upsy.js";
+import { parseSchedule } from "./_schedule.js";
+import { looksSecret } from "./_secret.js";
 
 const MAX_BYTES = 512 * 1024;
 const hits = new Map<string, { count: number; resetAt: number }>();
@@ -159,7 +161,7 @@ async function callTool(req: Request, id: McpIdentity, name: string, args: Recor
     case "starfall_memory_remember": {
       if (!account.settings.memoryEnabled) return "Memory is turned off, nothing saved.";
       const text = String(args.text ?? "").trim().slice(0, 500);
-      if (!text || /\b(password|api[_ -]?key|secret|token|otp)\b/i.test(text)) return "Refused: empty or looks like a secret.";
+      if (!text || looksSecret(text)) return "Refused: empty or looks like a secret.";
       account.records = rememberInto(account.records, String(args.kind || "preference"), text) as never[];
       await save(); return `Remembered: ${text}`;
     }
@@ -187,23 +189,27 @@ async function callTool(req: Request, id: McpIdentity, name: string, args: Recor
       }
       const rows = [...chats.entries()].filter(([, c]) => !q || c.hits.length)
         .sort((a, b) => b[1].last - a[1].last).slice(0, Math.min(50, Number(args.limit ?? 20) || 20));
-      return rows.length ? rows.map(([cid, c]) => `${cid} · ${c.title || "Chat"} (${c.count} msgs)${c.hits.length ? "\n  " + c.hits.slice(0, 3).join("\n  ") : ""}`).join("\n") : "No chats found.";
+      return rows.length ? rows.map(([cid, c]) => `${cid} - ${c.title || "Chat"} (${c.count} msgs)${c.hits.length ? "\n  " + c.hits.slice(0, 3).join("\n  ") : ""}`).join("\n") : "No chats found.";
     }
     case "starfall_schedule_list": {
       const list = account.schedules.filter((x) => !x.deleted);
-      return list.length ? list.map((x) => `${x.id} · ${String(x.title)} (${x.enabled ? "on" : "paused"})`).join("\n") : "No schedules yet.";
+      return list.length ? list.map((x) => `${x.id} - ${String(x.actionText || x.title)} (${x.enabled ? "on" : "paused"}${x.nextRunAt ? `, next ${new Date(Number(x.nextRunAt)).toISOString()}` : ""})`).join("\n") : "No schedules yet.";
     }
     case "starfall_schedule_create": {
       const words = String(args.words ?? "").trim();
       if (!words) return "Give scheduling words, like 'every weekday 9am open WhatsApp'.";
-      account.schedules.unshift({ id: `sch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
-        title: words.slice(0, 60), actionText: words, kind: "time",
-        recurrence: /weekday/i.test(words) ? "weekdays" : /every day|daily/i.test(words) ? "daily" : "once",
-        time: "09:00", days: [], onceAt: null, timezone: account.settings.timezone,
-        enabled: true, trusted: false, cloud: true, nextRunAt: null, lastRunAt: null,
+      const parsed = parseSchedule(words, { timezone: account.settings.timezone });
+      if (!parsed) return "I need a time to schedule that, like 'tomorrow 9am' or 'every day 6pm'. Nothing saved yet.";
+      const id = `sch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+      account.schedules.unshift({ id,
+        title: parsed.title, actionText: parsed.actionText, kind: "time",
+        recurrence: parsed.recurrence, time: parsed.time, days: parsed.days,
+        onceAt: parsed.onceAt, timezone: account.settings.timezone,
+        enabled: true, trusted: false, cloud: true, nextRunAt: parsed.nextRunAt, lastRunAt: null,
         eventServerId: "", eventTool: "", eventCondition: "", pollMinutes: 15,
         createdAt: Date.now(), updatedAt: Date.now() });
-      await save(); return `Schedule saved (24/7 cloud): ${words}`;
+      await save();
+      return `Schedule saved (24/7 cloud): ${parsed.describe}. Id ${id}.`;
     }
     case "starfall_schedule_update": {
       const s = account.schedules.find((x) => x.id === args.id && !x.deleted);
@@ -246,22 +252,23 @@ async function callTool(req: Request, id: McpIdentity, name: string, args: Recor
         if (!saved.has(name)) saved.set(name, { name, url: String(c.url ?? ""), paused: Boolean(c.paused),
           tools: Array.isArray(c.tools) ? (c.tools as { name?: string }[]).map((t) => String(t.name ?? "")).filter(Boolean) : [] });
       }
-      const lines = [`Upsy (upsy) — ${connected ? "connected" : "not connected"}${upsy?.paused ? " paused" : ""}`];
+      const lines = [`Upsy (upsy) - ${connected ? "connected" : "not connected"}${upsy?.paused ? " paused" : ""}`];
       for (const d of defaults) {
         const s = saved.get(d.name); saved.delete(d.name);
         lines.push(s && s.url
-          ? `${d.name} — connected${s.paused ? " paused" : ""}`
-          : `${d.name} — default, not connected${d.url ? ` (${d.url})` : ""}`);
-        if (s?.tools.length) lines.push(`  tools: ${s.tools.slice(0, 40).join(", ")}`);
+          ? `${d.name} - connected${s.paused ? " paused" : ""}`
+          : `${d.name} - default, not connected${d.url ? ` (${d.url})` : ""}`);
+        if (s?.tools.length) lines.push(`  tools: ${[...new Set(s.tools)].slice(0, 40).join(", ")}`);
       }
-      if (upsy?.tools?.length) lines.splice(1, 0, `  tools: ${upsy.tools.map((t) => t.name).slice(0, 40).join(", ")}`);
+      if (upsy?.tools?.length) lines.splice(1, 0, `  tools: ${[...new Set(upsy.tools.map((t) => t.name))].slice(0, 40).join(", ")}`);
       for (const s of saved.values()) {
-        lines.push(`${s.name} — ${s.url ? "connected" : "not connected"}${s.paused ? " paused" : ""}`);
-        if (s.tools.length) lines.push(`  tools: ${s.tools.slice(0, 40).join(", ")}`);
+        lines.push(`${s.name} - ${s.url ? "connected" : "not connected"}${s.paused ? " paused" : ""}`);
+        if (s.tools.length) lines.push(`  tools: ${[...new Set(s.tools)].slice(0, 40).join(", ")}`);
       }
-      const tools = account.toolIndex?.cards ?? [];
-      return lines.join("\n") + `\nTools known: ${tools.length}`
-        + (tools.length ? "\n" + tools.slice(0, 60).map((t) => `${t.serverName} · ${t.tool}`).join("\n") : "");
+      const tools = (account.toolIndex?.cards ?? [])
+        .filter((t) => !String(t.tool).startsWith("starfall_"));
+      const known = new Set(tools.map((t) => `${t.serverName}|${t.tool}`));
+      return lines.join("\n") + `\nTools known: ${known.size}`;
     }
     case "starfall_agent_run":
       return apiCall(req, id, { route: "/api/connector", method: "POST", query: { action: "dispatch" },
