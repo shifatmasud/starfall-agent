@@ -90,6 +90,10 @@ export function McpConsent() {
             {signedIn ? (
               <form method="post" action="/api/oauth/authorize" onSubmit={() => setConnecting(true)}>
                 {fields.map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+                {/* sf_consent proves the server already validated this
+                    client+redirect, so the POST skips the vault read
+                    and cannot queue behind the busy owner DO. */}
+                {q.get("sf_consent") && <input type="hidden" name="sf_consent" value={q.get("sf_consent")!} />}
                 <Button type="submit" variant="primary" size="M" transition={gentleSpring}
                   customRadius={shadeTokens.Radius.L} className="btn-tap auth-gate-btn"
                   disabled={connecting}>
