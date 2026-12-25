@@ -140,7 +140,10 @@ export async function geminiTextReply(opts: {
       if (res.ok && reply) { thinkingIdxByModel.set(opts.model, thinkingIdx); return { reply: reply.slice(0, 12_000) }; }
       last = classify(res.ok ? 200 : res.status, data);
       const upstreamMsg = String((data?.error as { message?: string } | undefined)?.message ?? "");
-      if (!res.ok && res.status === 400 && /thinking/i.test(upstreamMsg)
+      // Any 400 may be the thinking config (Google's message does
+      // not always name it — flash-lite-latest 400, 2026-12-26);
+      // variants are finite and fast, key errors just fail thrice.
+      if (!res.ok && res.status === 400
         && thinkingIdx < thinkingVariants.length - 1) {
         thinkingIdx += 1; last = { ...last, retryable: true };
         if (!thinkingVariants[thinkingIdx]) maxOutputTokens = Math.max(2048, maxOutputTokens);
