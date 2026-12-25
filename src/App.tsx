@@ -38,20 +38,32 @@ import { UserCircle } from "@phosphor-icons/react/dist/csr/UserCircle";
 import { X } from "@phosphor-icons/react/dist/csr/X";
 import upsyIcon from "./assets/connectors/upsy.png";
 import instaboxIcon from "./assets/connectors/instabox.svg";
-import droidpodIcon from "./assets/connectors/droidpod.png";
-import winpodIcon from "./assets/connectors/winpod.png";
-import browserpodIcon from "./assets/connectors/browserpod.png";
+import droidpodIconLight from "./assets/connectors/droidpod-light.png";
+import droidpodIconDark from "./assets/connectors/droidpod-dark.png";
+import winpodIconLight from "./assets/connectors/winpod-light.png";
+import winpodIconDark from "./assets/connectors/winpod-dark.png";
+import browserpodIconLight from "./assets/connectors/browserpod-light.png";
+import browserpodIconDark from "./assets/connectors/browserpod-dark.png";
 // Official app icons for the Connectors list (reuse, never redrawn):
-// Upsy/InstaBox from their sites, pods from their own repos.
-const CONNECTOR_ICONS: Record<string, string> = {
-  upsy: upsyIcon, instabox: instaboxIcon, droidpod: droidpodIcon,
-  winpod: winpodIcon, browserpod: browserpodIcon,
+// Upsy/InstaBox from their sites, pods from their own repos — each pod
+// ships official light/dark variants, switched by the resolved Shade
+// theme on :root (data-shade-theme), so system theme follows too.
+const CONNECTOR_ICONS: Record<string, { light: string; dark?: string }> = {
+  upsy: { light: upsyIcon }, instabox: { light: instaboxIcon },
+  droidpod: { light: droidpodIconLight, dark: droidpodIconDark },
+  winpod: { light: winpodIconLight, dark: winpodIconDark },
+  browserpod: { light: browserpodIconLight, dark: browserpodIconDark },
 };
 function ConnectorAppIcon({ catalogId }: { catalogId?: string }) {
-  const src = catalogId ? CONNECTOR_ICONS[catalogId] : undefined;
+  const icon = catalogId ? CONNECTOR_ICONS[catalogId] : undefined;
   return (
     <span className="settings-row-icon connector-app-icon" aria-hidden="true">
-      {src ? <img src={src} alt="" /> : <Plug size={20} weight="bold" />}
+      {icon ? (
+        <>
+          <img className="connector-icon-light" src={icon.light} alt="" />
+          {icon.dark ? <img className="connector-icon-dark" src={icon.dark} alt="" /> : null}
+        </>
+      ) : <Plug size={20} weight="bold" />}
     </span>
   );
 }
