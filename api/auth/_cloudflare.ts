@@ -142,6 +142,12 @@ export async function callback(req:Request):Promise<Response>{
       const out=await provisionOwnStarfall({accountId:account.id,email,accessToken:token.access_token,entryUrl:url.origin,
         release:{version:manifest.version,assets:manifest.assets,workerJs:await workerRes.blob()},
         loadAsset:async(a)=>{const r=await own(a.path);if(!r.ok)throw new Error(`asset ${a.path} ${r.status}`);return r.blob();}});
+      for(let i=0;i<5;i++){ // best-effort readiness: new secret/version live?
+        try{const me=await fetch(`${out.url}/api/auth/me`,{signal:AbortSignal.timeout(4000)});
+          const body=await me.json().catch(()=>null) as {releaseVersion?:string}|null;
+          if(body?.releaseVersion===manifest.version) break;}catch{/* keep waiting briefly */}
+        await new Promise(r=>setTimeout(r,1500));
+      }
       const handoff=await createHandoffToken(out.handoffSecret,user);
       return new Response(null,{status:302,headers:[["Location",`${out.url}/api/auth/handoff?t=${encodeURIComponent(handoff)}`],...clearCookies] as unknown as HeadersInit});
     }catch(e){
@@ -159,15 +165,27 @@ export async function callback(req:Request):Promise<Response>{
 export async function handoff(req:Request):Promise<Response>{
   const url=new URL(req.url); const secret=(process.env.HANDOFF_SECRET??"").trim();
   const user=secret?await verifyHandoffToken(secret,url.searchParams.get("t")??""):null;
-  if(!user) return json({error:"This sign-in link expired. Go back and tap Create my Starfall again."},400);
+  if(!user){
+    // Already signed in here: a stale/replayed link just goes home.
+    if(await readSession(req)) return new Response(null,{status:302,headers:{Location:"/?signedin=cloudflare","Cache-Control":"no-store"}});
+    // Plain retry page, never raw JSON. A just-provisioned home may
+    // not have the new HANDOFF_SECRET live yet (deploy propagation /
+    // secret rotation on re-provision), so auto-retry the same link a
+    // few times before asking the user to start again at the entry.
+    const tries=Math.min(4,Math.max(0,Number(url.searchParams.get("r")??0)||0));
+    const entry=(process.env.STARFALL_ENTRY_URL??"").trim().replace(/\/$/,"");
+    const retry=entry?`${entry}/api/auth/cloudflare?next=provision`:"/api/auth/cloudflare?next=provision";
+    const again=new URL(url); again.searchParams.set("r",String(tries+1));
+    const refresh=tries<4?`<meta http-equiv="refresh" content="2;url=${again.pathname}${again.search}">`:"";
+    const note=tries<4?"Finishing your sign-in…":"This sign-in link expired. Tap below to create/open your Starfall again.";
+    return new Response(`<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'>${refresh}<title>Starfall sign-in</title><body style='font-family:system-ui;padding:2rem;line-height:1.5'><h1>Starfall sign-in</h1><p>${note}</p><p><a href="${retry}">Create my Starfall</a></p><p><a href="/">Open my Starfall</a></p></body>`,
+      {status:400,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer"}});
+  }
   try{
     const {get,put,storeConfigured}=await import("../_store.js");
-    if(storeConfigured()){
-      const key=`handoff/${user.nonce}`;
-      if(await get(key)) return json({error:"This sign-in link was already used."},400);
-      await put(key,String(Date.now()));
-    }
-  }catch{/* nonce burn is best-effort; token still expires in 5 min */}
+    if(storeConfigured()&&!(await get(`handoff/${user.nonce}`)))
+      await put(`handoff/${user.nonce}`,String(Date.now())); // first-use record only; replay stays idempotent
+  }catch{/* record is best-effort; token still expires in 15 min */}
   const session=await sessionCookie({sub:user.sub,login:user.login,name:user.name,avatar:user.avatar,email:user.email,accountId:user.accountId});
-  return new Response(null,{status:302,headers:[["Location","/?signedin=cloudflare"],["Set-Cookie",session]] as unknown as HeadersInit});
+  return new Response(null,{status:302,headers:[["Location","/?signedin=cloudflare"],["Set-Cookie",session],["Cache-Control","no-store"],["Referrer-Policy","no-referrer"]] as unknown as HeadersInit});
 }
