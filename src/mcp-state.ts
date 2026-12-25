@@ -14,6 +14,15 @@ export function connectorConfigKey(server: Pick<McpServerConfig, "url" | "token"
   return JSON.stringify([server.url, server.token, server.headers, server.proxyUrl]);
 }
 
+/** "Connected" with no discovered tools is not connected: discovery
+ * returned empty (key permissions / stale copy), so it must retest
+ * instead of sitting on a green pill with 0 actions forever. */
+export function connectedWithoutTools(
+  server: Pick<McpServerConfig, "status" | "tools">,
+): boolean {
+  return server.status === "connected" && server.tools.length === 0;
+}
+
 function hasRuntimeConnectionState(server: McpServerConfig): boolean {
   return server.status !== "not-tested" || server.tools.length > 0;
 }
@@ -91,6 +100,16 @@ export function mergeSyncedServer(
     }))
     : current.tools;
   if (sameConnection) {
+    // Connected-but-0-tools must rediscover, not be preserved as-is.
+    if (connectedWithoutTools(current) && remote.url && !remote.paused) {
+      return {
+        needsReconnect: true,
+        server: {
+          ...current, ...remote,
+          status: "connecting", tools, note: "Connecting…", route: undefined,
+        },
+      };
+    }
     return {
       needsReconnect: false,
       server: {

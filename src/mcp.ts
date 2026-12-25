@@ -236,6 +236,16 @@ export async function disconnectMcp(serverId: string): Promise<void> {
 
 /** Dynamic tools/list discovery via the official SDK. */
 export async function listMcpTools(server: McpServerConfig): Promise<McpToolInfo[]> {
+  const tools = await listMcpToolsOnce(server);
+  if (tools.length) return tools;
+  // Empty list on a cached session can be a stale/stateless-server
+  // artifact: drop the session, re-handshake once, then believe it.
+  // (A scope-filtered key still returns 0 — caller says so plainly.)
+  await disconnectMcp(server.id);
+  return listMcpToolsOnce(server);
+}
+
+async function listMcpToolsOnce(server: McpServerConfig): Promise<McpToolInfo[]> {
   const client = await connect(server);
   // Follow pagination: large MCP servers page their tool list, and a
   // first-page-only list makes real tools look unavailable.

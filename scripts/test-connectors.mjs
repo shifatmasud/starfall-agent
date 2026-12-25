@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import {
   DEFAULT_CONNECTORS, POD_PRESETS, unifyServers, catalogForServer,
   cloudLabel, isCloudUploadable, upsyState, needsKeyBeforeConnect,
-  UPSY_MCP_URL, UPSY_CONNECT_PATH,
+  UPSY_MCP_URL, UPSY_CONNECT_PATH, zeroToolsNote,
 } from "../src/connectors.ts";
 
 // Default list = Upsy + 3 pods, each with instructions + links. Nothing else.
@@ -90,6 +90,20 @@ assert.equal(dupes.filter((s) => s.name === "InstaBox (cloud computer)").length,
 assert.equal(dupes.find((s) => s.name === "InstaBox (cloud computer)").id, "i3", "keyed copy kept");
 assert.equal(dupes.filter((s) => s.name === "My custom").length, 2, "exact dup dropped, distinct kept");
 assert.deepEqual(unifyServers(dupes).map((s) => s.id), dupes.map((s) => s.id), "dedupe idempotent");
+
+// Regression 2026-12-26: InstaBox "connected, 0 tools". A bare copy
+// with stale connected status must not shadow the keyed/server-side
+// copy, and the 0-actions note must name the key-scope fix.
+const shadowed = unifyServers([
+  { id: "bare", name: "InstaBox (cloud computer)", url: "https://api.instabox.sh/mcp", status: "connected", tools: [], note: "" },
+  { id: "keyed", name: "InstaBox (cloud computer)", url: "https://api.instabox.sh/mcp", serverSide: true, tools: [], note: "" },
+]);
+assert.equal(shadowed.find((s) => s.name === "InstaBox (cloud computer)").id, "keyed",
+  "keyed copy beats bare connected-0 copy");
+assert.match(zeroToolsNote({ name: "InstaBox (cloud computer)", url: "https://api.instabox.sh/mcp" }),
+  /0 actions.*Full access.*machines:read/s);
+assert.match(instabox.instructions.join(" "), /Full access/);
+assert.match(instabox.instructions.join(" "), /machines:read \+ machines:write \+ images:read/);
 
 // Catalog matching for instructions in the row body.
 assert.equal(catalogForServer({ name: "WinPod (computer)" })?.id, "winpod");

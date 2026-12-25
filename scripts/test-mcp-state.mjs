@@ -7,6 +7,7 @@ import {
   patchServer,
   upsertUpsyServer,
   upsyDisplayStatus,
+  connectedWithoutTools,
 } from "../src/mcp-state.ts";
 
 const server = (patch = {}) => ({
@@ -103,4 +104,15 @@ assert.equal(upsyDisplayStatus(true, "not-tested"), "Connecting…");
 assert.equal(upsyDisplayStatus(true, "connected"), "Connected");
 assert.equal(upsyDisplayStatus(false, undefined), "Not connected");
 assert.equal(upsyDisplayStatus(true, "unreachable"), "Can't reach");
-console.log("mock MCP state tests: 8 passed");
+// Regression 2026-12-26: connected with 0 tools rediscoveries on sync,
+// never preserved as a green 0-action state.
+assert.equal(connectedWithoutTools(server({ status: "connected", tools: [] })), true);
+assert.equal(connectedWithoutTools(server({ status: "connected", tools: [tool] })), false);
+{
+  const current = server({ status: "connected", tools: [], note: "Connected, but no actions found." });
+  const remote = { ...server({ tools: [] }), updatedAt: 4 };
+  const { server: merged, needsReconnect } = mergeSyncedServer(current, remote);
+  assert.equal(needsReconnect, true);
+  assert.equal(merged.status, "connecting");
+}
+console.log("mock MCP state tests: 9 passed");

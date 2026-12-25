@@ -113,7 +113,7 @@ import {
 } from "./mcp";
 import {
   connectorConfigKey, isLatestConnectionAttempt, mergeLoadedServers,
-  mergeSyncedServer, patchServer, upsertUpsyServer, upsyDisplayStatus } from "./mcp-state";
+  connectedWithoutTools, mergeSyncedServer, patchServer, upsertUpsyServer, upsyDisplayStatus } from "./mcp-state";
 import { registerServiceWorker, acquireWakeLock, isStandalone, isIos, type InstallPromptEvent } from "./pwa";
 import {
   AUTO_SYNC_INTERVAL_MS, acquireSyncLock, completeSyncJob, enqueueSync,
@@ -158,7 +158,7 @@ import {
 import { connectivityNotice, voiceStartErrorMessage } from "./edge";
 import { parseInstantLink, expandMacro, enqueueOutbox, drainableOutbox, TokenPrewarm, type OutboxItem } from "./instant";
 import {
-  catalogForServer, cloudLabel, POD_PRESETS, needsKeyBeforeConnect, isCloudUploadable, remoteMcpUrlError, unifyServers,
+  catalogForServer, cloudLabel, POD_PRESETS, needsKeyBeforeConnect, isCloudUploadable, remoteMcpUrlError, unifyServers, zeroToolsNote,
   UPSY_CONNECT_PATH, UPSY_DISCONNECT_PATH, UPSY_MCP_URL, UPSY_STATUS_PATH,
 } from "./connectors";
 import { parseRoute, routeHash, routesEqual, SETTINGS_GROUPS, type Route, type SettingsSection } from "./route";
@@ -1036,6 +1036,21 @@ export default function App() {
     log(`${server.name}: saved key and headers removed.`, "mcp");
   }, [log, updateServers]);
 
+  // Discovered tools must reach the server profile too: background
+  // dispatch routes over profile tools, so UI-only tools read as
+  // "0 tools" there. Empty token/headers keep the stored secret.
+  const persistConnectorTools = useCallback((server: McpServerConfig, tools: McpServerConfig["tools"]) => {
+    if (server.id === "upsy-mcp" || !githubRef.current?.user || !tools.length) return;
+    void fetch("/api/connector?action=save", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: server.id, name: server.name, url: server.url,
+        scopes: server.scopes, paused: server.paused, tools,
+      }),
+    }).catch(() => undefined);
+  }, []);
+
   const testMcp = useCallback(async (
     server: McpServerConfig,
     options: { quiet?: boolean } = {},
@@ -1073,6 +1088,9 @@ export default function App() {
     updateServers((list) => patchServer(list, current.id, { status: "connecting", note: "Connecting…" }));
     try {
       const tools = await listMcpTools(current);
+      // Answered-but-0-actions is not Connected (InstaBox filters
+      // tools by key scopes): fail plainly so the key can be fixed.
+      if (!tools.length && current.id !== "upsy-mcp") throw new Error(zeroToolsNote(current));
       if (!stillCurrent()) return serversRef.current.find((x) => x.id === current.id)?.status === "connected";
       const live = serversRef.current.find((x) => x.id === current.id)!;
       const merged = tools.map((t) => ({
@@ -1087,6 +1105,7 @@ export default function App() {
           ? `Ready — ${tools.length} action${tools.length === 1 ? "" : "s"} found, safe ones on.`
           : "Connected, but no actions found.",
       }));
+      persistConnectorTools(current, merged);
       log(`${current.name} connected with ${tools.length} action${tools.length === 1 ? "" : "s"}.`, "mcp",
         { key: "connectors-connected", text: "Connectors connected.", tone: "success" });
       if (!options.quiet) {
@@ -1110,6 +1129,7 @@ export default function App() {
           }));
           try {
             const tools = await listMcpTools(renewed);
+            if (!tools.length && renewed.id !== "upsy-mcp") throw new Error(zeroToolsNote(renewed));
             const live = serversRef.current.find((x) => x.id === current.id);
             if (!live || !isLatestConnectionAttempt(connectionAttemptsRef.current, current.id, attempt)) {
               return live?.status === "connected";
@@ -1125,6 +1145,7 @@ export default function App() {
                 ? `Ready — ${tools.length} action${tools.length === 1 ? "" : "s"} found, safe ones on.`
                 : "Connected, but no actions found.",
             }));
+            persistConnectorTools(renewed, tools);
             log(`${current.name} reconnected with ${tools.length} action${tools.length === 1 ? "" : "s"}.`, "mcp",
               { key: "connectors-connected", text: "Connectors connected.", tone: "success" });
             return true;
@@ -1154,7 +1175,7 @@ export default function App() {
     } finally {
       testInFlightRef.current.delete(flightKey);
     }
-  }, [beginConnectionAttempt, log, serverizeConnector, updateServers]);
+  }, [beginConnectionAttempt, log, persistConnectorTools, serverizeConnector, updateServers]);
 
   // Upsy lives on the server: ask the server, join as a tokenless
   // same-server connector. The browser never holds an Upsy credential.
@@ -1386,7 +1407,9 @@ export default function App() {
       // Reconnect from the deduped list: duplicates must not each
       // fire a connect attempt (2026-12-25 InstaBox 4x screenshot).
       const reconnectList = unified
-        .filter((server) => server.url && !server.paused && server.status !== "connected" && !needsKeyBeforeConnect(server))
+        .filter((server) => server.url && !server.paused
+          && (server.status !== "connected" || connectedWithoutTools(server))
+          && !needsKeyBeforeConnect(server))
         .sort((a, b) => Number(b.id === "upsy-mcp") - Number(a.id === "upsy-mcp"));
       void mapPool(reconnectList, 3,
         async (server) => { await testMcp(server, { quiet: true }); });
@@ -5037,6 +5060,19 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                         <div className="settings-card-actions connector-actions">
                           {!isConnected ? (
                             <>
+                              {Boolean(server.url) && (
+                                <Button transition={gentleSpring}
+                                  type="button"
+                                  variant="primary"
+                                  size="M"
+                                  customRadius={btnRadius}
+                                  className="btn-auto btn-tap"
+                                  style={BTN_M_STYLE}
+                                  onClick={() => void testMcp(server)}
+                                >
+                                  {isPairing ? "Connecting…" : "Connect"}
+                                </Button>
+                              )}
                               {showOAuth && (
                                 <Button transition={gentleSpring} 
                                   type="button"

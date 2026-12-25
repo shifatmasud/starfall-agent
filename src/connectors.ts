@@ -58,7 +58,7 @@ export const DEFAULT_CONNECTORS: ConnectorCatalogEntry[] = [
     cloud: "cloud",
     url: "https://api.instabox.sh/mcp",
     instructions: [
-      "Free plan: 1 machine. Create an InstaBox API key, then paste it in the Authorization: Bearer field below and tap Connect.",
+      "Free plan: 1 machine. Create a Full access InstaBox API key (a Restricted key needs machines:read + machines:write + images:read, or it connects with 0 actions), paste it in the Authorization: Bearer field below and tap Connect.",
       "The hosted link is filled for you. Your key is saved encrypted on your server, never shown again.",
       "Honest limit: the machine pauses after 30 minutes idle and wakes when used. It is a cloud hand, not your 24/7 home.",
     ],
@@ -125,11 +125,13 @@ interface ServerLike {
   headers?: string; serverSide?: boolean; status?: string; tools?: unknown[];
 }
 
-/** Which duplicate copy survives: connected/keyed/server-side beats bare. */
+/** Which duplicate copy survives: discovered tools and a saved key beat
+ * a bare copy — even one whose stale status says "connected" with
+ * 0 tools (that copy must never shadow the keyed one). */
 function copyScore(s: ServerLike): number {
-  return (s.status === "connected" ? 8 : 0)
+  return (s.tools?.length ? 8 : 0)
     + (s.token || s.headers || s.serverSide ? 4 : 0)
-    + (s.tools?.length ? 2 : 0)
+    + (s.status === "connected" && s.tools?.length ? 2 : 0)
     + (s.url ? 1 : 0);
 }
 
@@ -240,4 +242,18 @@ export const isRemoteMcpUrl = (raw: string) => remoteMcpUrlError(raw) === null;
 export function needsKeyBeforeConnect(server: { name: string; url?: string; token?: string; headers?: string; serverSide?: boolean }): boolean {
   const catalog = catalogForServer(server);
   return Boolean(catalog?.url && server.url === catalog.url && !server.token && !server.headers && !server.serverSide);
+}
+
+/** Plain next step when initialize succeeds but tools/list is empty:
+ * the server answered, so this is almost always key permissions —
+ * InstaBox filters its tool list by the key's scopes. Never call
+ * that state "Connected". */
+export function zeroToolsNote(server: { name: string; url?: string }): string {
+  if (catalogForServer(server)?.id === "instabox") {
+    return "InstaBox answered, but your key shows 0 actions. "
+      + "Make a Full access key (or Restricted with machines:read + "
+      + "machines:write + images:read), paste it above, then tap Connect.";
+  }
+  return "This server answered, but gave 0 actions. Check the key "
+    + "permissions for this connector, then tap Connect again.";
 }
