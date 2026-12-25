@@ -101,4 +101,24 @@ assert.equal((await rpc("tools/list",{},{authorization:`Bearer ${created.key}`})
 // Refresh rotates
 r=await oauth.POST(new Request("https://starfall.example/api/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"refresh_token",refresh_token:tok.refresh_token,client_id:client.client_id})}));
 assert.equal(r.status,200); const tok2=await r.json(); assert.notEqual(tok2.refresh_token,tok.refresh_token);
+
+// Connect silent-failure regression (2026-12-25): POST with a stale/
+// missing session must bounce to a VISIBLE sign-in state (notice), the
+// SPA must re-read the hash on hashchange (hash-only redirect otherwise
+// looks identical and Connect loops silently), Connect must show
+// progress, and browser-form errors must be plain HTML, never raw JSON.
+r=await oauth.POST(new Request("https://starfall.example/api/oauth/authorize",{method:"POST",
+ headers:{"Content-Type":"application/x-www-form-urlencoded"},
+ body:new URLSearchParams({response_type:"code",client_id:client.client_id,redirect_uri:"http://127.0.0.1:8765/callback",code_challenge:challenge,code_challenge_method:"S256",state:"xyz",resource:"https://starfall.example/mcp"})}));
+assert.equal(r.status,302,"stale-session POST redirects, no silent loop");
+const staleQ=new URLSearchParams(new URL(r.headers.get("location"),"https://starfall.example").hash.split("?")[1]);
+assert.equal(staleQ.get("signed_in"),"0"); assert.equal(staleQ.get("notice"),"session","visible reason on bounce");
+assert.match(consentSrc,/hashchange/,"consent re-reads hash on hash-only redirect");
+assert.match(consentSrc,/Connecting/,"Connect shows progress on tap");
+assert.match(consentSrc,/notice/,"consent shows plain notice reason");
+r=await oauth.POST(new Request("https://starfall.example/api/oauth/authorize",{method:"POST",
+ headers:{"Content-Type":"application/x-www-form-urlencoded",Accept:"text/html"},
+ body:new URLSearchParams({response_type:"code",client_id:"nope",redirect_uri:"http://127.0.0.1:8765/callback",code_challenge:challenge,code_challenge_method:"S256"})}));
+assert.equal(r.status,400); assert.match(r.headers.get("content-type")||"",/text\/html/,"browser form error is plain HTML");
+assert.doesNotMatch(await r.text(),/\{"error"/,"no raw JSON for browser form");
 console.log("mcp oauth+bearer full-access tests passed");
