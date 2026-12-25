@@ -36,11 +36,11 @@ const consentHash = (p: AuthorizeParams) =>
 // styles. Signed in: one Connect button (POST). Signed out: same page,
 // button signs in first and the tap already given counts as consent
 // (signed token + cookie), so no second consent page.
-async function consentPage(p: AuthorizeParams, clientName: string, signedIn: boolean): Promise<Response> {
+async function consentPage(p: AuthorizeParams, clientName: string, signedIn: boolean, notice = ""): Promise<Response> {
   const q = new URLSearchParams({ response_type: "code", client_id: p.clientId,
     redirect_uri: p.redirectUri, code_challenge: p.challenge, code_challenge_method: "S256",
     ...(p.state ? { state: p.state } : {}), resource: p.resource,
-    client_name: clientName, signed_in: signedIn ? "1" : "0",
+    client_name: clientName, signed_in: signedIn ? "1" : "0", ...(notice ? { notice } : {}),
     // Signed consent in the URL itself: sign-in may finish in a
     // different browser context where the consent cookie never existed.
     sf_consent: await signPayload({ h: await consentHash(p) }, 600_000) });
@@ -102,14 +102,25 @@ async function handler(req: Request): Promise<Response> {
     const p = paramsOf(q, origin);
     // Parallel: client lookup (store) + session check (local).
     const [client, user] = await Promise.all([readClient(p.clientId), readSession(req)]);
-    if (!client || !client.redirectUris.includes(p.redirectUri)) return err("invalid_client", "unknown client or redirect_uri");
+    // Browser-form POST errors are plain pages, never raw JSON in a
+    // webview (silent-failure lesson, 2026-12-25). API callers keep JSON.
+    const formError = (error: string, description: string) =>
+      req.method === "POST" && (req.headers.get("accept") ?? "").includes("text/html")
+        ? new Response(`<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>Starfall connect</title><body style='font-family:system-ui;padding:2rem;line-height:1.5'><h1>Connect could not finish</h1><p>${description}. Nothing was connected. Go back to the app and tap Connect again.</p><p><a href="/">Open Starfall</a></p></body>`,
+            { status: 400, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } })
+        : err(error, description);
+    if (!client || !client.redirectUris.includes(p.redirectUri)) return formError("invalid_client", "unknown client or redirect_uri");
     if (q.get("response_type") !== "code" || q.get("code_challenge_method") !== "S256" || !p.challenge)
-      return err("invalid_request", "authorization code + PKCE S256 required");
+      return formError("invalid_request", "authorization code + PKCE S256 required");
     const owner = !!user && isDeploymentOwner(user);
     if (req.method === "POST") {
       // The one tap. Session cookie is SameSite=Lax, so a cross-site
       // form POST carries no session and lands here signed out.
-      if (!owner) return consentPage(p, client.name, false);
+      // Stale/missing session on the Connect tap: bounce to the
+      // signed-out consent WITH a visible notice. The SPA re-reads the
+      // hash on hashchange, so this never looks like a silent no-op.
+      // Never auto-consent from POST (login-CSRF): sign-in tap is next.
+      if (!owner) return consentPage(p, client.name, false, "session");
       return issueCodeRedirect(user!, p);
     }
     if (!owner) {
