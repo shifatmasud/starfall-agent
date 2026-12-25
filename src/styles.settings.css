@@ -178,20 +178,6 @@
   display: block;
 }
 
-/* Official dark variants only in dark theme; single-variant icons
-   (Upsy/InstaBox) keep their one image in both. */
-.connector-app-icon .connector-icon-dark {
-  display: none;
-}
-
-[data-shade-theme="dark"] .connector-app-icon .connector-icon-dark {
-  display: block;
-}
-
-[data-shade-theme="dark"] .connector-app-icon .connector-icon-light:not(:only-child) {
-  display: none;
-}
-
 .settings-row-text {
   display: flex;
   flex-direction: column;

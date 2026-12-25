@@ -152,6 +152,15 @@ check("connectors Phosphor Plug icon in rail + settings, no emoji, MCP guide pre
   assert.match(read("src/route.ts"), /"mcp"/);
 });
 
+check("pod connector icons use dark variant in both themes (Shifat 2026-12-25)", () => {
+  for (const pod of ["droidpod", "winpod", "browserpod"]) {
+    assert.match(app, new RegExp(`${pod}-dark\\.png`), `${pod} dark icon import`);
+    assert.ok(!app.includes(`${pod}-light.png`), `${pod} light icon must not render in light theme`);
+  }
+  assert.ok(!settings.includes("connector-icon-light"), "no theme-switched connector icon CSS");
+  assert.ok(!settings.includes("connector-icon-dark"), "no theme-switched connector icon CSS");
+});
+
 check("icon/text visual weight balanced in settings + sidebar", () => {
   const sv = read("src/components/SettingsView.tsx");
   // Settings label is Title M 16/600: icons 20 bold (stroke ~ label stem), MCP filled mark 20.
