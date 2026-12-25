@@ -6,6 +6,7 @@ import { decide as decideLocal, type DecideRequest, type DecideResponse } from "
 import { fetchWithTimeout } from "./connecting.ts";
 import { GENUI_INSTRUCTION } from "./genui";
 import type { MediaPart } from "./media";
+import { buildGeminiContents, geminiTextReply } from "./gemini-text";
 
 export type { DecideRequest, DecideResponse };
 
@@ -125,41 +126,24 @@ export async function textReply(
       return { error: "No connection right now. Starfall will reconnect by itself." };
     }
   }
-  // Guest device key: same text lane, direct to Google.
-  try {
-    const parts: Record<string, unknown>[] = [
-      ...(opts.images ?? []).slice(0, 4).map((img) => ({
-        inlineData: { mimeType: img.mimeType, data: img.data },
-      })),
-      ...(opts.media ?? []).slice(0, 4).map((m) => ({
-        inlineData: { mimeType: m.mimeType, data: m.data },
-      })),
-      { text: clean },
-    ];
-    const res = await fetchWithTimeout(
-      `${GOOGLE}/models/${TEXT_MODEL}:generateContent`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: textSystemInstruction(opts.context) }] },
-          contents: [{ role: "user", parts }],
-          generationConfig: { maxOutputTokens: 1024 },
-        }),
-      },
-      30_000,
-    );
-    const data = await res.json().catch(() => null) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
-    } | null;
-    const reply = data?.candidates?.[0]?.content?.parts
-      ?.map((p) => p.text ?? "").join("").trim();
-    return reply
-      ? { reply }
-      : { error: "Starfall could not answer just now. Try again." };
-  } catch {
-    return { error: "No connection right now. Starfall will reconnect by itself." };
-  }
+  // Guest device key: same text lane, direct to Google, same
+  // contents builder + failure words as the server lane.
+  const parts: { text?: string; inlineData?: { mimeType: string; data: string } }[] = [
+    ...(opts.images ?? []).slice(0, 4).map((img) => ({
+      inlineData: { mimeType: img.mimeType, data: img.data },
+    })),
+    ...(opts.media ?? []).slice(0, 4).map((m) => ({
+      inlineData: { mimeType: m.mimeType, data: m.data },
+    })),
+    { text: clean },
+  ];
+  const out = await geminiTextReply({
+    key: apiKey, model: TEXT_MODEL,
+    system: textSystemInstruction(opts.context),
+    contents: buildGeminiContents([], parts),
+    generation: { maxOutputTokens: 1024 },
+  });
+  return "reply" in out ? { reply: out.reply } : { error: out.error };
 }
 
 export function textSystemInstruction(context?: string): string {
