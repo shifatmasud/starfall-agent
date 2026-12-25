@@ -83,6 +83,8 @@ export interface CloudProfile {
   };
   /** Learned successful routes (hashed signatures, no raw intent). */
   routeCache?: import("./_harness.js").LearnedRoute[];
+  /** Redacted failure experience + augment-only hints (api/_experience.ts). */
+  experience?: import("./_experience.js").ExperienceRecord[];
   /** Legacy name for the same grant; migrated to `upsy` on first read. */
   upsyCloud?: UpsyGrant;
   updatedAt: number;

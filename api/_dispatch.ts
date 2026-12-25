@@ -26,6 +26,9 @@ import {
 import type { CloudProfile, CloudServer } from "./_cloud.js";
 import { isObserveTool, observeHash, screenshotArgs, selectObserveBatch, wantsDetail } from "./_pod-observe.js";
 import { fixMojibake } from "./_text.js";
+import {
+  activeHints, appendExperience, errorClassFromMessage, experienceFromReceipt,
+} from "./_experience.js";
 const UPSY_SERVER_ID = "upsy"; // api/_upsy.ts canonical id
 
 export interface ServerCandidate {
@@ -54,6 +57,8 @@ export interface ServerDispatchResult {
   result?: string;
   outputs?: OutputPart[];
   question?: string;
+  /** Augment-only caution from past failures in this scope, if any. */
+  experienceHint?: string;
   /** Profile changed (nested cache) — caller persists. */
   changed?: boolean;
 }
@@ -353,6 +358,9 @@ export async function routeAndExecuteServer(
       changed,
     };
   }
+  const experienceScope = candidate.nested
+    ? `app:${candidate.nested.app}` : `tool:${candidate.tool}`;
+  const experienceHint = activeHints(profile, experienceScope, Date.now())[0]?.action;
   try {
     // Pod observe batch: status+tree+screenshot in parallel, one
     // agent trip instead of three; unchanged hash skips re-vision.
@@ -367,9 +375,10 @@ export async function routeAndExecuteServer(
           c.nested ? { app: c.nested.app, tool: c.tool, arguments: a } : a);
         return { c, text: typeof raw === "string" ? raw : raw.text,
           outputs: typeof raw === "string" ? [] : sanitizeOutputs(raw.outputs) };
-      } catch (e) { return { c, text: "", outputs: [] as OutputPart[], error: plainToolError(e).message }; }
+      } catch (e) { return { c, text: "", outputs: [] as OutputPart[], error: plainToolError(e).message,
+        rawError: e instanceof Error ? e.message : String(e ?? "") }; }
     }));
-    if (raws.every((r) => r.error)) throw new Error(raws[0].error);
+    if (raws.every((r) => r.error)) throw new Error(raws[0].rawError ?? raws[0].error);
     const grounded = raws.filter((r) => !/screenshot|screen/.test(r.c.tool))
       .map((r) => r.text).join("\n");
     const hash = observeHash(grounded || raws.map((r) => r.text).join("\n"));
@@ -393,6 +402,7 @@ export async function routeAndExecuteServer(
       serverName: candidate.serverName,
       result: compactResultText(String(result), 2000),
       ...(outputs.length ? { outputs } : {}),
+      ...(experienceHint ? { experienceHint } : {}),
       changed,
     };
   } catch (err) {
@@ -400,10 +410,27 @@ export async function routeAndExecuteServer(
     const before = profile.routeCache?.length ?? 0;
     profile.routeCache = forgetRoute(profile.routeCache, text);
     if ((profile.routeCache?.length ?? 0) !== before) changed = true;
+    // Pod-contract receipt -> experience record on the profile vault
+    // document (both callers persist it). Redacted: class + scope +
+    // candidate id only, never raw intent, args, or screen text.
+    // Uncertain failures are recorded, never auto-retried here.
+    const now = Date.now();
+    const record = experienceFromReceipt({
+      ok: false,
+      verb: isObserveTool(candidate.tool) ? "pod_observe" : "pod_act",
+      jobId: candidate.id, stepsRun: 1,
+      errorClass: errorClassFromMessage(err instanceof Error ? err.message : String(err ?? "")),
+      retryable: false,
+      redaction: { shapes: ["otp", "bd_mobile", "card"], storedRaw: false },
+      scope: experienceScope, at: now,
+    });
+    if (record) { appendExperience(profile, record, now); changed = true; }
     return {
       kind: "error", tool: candidate.tool,
       serverName: candidate.serverName,
-      question: plainToolError(err).message, changed,
+      question: plainToolError(err).message,
+      ...(experienceHint ? { experienceHint } : {}),
+      changed,
     };
   }
 }
