@@ -49,6 +49,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
               {entry ? "Create my Starfall" : "Sign in with Cloudflare"}
             </Button>
           )}
+          {auth && !failed && entry && (
+            <Button type="button" variant="tertiary" size="M" transition={gentleSpring}
+              customRadius={shadeTokens.Radius.L} className="btn-tap auth-gate-btn"
+              onClick={() => window.location.assign("/api/auth/cloudflare?next=provision")}>
+              I already have my Starfall
+            </Button>
+          )}
           {failed && (
             <Button type="button" variant="primary" size="M" transition={gentleSpring}
               customRadius={shadeTokens.Radius.L} className="btn-tap auth-gate-btn"
