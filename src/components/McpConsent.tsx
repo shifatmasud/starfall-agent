@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { motion, MotionConfig } from "framer-motion";
 import { Button } from "./core/Button";
 import { gentleSpring, appearTransition } from "../motion";
@@ -8,7 +9,18 @@ import { shadeTokens } from "../theme";
  * No invented button styles. Server validates before redirecting here
  * and again on POST; this page only renders the one-tap choice. */
 export function McpConsent() {
-  const q = new URLSearchParams(window.location.hash.split("?")[1] ?? "");
+  // Hash-only redirects (signed_in 1 -> 0 on a stale session) do not
+  // remount this page; without hashchange the Connect tap looked like
+  // a silent no-op and looped forever (2026-12-25).
+  const [hash, setHash] = useState(window.location.hash);
+  const [connecting, setConnecting] = useState(false);
+  useEffect(() => {
+    const onHash = () => { setHash(window.location.hash); setConnecting(false); };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  const q = new URLSearchParams(hash.split("?")[1] ?? "");
+  const notice = q.get("notice");
   const clientName = q.get("client_name") || "MCP agent";
   const signedIn = q.get("signed_in") === "1";
   const fields: [string, string][] = [
@@ -49,21 +61,28 @@ export function McpConsent() {
             It will be able to use your Starfall — memory, schedules, connectors and agent — as you.
             You can revoke it anytime in Settings → MCP.
           </p>
+          {notice === "session" && (
+            <p className="auth-gate-copy" role="status">
+              Your Starfall session expired before Connect finished. Sign in to finish connecting — nothing was connected yet.
+            </p>
+          )}
           <div className="mcp-consent-actions">
             {signedIn ? (
-              <form method="post" action="/api/oauth/authorize">
+              <form method="post" action="/api/oauth/authorize" onSubmit={() => setConnecting(true)}>
                 {fields.map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
                 <Button type="submit" variant="primary" size="M" transition={gentleSpring}
-                  customRadius={shadeTokens.Radius.L} className="btn-tap auth-gate-btn">
-                  Connect
+                  customRadius={shadeTokens.Radius.L} className="btn-tap auth-gate-btn"
+                  disabled={connecting}>
+                  {connecting ? "Connecting…" : "Connect"}
                 </Button>
               </form>
             ) : (
               <Button type="button" variant="primary" size="M" transition={gentleSpring}
                 customRadius={shadeTokens.Radius.L} className="btn-tap auth-gate-btn"
-                onClick={() => window.location.assign(
-                  `/api/auth/cloudflare?return=${encodeURIComponent(authorizeUrl)}`)}>
-                Sign in &amp; connect
+                disabled={connecting}
+                onClick={() => { setConnecting(true); window.location.assign(
+                  `/api/auth/cloudflare?return=${encodeURIComponent(authorizeUrl)}`); }}>
+                {connecting ? "Connecting…" : <>Sign in &amp; connect</>}
               </Button>
             )}
             <Button type="button" variant="secondary" size="M" transition={gentleSpring}
