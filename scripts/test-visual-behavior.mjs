@@ -307,4 +307,15 @@ check("settings single StateLayer moves across every grouped list", () => {
   assert.match(hoverRows, /\.\.\.handlers/, "group must own scrub handlers");
   assert.match(hoverRows, /shared \? \{\} : own\.handlers/, "shared lists double-fire handlers");
 });
+check("composer primary button never moves between mic/send states", () => {
+  const slot = app.slice(app.indexOf("composer-action-slot"), app.indexOf("</motion.div>", app.indexOf("composer-action-slot")));
+  assert.ok(slot.indexOf("composer-btn-mic") < slot.indexOf("composer-btn\""), "secondary mic must sit left of primary so primary stays flush right");
+  assert.match(styles, /\.composer-action-slot \{[^}]*flex: none;[^}]*justify-content: flex-end;/s, "action slot must reserve fixed width, primary pinned right");
+});
+check("every page transition reuses exact account blur-fade, no bypass", () => {
+  assert.ok(!app.includes("panelWasOpen && !isDesktop"), "mobile drawer navigation bypasses the page transition");
+  assert.match(app, /view\.add\("\.rail"\)/, "rail must be excluded from page snapshot");
+  assert.match(app, /view\.add\("\.panel-scrim"\)/, "scrim must be excluded from page snapshot");
+  assert.equal((app.match(/animateView\(/g) ?? []).length, 1, "exactly one page transition implementation");
+});
 console.log(`visual-behavior: ${n} checks passed`);

@@ -3317,8 +3317,6 @@ export default function App() {
       (document.activeElement as HTMLElement).blur();
     }
     const animate = canUseViewTransition();
-    const isDesktop = typeof window !== "undefined"
-      && Boolean(window.matchMedia?.("(min-width: 881px)").matches);
     if (routesEqual(prev, next)) {
       setPanelOpen(false);
       return;
@@ -3344,15 +3342,15 @@ export default function App() {
         setRailSection(null);
       }
     };
-    if (!animate || (panelWasOpen && !isDesktop)) {
-      // Navigating from the open drawer: swap the page beneath the dim
-      // scrim while rail + scrim slide/dim out together (CSS, Shade
-      // Subtle-2). The scrim masks the page swap, so there is no jump
-      // cut and no view-transition snapshot fighting the drawer — the
-      // old kill-transition + root snapshot was the flash/jitter.
+    if (!animate) {
       applyRoute();
       return;
     }
+    // Every page uses this exact transition (the account-page one
+    // Shifat picked as best, 2026-12-25) — including navigation from
+    // the open mobile drawer. Rail + scrim are excluded from the
+    // snapshot below so the drawer still slides/dims via CSS while
+    // the page blur-fades; no instant swap anywhere.
     const view = animateView(() => flushSync(applyRoute), { interrupt: "immediate" })
       .layout({ duration: VIEW_IN_S, ease: MOTION_EASE })
       .old(
@@ -3369,9 +3367,8 @@ export default function App() {
         },
         { duration: VIEW_IN_S, ease: MOTION_EASE },
       );
-    if (isDesktop) {
-      view.add(".rail").crop(false).group(false).layout({ duration: 0 });
-    }
+    view.add(".rail").crop(false).group(false).layout({ duration: 0 });
+    view.add(".panel-scrim").crop(false).group(false).layout({ duration: 0 });
   }, []);
 
   useEffect(() => {
@@ -4833,6 +4830,14 @@ export default function App() {
                   />
                 </div>
                 <div className="composer-action-slot">
+                {/* Fixed slot, primary pinned flush right: secondary mic
+                    appears LEFT of it in the reserved space, so the
+                    mic/send/stop button never moves between states. */}
+                  {!activeWorking && typed.trim() && (
+                    <Button transition={gentleSpring} type="button" variant="tertiary" size="M" customRadius="full" customColor="var(--shade-base-content-2)" className="composer-btn-mic" onClick={startTalking} aria-label="Talk" title="Talk">
+                      <Microphone size={18} weight="fill" aria-hidden="true" />
+                    </Button>
+                  )}
                   <MagneticGlowButton
                     type="button"
                     className="composer-btn"
@@ -4849,11 +4854,6 @@ export default function App() {
                           : <Microphone size={20} weight="fill" aria-hidden="true" />}
                     </MorphIcon>
                   </MagneticGlowButton>
-                  {!activeWorking && typed.trim() && (
-                    <Button transition={gentleSpring} type="button" variant="tertiary" size="M" customRadius="full" customColor="var(--shade-base-content-2)" className="composer-btn-mic" onClick={startTalking} aria-label="Talk" title="Talk">
-                      <Microphone size={18} weight="fill" aria-hidden="true" />
-                    </Button>
-                  )}
                 </div>
               </motion.div>
             </motion.div>

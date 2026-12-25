@@ -68,7 +68,8 @@ before('onClick={() => setConfirmDeleteChatId(null)}>Keep','onClick={() => delet
 before('onClick={() => setConfirmForgetAll(false)}','Yes, forget all','forget Keep before destructive');
 before('onClick={() => setConfirmDeleteAccount(false)}','Yes, delete','account Keep before destructive');
 assert.match(app,/variant="primary"[\s\S]{0,900}LabelSlot active=\{keyBusy[\s\S]{0,500}variant="secondary"[\s\S]{0,500}Get free key/,'AI key Save primary first, Get secondary');
-before('<MagneticGlowButton','className="composer-btn-mic"','composer primary before tertiary mic');
+// Composer exception (Shifat 2026-12-25): primary pinned flush right, tertiary mic left in reserved slot, button never moves between states.
+before('className="composer-btn-mic"','<MagneticGlowButton','composer tertiary mic left of pinned primary');
 console.log("test-action-order: ok");
 // Account preferences (Shifat 2026-12-22): Sound + Theme only, cloud
 // saved via prefs; name prefilled from signed-in name, never empty.

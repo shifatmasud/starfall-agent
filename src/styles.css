@@ -1181,7 +1181,7 @@ button[data-success] svg { flex: none; display: block; }
 }
 .composer textarea:focus-visible { outline: none; }
 
-/* Fixed 104x56 action slot: fits optional 44px mic + 4px gap + 56px primary with zero parent resize */
+/* Fixed 104x56 action slot: reserved 44px mic + 4px gap + 56px primary pinned flush right (flex-end), zero parent resize, primary never moves between mic/send/stop */
 .composer-action-slot {
   flex: none;
   width: calc(var(--shade-height-m) + var(--shade-space-xs) + var(--shade-height-l));
