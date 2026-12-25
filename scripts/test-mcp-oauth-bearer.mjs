@@ -149,11 +149,13 @@ assert.doesNotMatch(await r.text(),/\{"error"/,"no raw JSON for browser form");
     () => store.get("k"));
   assert.equal(await new Response(got.stream).text(), "ok", "retry after lock clears succeeds");
   // Authorize POST against a locked store: plain retry page, fast, no hang.
+  // Uncached client id forces the vault read (registered client is
+  // cache-served and the code is stateless, so it no longer blocks).
   const t1 = Date.now();
   r = await store.runWithVault(vault, () => oauth.POST(new Request(
     "https://starfall.example/api/oauth/authorize", { method: "POST",
       headers: { cookie, "Content-Type": "application/x-www-form-urlencoded", Accept: "text/html" },
-      body: new URLSearchParams({ response_type: "code", client_id: client.client_id,
+      body: new URLSearchParams({ response_type: "code", client_id: "sf_client_uncached000",
         redirect_uri: "http://127.0.0.1:8765/callback", code_challenge: challenge,
         code_challenge_method: "S256", state: "xyz", resource: "https://starfall.example/mcp" }) })));
   assert.ok(Date.now() - t1 < 3000, `authorize deadlines fast (${Date.now() - t1}ms)`);
@@ -213,5 +215,53 @@ assert.doesNotMatch(await r.text(),/\{"error"/,"no raw JSON for browser form");
     storeSrc.slice(storeSrc.indexOf("createDurableObjectVault"),
       storeSrc.indexOf("serveVaultRequest")),
     /deadline\(/, "DO vault single timer, no nested deadline");
+}
+// Stateless code + sf_consent skip (agy 2026-12-25 consent busy):
+// consent POST with a valid sf_consent pays NO vault read (readClient
+// skipped) and NO vault write (code is a signed payload), so Connect
+// succeeds even with the owner DO completely hung.
+{
+  const store = await import("../api/_store.ts");
+  const { createCode, redeemCode } = await import("../api/_mcp-auth.ts");
+  assert.match(consentSrc, /name="sf_consent"/, "consent POST sends sf_consent");
+  // Fresh sf_consent from the signed-in consent page.
+  r = await oauth.GET(new Request(authUrl, { headers: { cookie } }));
+  const q2 = new URLSearchParams(new URL(r.headers.get("location"), "https://starfall.example").hash.split("?")[1]);
+  const sfConsent = q2.get("sf_consent"); assert.ok(sfConsent?.length > 20);
+  process.env.STARFALL_VAULT_TIMEOUT_MS = "60";
+  const hung = store.createDurableObjectVault({ fetch: () => new Promise(() => {}) });
+  const t0 = Date.now();
+  r = await store.runWithVault(hung, () => oauth.POST(new Request(
+    "https://starfall.example/api/oauth/authorize", { method: "POST",
+      headers: { cookie, "Content-Type": "application/x-www-form-urlencoded", Accept: "text/html" },
+      body: new URLSearchParams({ response_type: "code", client_id: client.client_id,
+        redirect_uri: "http://127.0.0.1:8765/callback", code_challenge: challenge,
+        code_challenge_method: "S256", state: "xyz", resource: "https://starfall.example/mcp",
+        sf_consent: sfConsent }) })));
+  assert.equal(r.status, 302, "consent POST succeeds with hung vault (no DO read/write)");
+  assert.ok(Date.now() - t0 < 2000, `stateless consent POST fast (${Date.now() - t0}ms)`);
+  const statelessCode = new URL(r.headers.get("location")).searchParams.get("code");
+  assert.ok(statelessCode?.startsWith("sf_code_"), "stateless code issued");
+  // Redeem also pays no vault read; PKCE + replay guard still hold.
+  const rec = await store.runWithVault(hung, () =>
+    redeemCode(statelessCode, client.client_id, "http://127.0.0.1:8765/callback", verifier));
+  assert.equal(rec?.login, "owner@example.com", "stateless code redeems with hung vault");
+  assert.equal(await redeemCode(statelessCode, client.client_id,
+    "http://127.0.0.1:8765/callback", verifier), null, "code replay rejected");
+  const code2 = await store.runWithVault(hung, () => createCode(
+    { sub: "u1", login: "owner@example.com", name: "Owner", avatar: "", exp: Date.now() + 1e6,
+      email: "owner@example.com", accountId: "acct-owner" },
+    client.client_id, "http://127.0.0.1:8765/callback", challenge, "https://starfall.example/mcp"));
+  assert.equal(await redeemCode(code2, client.client_id,
+    "http://127.0.0.1:8765/callback", "wrong-verifier"), null, "PKCE mismatch rejected");
+  // Forged sf_consent does NOT skip validation: unknown client + bad
+  // token still errors instead of issuing a code.
+  r = await oauth.POST(new Request("https://starfall.example/api/oauth/authorize", { method: "POST",
+    headers: { cookie, "Content-Type": "application/x-www-form-urlencoded", Accept: "text/html" },
+    body: new URLSearchParams({ response_type: "code", client_id: "sf_client_forged",
+      redirect_uri: "http://127.0.0.1:8765/callback", code_challenge: challenge,
+      code_challenge_method: "S256", sf_consent: "forged.token.value" }) }));
+  assert.equal(r.status, 400, "forged sf_consent cannot skip client validation");
+  delete process.env.STARFALL_VAULT_TIMEOUT_MS;
 }
 console.log("mcp oauth+bearer full-access tests passed");
