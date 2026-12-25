@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "framer-motion";
 import { gentleSpring, accordionOpenTransition, accordionCloseTransition, appearTransition, departTransition, easeOutBack, easeInBack } from "./motion";
-import { animateLayout, animateView } from "framer-motion/dom";
+import { animateLayout } from "framer-motion/dom";
 import { ArrowCounterClockwise } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { ArrowLeft } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowUp } from "@phosphor-icons/react/dist/csr/ArrowUp";
@@ -145,7 +145,7 @@ import { mapPool } from "./pool";
 import { validateCustomHeaders } from "./mcp-headers";
 import { needsServerAuth, plainRouteLabel, plainScopeLabel, plainServerStatus } from "./labels";
 import { AccordionBody, HoverState, LabelSlot, MoreDisclosure, RowButton, SwitchRow } from "./components/primitives";
-import { canUseViewTransition, isReducedMotion } from "./route-motion";
+import { isReducedMotion } from "./route-motion";
 import { STORAGE_KEYS } from "./storage-keys";
 import { stampLocalPrefs, readLocalPrefs, type CloudPrefs } from "./cloud-prefs";
 import { GEMINI_MODELS, sanitizeAiSettings, type AiSettings } from "./ai-settings";
@@ -211,9 +211,6 @@ const now = () => new Date().toLocaleTimeString([], { hour: "numeric", minute: "
 const argsKey = (args: Record<string, unknown>) =>
   JSON.stringify(Object.fromEntries(Object.entries(args).filter(([k]) => k !== "_starfall_confirmed").sort()));
 
-const MOTION_EASE = [0.22, 1, 0.36, 1] as const;
-const VIEW_OUT_S = shadeTokens.Time["3x"] / 1000;
-const VIEW_IN_S = shadeTokens.Time["3x"] / 1000; // matched out/in: mismatched durations read as jitter
 const LAYOUT_S = shadeTokens.Time["2x"] / 1000;
 const LAYOUT_TAB_S = shadeTokens.Time.Subtle[2] / 1000;
 
@@ -691,6 +688,12 @@ export default function App() {
   const panelCloseRef = useRef<HTMLButtonElement | null>(null);
   const sidePanelRef = useRef<HTMLElement | null>(null);
   const settingsContentRef = useRef<HTMLDivElement | null>(null);
+  // Each settings section opens at its top: retained scroll from the
+  // previous section clipped the first row (2026-12-25 Connectors
+  // screenshot: Upsy label cut under the header).
+  useEffect(()=>{
+    if(route.page==="settings") settingsContentRef.current?.scrollTo({top:0});
+  },[route.page,(route as {section?:string}).section]);
   const prevRouteRef = useRef<Route | null>(null);
   const returnFocusRef = useRef(false);
   const serversRef = useRef(servers);
@@ -1354,11 +1357,14 @@ export default function App() {
         list = list.filter((x) => x.id !== "upsy-mcp");
         setUpsyConnected(false);
       } // status unreachable: keep saved Upsy entry, never wipe on a blip
-      replaceServers(unifyServers(list, (preset) => newMcpServer(preset)));
+      const unified = unifyServers(list, (preset) => newMcpServer(preset));
+      replaceServers(unified);
       serversHydratedRef.current = true;
       // Bounded fanout: Upsy first, then 3 at a time — a weak phone
       // must not stampede every connector + SDK connect at once.
-      const reconnectList = list
+      // Reconnect from the deduped list: duplicates must not each
+      // fire a connect attempt (2026-12-25 InstaBox 4x screenshot).
+      const reconnectList = unified
         .filter((server) => server.url && !server.paused && server.status !== "connected" && !needsKeyBeforeConnect(server))
         .sort((a, b) => Number(b.id === "upsy-mcp") - Number(a.id === "upsy-mcp"));
       void mapPool(reconnectList, 3,
@@ -3316,7 +3322,6 @@ export default function App() {
     if (panelWasOpen && sidePanelRef.current?.contains(document.activeElement)) {
       (document.activeElement as HTMLElement).blur();
     }
-    const animate = canUseViewTransition();
     if (routesEqual(prev, next)) {
       setPanelOpen(false);
       return;
@@ -3327,48 +3332,12 @@ export default function App() {
       playUiSound("navigate");
     }
 
-    // ONE animateView owns every route morph. Root cause of "instant
-    // transitions": .old()/.new() alone never opted the root layer in
-    // (Motion requires .layout() on the implicit root subject), and
-    // SettingsView started a second animateView for the same tap, which
-    // interrupted/skipped the first. Now: single transition, .layout()
-    // opt-in, matched timing, blur fade in/out only — no slide/morph.
-    const applyRoute = () => {
-      setPanelOpen(false);
-      setRoute(next);
-      if (next.page === "settings") {
-        setRailSection(next.section);
-      } else {
-        setRailSection(null);
-      }
-    };
-    if (!animate) {
-      applyRoute();
-      return;
-    }
-    // Every page uses this exact transition (the account-page one
-    // Shifat picked as best, 2026-12-25) — including navigation from
-    // the open mobile drawer. Rail + scrim are excluded from the
-    // snapshot below so the drawer still slides/dims via CSS while
-    // the page blur-fades; no instant swap anywhere.
-    const view = animateView(() => flushSync(applyRoute), { interrupt: "immediate" })
-      .layout({ duration: VIEW_IN_S, ease: MOTION_EASE })
-      .old(
-        {
-          opacity: [1, 0],
-          filter: ["blur(0px)", `blur(${shadeTokens.Space.XS}px)`],
-        },
-        { duration: VIEW_OUT_S, ease: MOTION_EASE },
-      )
-      .new(
-        {
-          opacity: [0, 1],
-          filter: [`blur(${shadeTokens.Space.XS}px)`, "blur(0px)"],
-        },
-        { duration: VIEW_IN_S, ease: MOTION_EASE },
-      );
-    view.add(".rail").crop(false).group(false).layout({ duration: 0 });
-    view.add(".panel-scrim").crop(false).group(false).layout({ duration: 0 });
+    // Exact sidebar-account transition everywhere (Shifat correction
+    // 2026-12-25): clean page swap, rail active-bg morphs to the new
+    // item, mobile drawer slides/dims via CSS. No blur fade.
+    setPanelOpen(false);
+    setRoute(next);
+    setRailSection(next.page === "settings" ? next.section : null);
   }, []);
 
   useEffect(() => {

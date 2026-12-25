@@ -312,10 +312,11 @@ check("composer primary button never moves between mic/send states", () => {
   assert.ok(slot.indexOf("composer-btn-mic") < slot.indexOf("composer-btn\""), "secondary mic must sit left of primary so primary stays flush right");
   assert.match(styles, /\.composer-action-slot \{[^}]*flex: none;[^}]*justify-content: flex-end;/s, "action slot must reserve fixed width, primary pinned right");
 });
-check("every page transition reuses exact account blur-fade, no bypass", () => {
-  assert.ok(!app.includes("panelWasOpen && !isDesktop"), "mobile drawer navigation bypasses the page transition");
-  assert.match(app, /view\.add\("\.rail"\)/, "rail must be excluded from page snapshot");
-  assert.match(app, /view\.add\("\.panel-scrim"\)/, "scrim must be excluded from page snapshot");
-  assert.equal((app.match(/animateView\(/g) ?? []).length, 1, "exactly one page transition implementation");
+check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
+  // Correction 2026-12-25: sidebar account click (clean swap, rail
+  // active-bg morph, drawer slide) feels better than blur fade.
+  assert.ok(!app.includes("animateView("), "page transition must not blur-fade via animateView");
+  assert.ok(!/filter: \["blur/.test(app), "no blur filter page transition");
+  assert.match(app, /layoutId="rail-active-bg"/, "rail active morph kept");
 });
 console.log(`visual-behavior: ${n} checks passed`);

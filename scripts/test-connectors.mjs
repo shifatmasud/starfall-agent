@@ -74,6 +74,23 @@ assert.equal(migratedUpsy.token ?? "", "");
 // Idempotent.
 assert.deepEqual(unifyServers(unified).map((s) => s.id), unified.map((s) => s.id));
 
+// Regression 2026-12-25: screenshot showed InstaBox 4x. Seeded presets
+// get fresh ids each mount and merge appends them, so saved duplicates
+// must collapse to ONE catalog row — keeping the connected/keyed copy.
+const dupes = unifyServers([
+  { id: "i1", name: "InstaBox (cloud computer)", url: "https://api.instabox.sh/mcp", note: "" },
+  { id: "i2", name: "InstaBox (cloud computer)", url: "https://api.instabox.sh/mcp", note: "" },
+  { id: "i3", name: "InstaBox (cloud computer)", url: "https://api.instabox.sh/mcp", token: "k", note: "" },
+  { id: "i4", name: "InstaBox (cloud computer)", url: "https://api.instabox.sh/mcp", note: "" },
+  { id: "c1", name: "My custom", url: "https://custom.example/mcp", note: "" },
+  { id: "c2", name: "My custom", url: "https://custom.example/mcp", note: "" },
+  { id: "c3", name: "My custom", url: "https://other.example/mcp", note: "" },
+]);
+assert.equal(dupes.filter((s) => s.name === "InstaBox (cloud computer)").length, 1, "InstaBox once");
+assert.equal(dupes.find((s) => s.name === "InstaBox (cloud computer)").id, "i3", "keyed copy kept");
+assert.equal(dupes.filter((s) => s.name === "My custom").length, 2, "exact dup dropped, distinct kept");
+assert.deepEqual(unifyServers(dupes).map((s) => s.id), dupes.map((s) => s.id), "dedupe idempotent");
+
 // Catalog matching for instructions in the row body.
 assert.equal(catalogForServer({ name: "WinPod (computer)" })?.id, "winpod");
 assert.equal(catalogForServer({ name: "Computer" })?.id, "winpod");

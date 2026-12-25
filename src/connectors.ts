@@ -120,7 +120,18 @@ const LEGACY_EMPTY = new Set([
   "Web automation (builders)", "Files, read-only (builders)",
 ]);
 
-interface ServerLike { id: string; name: string; url: string; note?: string; token?: string }
+interface ServerLike {
+  id: string; name: string; url: string; note?: string; token?: string;
+  headers?: string; serverSide?: boolean; status?: string; tools?: unknown[];
+}
+
+/** Which duplicate copy survives: connected/keyed/server-side beats bare. */
+function copyScore(s: ServerLike): number {
+  return (s.status === "connected" ? 8 : 0)
+    + (s.token || s.headers || s.serverSide ? 4 : 0)
+    + (s.tools?.length ? 2 : 0)
+    + (s.url ? 1 : 0);
+}
 
 /**
  * One unified list: drop empty legacy presets, ensure each pod preset is
@@ -136,7 +147,20 @@ export function unifyServers<T extends ServerLike>(
 ): T[] {
   const migrated = servers.map((s) =>
     s.id === "upsy-mcp" ? { ...s, url: UPSY_MCP_URL, token: "" } : s);
-  const kept = migrated.filter((s) => s.url || !LEGACY_EMPTY.has(s.name));
+  const filtered = migrated.filter((s) => s.url || !LEGACY_EMPTY.has(s.name));
+  // Dedupe (2026-12-25 screenshot: InstaBox 4x): seeded presets get
+  // fresh ids each mount and hydration merge appends them, so copies
+  // accumulated in the saved list. Catalog presets collapse by name;
+  // customs collapse only when name AND link are identical. The
+  // connected/keyed copy wins so no credential or session is lost.
+  const catalogNames = new Set(DEFAULT_CONNECTORS.map((c) => c.name));
+  const byKey = new Map<string, T>();
+  for (const s of filtered) {
+    const key = catalogNames.has(s.name) ? `catalog:${s.name}` : `custom:${s.name}\n${s.url}`;
+    const prev = byKey.get(key);
+    if (!prev || copyScore(s) > copyScore(prev)) byKey.set(key, s);
+  }
+  const kept = [...byKey.values()];
   const names = new Set(kept.map((s) => s.name));
   const missing = POD_PRESETS.filter((p) => !names.has(p.name)).map(makePreset);
   // Pods first (catalog order), then customs in their existing order.
