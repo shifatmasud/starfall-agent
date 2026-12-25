@@ -72,10 +72,7 @@ function classify(status: number, data: GoogleBody | null): GeminiFailure {
     return { error: "Google says that model is not available for this key (HTTP 404). Pick the other Gemini model in Settings.", status: 400, reason: "model", upstreamStatus: status, retryable: false };
   }
   if (status >= 400 && status < 500) {
-    // Sanitized upstream words (never key/body echo): "check key"
-    // alone hid model/thinking rejections for a whole night.
-    const msg = String(data?.error?.message ?? "").replace(/key=[^\s&]+/gi, "key=[hidden]").slice(0, 160);
-    return { error: `Google did not accept the request (HTTP ${status})${msg ? `: ${msg}` : ". Check the AI key and Gemini model in Settings."}`, status: 400, reason: "rejected", upstreamStatus: status, retryable: false };
+    return { error: `Google did not accept the request (HTTP ${status}). Check the AI key and Gemini model in Settings.`, status: 400, reason: "rejected", upstreamStatus: status, retryable: false };
   }
   return {
     error: status
