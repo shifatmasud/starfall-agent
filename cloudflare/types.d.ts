@@ -3,6 +3,7 @@ interface DurableObjectStub { fetch(input:string|Request,init?:RequestInit):Prom
 interface DurableObjectNamespace { idFromName(name:string):unknown; get(id:unknown):DurableObjectStub }
 interface SqlStorageCursor { toArray():Record<string,unknown>[] }
 interface DurableObjectState {
+  waitUntil(p:Promise<unknown>):void;
   storage:{
     sql:{ exec(query:string,...bindings:unknown[]):SqlStorageCursor };
     transactionSync<T>(fn:()=>T):T;

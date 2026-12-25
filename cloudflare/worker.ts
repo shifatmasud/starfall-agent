@@ -84,6 +84,7 @@ async function api(req:Request,env:Env,vault?:VaultBackend):Promise<Response>{
 // a cron tick is missed.
 export class StarfallOwner {
   state:DurableObjectState; env:Env; vault:VaultBackend;
+  alarmRunning=0;
   constructor(state:DurableObjectState,env:Env){
     this.state=state;this.env=env;
     this.vault=createSqliteVault(state.storage);
@@ -108,13 +109,23 @@ export class StarfallOwner {
     // cron trigger config is lost. Re-arm first, then run — a crash
     // in the run can never kill the chain.
     await this.state.storage.setAlarm(Date.now()+HEARTBEAT_MS).catch(()=>undefined);
-    const secret=String(this.env.CRON_SECRET??"");
-    const res=await api(new Request("https://starfall.internal/api/cron/run",{method:"POST",headers:{Authorization:`Bearer ${secret}`}}),this.env,this.vault)
-      .catch(async e=>{await captureException(this.env,e,{route:"/api/cron",method:"POST",cron:"alarm"});return null});
-    // Wake sooner when the executor knows work is due sooner
-    // (retry backoff, held reminder, next schedule).
-    const wakeAt=Number((await res?.clone().json().catch(()=>null))?.nextWakeAt??0);
-    if(wakeAt>Date.now()) await this.state.storage.setAlarm(clampWake(wakeAt,Date.now())).catch(()=>undefined);
+    // Unlock: executor tick (Upsy/MCP network waits, sync writes)
+    // runs under waitUntil so the alarm event itself returns fast
+    // and consent/vault fetches are never queued behind a whole
+    // tick. Overlap guard: one tick at a time, stale after 90s.
+    if(this.alarmRunning&&Date.now()-this.alarmRunning<90_000)return;
+    this.alarmRunning=Date.now();
+    this.state.waitUntil((async()=>{
+      try{
+        const secret=String(this.env.CRON_SECRET??"");
+        const res=await api(new Request("https://starfall.internal/api/cron/run",{method:"POST",headers:{Authorization:`Bearer ${secret}`}}),this.env,this.vault)
+          .catch(async e=>{await captureException(this.env,e,{route:"/api/cron",method:"POST",cron:"alarm"});return null});
+        // Wake sooner when the executor knows work is due sooner
+        // (retry backoff, held reminder, next schedule).
+        const wakeAt=Number((await res?.clone().json().catch(()=>null))?.nextWakeAt??0);
+        if(wakeAt>Date.now()) await this.state.storage.setAlarm(clampWake(wakeAt,Date.now())).catch(()=>undefined);
+      }finally{this.alarmRunning=0}
+    })());
   }
 }
 export default {
@@ -126,7 +137,9 @@ export default {
     const route=routeName(new URL(req.url).pathname);
     try{
       const res=await this.fetchInner(req,env);
-      if(res.status>=500)ctx.waitUntil(captureHttpError(env,{route,method:req.method,status:res.status}));
+      // 503 = deliberate busy backpressure (DO alarm/sync burst),
+      // not a fault: no Sentry noise for expected retries.
+      if(res.status>=500&&res.status!==503)ctx.waitUntil(captureHttpError(env,{route,method:req.method,status:res.status}));
       return res;
     }catch(e){
       ctx.waitUntil(captureException(env,e,{route,method:req.method,status:500}));

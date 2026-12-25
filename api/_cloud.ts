@@ -283,10 +283,41 @@ export async function listDueProfiles(now = Date.now()): Promise<{ vault: string
   ]);
   const { mapPool } = await import("./_pool.js");
   if (indexBlobs.length !== blobs.length) {
-    const all = await listProfiles();
-    await mapPool(all, 8, async ({ vault, profile }) => writeDueIndex(vault, profile));
-    return all.filter(({ profile }) => { const d = nextDueAt(profile); return d != null && d <= now; });
+    // Backfill ONLY missing indexes. Rewriting every index on a
+    // persistent count mismatch (stale index, legacy profile) made
+    // every alarm tick a full-profile parse+write burst inside the
+    // single DO — the sync CPU lock behind busy consent timeouts.
+    const indexed = new Set(indexBlobs.map((b) =>
+      b.pathname.replace("automation-index/", "").replace(".json", "")));
+    const missing = blobs
+      .map((b) => b.pathname.replace("automation/", "").replace(".json", ""))
+      .filter((vault) => !indexed.has(vault));
+    const rows = await mapPool(missing, 8, async (vault) => {
+      const profile = await readProfile(vault);
+      if (profile) await writeDueIndex(vault, profile);
+      return profile ? { vault, profile } : null;
+    });
+    const backfilled = rows.filter((r): r is { vault: string; profile: CloudProfile } => Boolean(r));
+    if (!missing.length) {
+      // Stale indexes only: fall through to the indexed fast path.
+    } else if (indexed.size === 0) {
+      return backfilled.filter(({ profile }) => { const d = nextDueAt(profile); return d != null && d <= now; });
+    }
+    // Mixed: newly indexed profiles join the fast path next tick;
+    // due ones from this backfill run now, never wait a heartbeat.
+    const dueNow = backfilled.filter(({ profile }) => { const d = nextDueAt(profile); return d != null && d <= now; });
+    if (!indexed.size) return dueNow;
+    const rest = await listDueProfilesIndexed(indexBlobs, now);
+    const seen = new Set(dueNow.map((r) => r.vault));
+    return [...dueNow, ...rest.filter((r) => !seen.has(r.vault))];
   }
+  return listDueProfilesIndexed(indexBlobs, now);
+}
+
+async function listDueProfilesIndexed(
+  indexBlobs: { pathname: string }[], now: number,
+): Promise<{ vault: string; profile: CloudProfile }[]> {
+  const { mapPool } = await import("./_pool.js");
   const entries = await mapPool(indexBlobs, 8, async (blob) => {
     const result = await get(blob.pathname);
     if (!result?.stream) return null;
