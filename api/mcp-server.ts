@@ -156,7 +156,7 @@ async function callTool(req: Request, id: McpIdentity, name: string, args: Recor
       body: { text: String(args.text ?? ""), suggestedTool: args.suggestedTool, args: args.args, confirmed: args.confirmed === true } });
   if (name === "starfall_model_ask")
     return apiCall(req, id, { route: "/api/gemini", method: "POST", query: { action: "text-reply" },
-      body: { text: String(args.text ?? "") } });
+      body: { text: String(args.text ?? ""), lite: true } });
   if (name === "starfall_computer")
     return apiCall(req, id, { route: "/api/computer", method: "POST", confirmed: args.confirmed,
       body: { action: args.action, path: args.path, text: args.text, url: args.url, label: args.label, id: args.id, confirmed: args.confirmed === true } });

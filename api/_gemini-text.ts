@@ -100,9 +100,13 @@ export async function geminiTextReply(opts: {
   // out the whole 25s deadline even on "hello" (2026-12-26 e2e).
   // Gemini 3 aliases reject thinkingBudget; retry thinkingLevel
   // minimal, then no thinkingConfig. Fast 400s, never a timeout.
-  const thinkingVariants: (Record<string, unknown> | null)[] = [
-    { thinkingBudget: 0 }, { thinkingLevel: "minimal" }, null,
-  ];
+  // Gemini 3 flash aliases reject thinkingBudget; lite/older
+  // accept it. Order by family so the first attempt is the
+  // accepted one — probing cost a round trip every cold isolate.
+  const thinkingVariants: (Record<string, unknown> | null)[] =
+    /lite|2\.|1\./.test(opts.model)
+      ? [{ thinkingBudget: 0 }, { thinkingLevel: "minimal" }, null]
+      : [{ thinkingLevel: "minimal" }, { thinkingBudget: 0 }, null];
   // Cache the variant Google accepted per model (isolate-local):
   // probing budget->minimal->none on every call wasted a round
   // trip and, on the null variant, re-enabled dynamic thinking

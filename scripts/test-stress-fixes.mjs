@@ -19,7 +19,7 @@ const replyBody = (t) => ({ candidates: [{ finishReason: "STOP", content: { part
     generation: { maxOutputTokens: 512 },
     fetchImpl: async (_u, init) => { bodies.push(JSON.parse(init.body)); return ok(replyBody("hi")); } });
   assert.equal(out.reply, "hi");
-  assert.deepEqual(bodies[0].generationConfig.thinkingConfig, { thinkingBudget: 0 });
+  assert.deepEqual(bodies[0].generationConfig.thinkingConfig, { thinkingLevel: "minimal" }, "flash alias: minimal first, no probe");
   assert.ok(bodies[0].generationConfig.maxOutputTokens <= 1024, "no 2048 floor when thinking off");
 }
 // Model alias rejects budget (Gemini 3): retry thinkingLevel minimal, then none
@@ -27,9 +27,9 @@ const replyBody = (t) => ({ candidates: [{ finishReason: "STOP", content: { part
   const bodies = [];
   const out = await geminiTextReply({ key: "k", model: "gemini-flash-latest", system: "s", contents,
     fetchImpl: async (_u, init) => { bodies.push(JSON.parse(init.body));
-      return bodies.length === 1 ? ok({ error: { status: "INVALID_ARGUMENT", message: "thinkingBudget not supported" } }, 400) : ok(replyBody("hi")); } });
+      return bodies.length === 1 ? ok({ error: { status: "INVALID_ARGUMENT", message: "thinkingLevel not supported" } }, 400) : ok(replyBody("hi")); } });
   assert.equal(out.reply, "hi");
-  assert.deepEqual(bodies[1].generationConfig.thinkingConfig, { thinkingLevel: "minimal" });
+  assert.deepEqual(bodies[1].generationConfig.thinkingConfig, { thinkingBudget: 0 });
 }
 
 // Memory: exact unique token ranks first over pinned preferences
@@ -117,6 +117,6 @@ const replyBody = (t) => ({ candidates: [{ finishReason: "STOP", content: { part
   const before = bodies.length;
   await geminiTextReply({ key: "k", model: "cache-model-x", system: "s", contents, fetchImpl });
   assert.equal(bodies.length, before + 1, "second call single attempt");
-  assert.deepEqual(bodies.at(-1).generationConfig.thinkingConfig, { thinkingLevel: "minimal" });
+  assert.deepEqual(bodies.at(-1).generationConfig.thinkingConfig, { thinkingBudget: 0 }, "cached accepted variant");
 }
 console.log("stress fixes ok");

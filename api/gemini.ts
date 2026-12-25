@@ -63,7 +63,7 @@ async function handler(req: Request): Promise<Response> {
     const gptReady = Boolean(gpt?.accessEnc && hasPlanScope(gpt.scopes));
     if (!key && !gptReady) return json({ error: "Add your free AI key in Settings first." }, 400);
     const body = await req.json().catch(() => null) as {
-      text?: string; context?: string;
+      text?: string; context?: string; lite?: boolean;
       images?: { data?: string; mimeType?: string }[];
       media?: unknown;
     } | null;
@@ -159,14 +159,17 @@ async function handler(req: Request): Promise<Response> {
         + "warm, short sentences. The person typed this; reply in text. "
         + "Actions on their apps/devices run through Starfall tools "
         + "separately — never claim you did an action here.\n\n"
-        + GENUI_INSTRUCTION + "\n\n"
+        // MCP model_ask (lite): no GenUI card instruction — 4.8k
+        // chars of system prompt on every one-word ask was pure
+        // latency; memory-first prefix stays (law).
+        + (body?.lite ? "" : GENUI_INSTRUCTION + "\n\n")
         + memoryFirst.stablePrefix,
       contents: buildGeminiContents(memoryFirst.thread, [
         ...images.map((i) => ({ inlineData: { mimeType: i.mimeType, data: i.data } })),
         ...media.map((m) => ({ inlineData: { mimeType: m.mimeType, data: m.data } })),
         { text: text || "Please look at the attached file and reply helpfully." },
       ]),
-      generation: geminiGeneration(ai),
+      generation: body?.lite ? { temperature: 0.7, maxOutputTokens: 512 } : geminiGeneration(ai),
     });
     if ("reply" in out) { const p = persistTurn(out.reply); if (!deferBackground(p)) await p; }
     return "reply" in out ? json({ reply: out.reply }) : json({ error: out.error, reason: out.reason, ...(out.upstreamStatus ? { upstreamStatus: out.upstreamStatus } : {}) }, out.status);
