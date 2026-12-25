@@ -170,6 +170,14 @@
   flex: none;
 }
 
+.connector-app-icon img {
+  width: var(--shade-space-xl);
+  height: var(--shade-space-xl);
+  border-radius: var(--shade-radius-s);
+  object-fit: contain;
+  display: block;
+}
+
 .settings-row-text {
   display: flex;
   flex-direction: column;

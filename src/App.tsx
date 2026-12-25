@@ -36,6 +36,25 @@ import { Stop } from "@phosphor-icons/react/dist/csr/Stop";
 import { Trash } from "@phosphor-icons/react/dist/csr/Trash";
 import { UserCircle } from "@phosphor-icons/react/dist/csr/UserCircle";
 import { X } from "@phosphor-icons/react/dist/csr/X";
+import upsyIcon from "./assets/connectors/upsy.png";
+import instaboxIcon from "./assets/connectors/instabox.svg";
+import droidpodIcon from "./assets/connectors/droidpod.png";
+import winpodIcon from "./assets/connectors/winpod.png";
+import browserpodIcon from "./assets/connectors/browserpod.png";
+// Official app icons for the Connectors list (reuse, never redrawn):
+// Upsy/InstaBox from their sites, pods from their own repos.
+const CONNECTOR_ICONS: Record<string, string> = {
+  upsy: upsyIcon, instabox: instaboxIcon, droidpod: droidpodIcon,
+  winpod: winpodIcon, browserpod: browserpodIcon,
+};
+function ConnectorAppIcon({ catalogId }: { catalogId?: string }) {
+  const src = catalogId ? CONNECTOR_ICONS[catalogId] : undefined;
+  return (
+    <span className="settings-row-icon connector-app-icon" aria-hidden="true">
+      {src ? <img src={src} alt="" /> : <Plug size={20} weight="bold" />}
+    </span>
+  );
+}
 // Starfall lite — humane voice agent.
 // Gemini Live 1 listens, talks, and calls declared tools directly.
 // Long-tail propose_action intents go to the deterministic local router
@@ -4933,6 +4952,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                       onClick={() => setExpandedServerId((cur) => (cur === server.id ? null : server.id))}
                     >
                       <span className="settings-row-lead">
+                        <ConnectorAppIcon catalogId={catalogForServer(server)?.id} />
                         <span className="settings-row-text">
                           <span className="settings-row-label">{server.name}</span>
                           {isConnected && server.tools.length > 0 ? (
@@ -5187,6 +5207,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 onClick={() => navigate({ page: "settings", section: "upsy" })}
                               >
                                 <span className="settings-row-lead">
+                                  <ConnectorAppIcon catalogId="upsy" />
                                   <span className="settings-row-text">
                                     <span className="settings-row-label">Upsy</span>
                                     <span className="settings-row-helper">Your apps and memory — runs in the cloud.</span>
