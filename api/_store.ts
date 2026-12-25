@@ -11,13 +11,16 @@ import { AsyncLocalStorage } from "node:async_hooks";
 export type StoreKind = "cloudflare" | "memory" | null;
 
 export interface VaultBackend {
-  get(key: string): Promise<string | null>;
-  put(key: string, value: string): Promise<void>;
-  delete(key: string): Promise<void>;
-  list(prefix: string, limit: number): Promise<string[]>;
+  // Optional signal: the caller's single deadline timer aborts it.
+  // Backends without a signal create their own single timer instead —
+  // never both (agy diagnosis 2026-12-25: two racing timers).
+  get(key: string, signal?: AbortSignal): Promise<string | null>;
+  put(key: string, value: string, signal?: AbortSignal): Promise<void>;
+  delete(key: string, signal?: AbortSignal): Promise<void>;
+  list(prefix: string, limit: number, signal?: AbortSignal): Promise<string[]>;
   /** Atomic compare-and-swap (bridge lesson: one DO token store).
    * expected null = key absent/empty. Returns true if swapped. */
-  cas(key: string, expected: string | null, value: string): Promise<boolean>;
+  cas(key: string, expected: string | null, value: string, signal?: AbortSignal): Promise<boolean>;
 }
 
 // Store deadline (2026-12-25 consent hang): the owner DO is
@@ -32,22 +35,48 @@ export class StoreTimeoutError extends Error {
 export const isStoreTimeout = (e: unknown): boolean =>
   e instanceof StoreTimeoutError || (e as { name?: string } | null)?.name === "StoreTimeoutError";
 export function vaultTimeoutMs(): number {
-  const n = Number(process.env.STARFALL_VAULT_TIMEOUT_MS ?? 10_000);
-  return Number.isFinite(n) ? Math.min(60_000, Math.max(50, n)) : 10_000;
+  // Parse defensively (agy 2026-12-25): an empty/whitespace env var
+  // used to parse as Number("") === 0, clamp to 50ms, and make every
+  // vault op time out as "busy". Empty, zero, negative, or garbage
+  // means "not set" — fall back to the default, never to 50ms.
+  // Accepts plain ms ("250"), "500ms", or "2s".
+  const raw = (process.env.STARFALL_VAULT_TIMEOUT_MS ?? "").trim().toLowerCase();
+  if (!raw) return 10_000;
+  const m = raw.match(/^(\d+(?:\.\d+)?)\s*(ms|s)?$/);
+  if (!m) return 10_000;
+  const n = Number(m[1]) * (m[2] === "s" ? 1_000 : 1);
+  if (!Number.isFinite(n) || n <= 0) return 10_000;
+  return Math.min(60_000, Math.max(50, n));
 }
-function deadline<T>(promise: Promise<T>, ms = vaultTimeoutMs()): Promise<T> {
+// ONE timer per op: it aborts the backend call and rejects, so a
+// queued DO request is cancelled instead of landing late. The signal
+// is handed to the backend; backends must not start a second timer.
+function deadline<T>(fn: (signal: AbortSignal) => Promise<T>, ms = vaultTimeoutMs()): Promise<T> {
+  const controller = new AbortController();
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new StoreTimeoutError()), ms);
-    promise.then(
+    const timer = setTimeout(() => {
+      controller.abort();
+      reject(new StoreTimeoutError());
+    }, ms);
+    fn(controller.signal).then(
       (v) => { clearTimeout(timer); resolve(v); },
       (e) => { clearTimeout(timer); reject(e); });
   });
 }
-async function readWithRetry<T>(fn: () => Promise<T>): Promise<T> {
-  try { return await deadline(fn()); }
+async function readWithRetry<T>(fn: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  // Backoff cap budget (agy 2026-12-25): attempt + backoff + retry
+  // share ONE timeout budget. The old shape (10s + immediate 10s
+  // retry) doubled wall time past the consent watchdog. First
+  // attempt gets 2/3, a capped backoff, retry gets what remains.
+  const budget = vaultTimeoutMs();
+  const started = Date.now();
+  try { return await deadline(fn, Math.max(50, Math.floor(budget * 2 / 3))); }
   catch (e) {
     if (!isStoreTimeout(e)) throw e;
-    return deadline(fn()); // one retry: DO lock usually clears fast
+    const backoff = Math.min(250, Math.max(10, Math.floor(budget / 20)));
+    await new Promise((r) => setTimeout(r, backoff));
+    const remaining = budget - (Date.now() - started);
+    return deadline(fn, Math.max(25, remaining)); // one retry: DO lock usually clears fast
   }
 }
 
@@ -171,40 +200,55 @@ export interface OwnerStubLike {
 }
 
 export function createDurableObjectVault(stub: OwnerStubLike): VaultBackend {
-  const call = async (body: Record<string, unknown>): Promise<Record<string, unknown>> => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), vaultTimeoutMs());
+  const call = async (
+    body: Record<string, unknown>, signal?: AbortSignal,
+  ): Promise<Record<string, unknown>> => {
+    // Single timer (agy 2026-12-25): with a caller signal, the
+    // caller's deadline timer owns abort+reject and this adds none.
+    // Without one (direct vault users), this timer aborts AND
+    // rejects — a stub that ignores the signal still cannot hang.
+    const controller = signal ? null : new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
     let res: Response;
     try {
-      res = await deadline(stub.fetch("https://owner/vault", {
+      const fetching = stub.fetch("https://owner/vault", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
-        signal: controller.signal,
-      }));
+        signal: signal ?? controller!.signal,
+      });
+      res = controller
+        ? await new Promise<Response>((resolve, reject) => {
+            timer = setTimeout(() => {
+              controller.abort();
+              reject(new StoreTimeoutError());
+            }, vaultTimeoutMs());
+            fetching.then(resolve, reject);
+          })
+        : await fetching;
     } catch (e) {
       // Abort of a queued DO request surfaces as AbortError; the
       // caller-facing truth is one thing: store took too long.
       if (isStoreTimeout(e) || (e as { name?: string })?.name === "AbortError")
         throw new StoreTimeoutError();
       throw e;
-    } finally { clearTimeout(timer); }
+    } finally { if (timer) clearTimeout(timer); }
     if (!res.ok) throw new Error(`Starfall vault is unavailable (${res.status})`);
     return (await res.json()) as Record<string, unknown>;
   };
   return {
-    async get(key) {
-      const r = await call({ op: "get", key });
+    async get(key, signal) {
+      const r = await call({ op: "get", key }, signal);
       return typeof r.value === "string" ? r.value : null;
     },
-    async put(key, value) { await call({ op: "put", key, value }); },
-    async delete(key) { await call({ op: "delete", key }); },
-    async cas(key, expected, value) {
-      const r = await call({ op: "cas", key, expected, value });
+    async put(key, value, signal) { await call({ op: "put", key, value }, signal); },
+    async delete(key, signal) { await call({ op: "delete", key }, signal); },
+    async cas(key, expected, value, signal) {
+      const r = await call({ op: "cas", key, expected, value }, signal);
       return r.ok === true;
     },
-    async list(prefix, limit) {
-      const r = await call({ op: "list", prefix, limit });
+    async list(prefix, limit, signal) {
+      const r = await call({ op: "list", prefix, limit }, signal);
       return Array.isArray(r.keys) ? r.keys.map(String) : [];
     },
   };
@@ -305,7 +349,7 @@ export async function get(pathname: string): Promise<StoreGetResult | null> {
     }
     return null;
   }
-  const v = await readWithRetry(() => vault.get(pathname));
+  const v = await readWithRetry((signal) => vault.get(pathname, signal));
   return v === null ? null : result(v);
 }
 export async function put(pathname: string, body: string): Promise<void> {
@@ -314,7 +358,7 @@ export async function put(pathname: string, body: string): Promise<void> {
     if (storeKind() === "memory") { mem.set(pathname, body); return; }
     throw new Error("Starfall Durable Object vault is not connected yet");
   }
-  await deadline(vault.put(pathname, body));
+  await deadline((signal) => vault.put(pathname, body, signal));
 }
 export async function del(pathname: string): Promise<void> {
   const vault = backend();
@@ -322,7 +366,7 @@ export async function del(pathname: string): Promise<void> {
     if (storeKind() === "memory") mem.delete(pathname);
     return;
   }
-  await deadline(vault.delete(pathname));
+  await deadline((signal) => vault.delete(pathname, signal));
 }
 export async function list(
   options: { prefix: string; limit?: number },
@@ -341,7 +385,7 @@ export async function list(
     }
     return { blobs: [] };
   }
-  const keys = await readWithRetry(() => vault.list(options.prefix, limit));
+  const keys = await readWithRetry((signal) => vault.list(options.prefix, limit, signal));
   return { blobs: keys.map((pathname) => ({ pathname })) };
 }
 export function __resetMemoryStore() { mem.clear(); }
