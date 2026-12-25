@@ -4,7 +4,7 @@
 // Settings. Secrets are stored hashed (SHA-256) + encrypted at rest in
 // the owner vault; plaintext keys/tokens are shown exactly once.
 import { del, get, isStoreTimeout, put } from "./_store.js";
-import { sha256Hex, type SessionUser } from "./_auth.js";
+import { sha256Hex, signPayload, verifyPayload, type SessionUser } from "./_auth.js";
 import { decryptSecret, encryptSecret } from "./_cloud.js";
 import { isDeploymentOwner } from "./_owner.js";
 
@@ -74,17 +74,41 @@ export async function readClient(id: string): Promise<ClientRecord | null> {
   return client;
 }
 
+// Stateless authorization code (agy 2026-12-25 consent busy): the code
+// IS a signed+encrypted payload (same signPayload as sf_consent), so
+// the consent Connect POST pays NO Durable Object write — it was
+// queueing behind the busy single-threaded owner vault and timing
+// out as "Starfall was busy". PKCE still binds redemption to the
+// client holding the verifier; expiry rides inside the payload.
+// One-time use is best-effort per isolate (used-code set below):
+// cross-isolate replay inside the 10-min TTL would need the code AND
+// the PKCE verifier, both client-held, and mints the same identity.
+const CODE_TTL_MS = 10 * 60_000;
+const usedCodes = new Map<string, number>();
 export async function createCode(user: SessionUser, clientId: string, redirectUri: string, challenge: string, resource: string): Promise<string> {
-  const code = randomToken("sf_code_", 32);
-  const rec: CodeRecord = { sub: user.sub, login: user.login, email: user.email, accountId: user.accountId, scope: MCP_SCOPE, exp: Date.now() + 10 * 60_000, clientId, redirectUri, challenge, resource };
-  await save(await hashPath("codes", code), rec);
-  return code;
+  const rec = { kind: "code", sub: user.sub, login: user.login, email: user.email ?? "", accountId: user.accountId ?? "", scope: MCP_SCOPE, clientId, redirectUri, challenge, resource, nonce: randomToken("", 18) };
+  return `sf_code_${await signPayload(rec, CODE_TTL_MS)}`;
 }
 export async function redeemCode(code: string, clientId: string, redirectUri: string, verifier: string): Promise<TokenRecord | null> {
-  const path = await hashPath("codes", code);
-  const rec = await load<CodeRecord>(path);
-  if (!rec) return null;
-  await del(path).catch(() => undefined); // one-time, even on failure
+  let rec: CodeRecord | null = null;
+  if (code.startsWith("sf_code_") && code.includes(".")) {
+    const payload = await verifyPayload<CodeRecord & { kind: string }>(code.slice("sf_code_".length));
+    if (payload?.kind === "code") {
+      const key = await sha256Hex(`starfall-code-used:${code}`);
+      const now = Date.now();
+      for (const [k, exp] of usedCodes) if (exp < now) usedCodes.delete(k);
+      if (usedCodes.has(key)) return null; // replay in this isolate
+      usedCodes.set(key, now + CODE_TTL_MS);
+      rec = payload;
+    }
+  }
+  if (!rec) {
+    // Legacy stored codes issued before the stateless switch.
+    const path = await hashPath("codes", code);
+    rec = await load<CodeRecord>(path);
+    if (!rec) return null;
+    await del(path).catch(() => undefined); // one-time, even on failure
+  }
   if (rec.exp < Date.now() || rec.clientId !== clientId || rec.redirectUri !== redirectUri) return null;
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
   if (b64url(new Uint8Array(digest)) !== rec.challenge) return null;
