@@ -3,7 +3,7 @@
 // used only to consent to OAuth and to create/revoke API keys in
 // Settings. Secrets are stored hashed (SHA-256) + encrypted at rest in
 // the owner vault; plaintext keys/tokens are shown exactly once.
-import { del, get, put } from "./_store.js";
+import { del, get, isStoreTimeout, put } from "./_store.js";
 import { sha256Hex, type SessionUser } from "./_auth.js";
 import { decryptSecret, encryptSecret } from "./_cloud.js";
 import { isDeploymentOwner } from "./_owner.js";
@@ -23,7 +23,12 @@ async function load<T>(path: string): Promise<T | null> {
     const stored = JSON.parse(await new Response(r.stream).text()) as { enc?: string };
     const plain = stored.enc ? await decryptSecret(stored.enc) : "";
     return plain ? JSON.parse(plain) as T : null;
-  } catch { return null; }
+  } catch (e) {
+    // Locked store must surface as a retryable timeout, never as
+    // "unknown client" on the consent Connect tap.
+    if (isStoreTimeout(e)) throw e;
+    return null;
+  }
 }
 const hashPath = async (kind: string, secret: string) =>
   `mcp-auth/${kind}/${(await sha256Hex(`starfall-mcp:${kind}:${secret}`)).slice(0, 48)}.json`;
@@ -110,9 +115,11 @@ export async function authenticateMcp(req: Request): Promise<McpIdentity | null>
   const token = match[1];
   const kind = token.startsWith("sf_at_") ? "access" : token.startsWith("sf_") ? "keys" : null;
   if (!kind) return null;
-  const rec = await load<TokenRecord & { keyId?: string }>(await hashPath(kind, token));
+  const rec = await load<TokenRecord & { keyId?: string }>(await hashPath(kind, token))
+    .catch((e) => { if (isStoreTimeout(e)) return null; throw e; }); // fail closed, client retries
   if (!rec || rec.exp < Date.now()) return null;
-  if (rec.keyId && await load(`mcp-auth/revoked/${rec.keyId}.json`)) return null;
+  if (rec.keyId && await load(`mcp-auth/revoked/${rec.keyId}.json`)
+    .catch((e) => { if (isStoreTimeout(e)) return { at: 0 }; throw e; })) return null;
   if (!isDeploymentOwner(rec)) return null;
   return { sub: rec.sub, login: rec.login, email: rec.email, accountId: rec.accountId, via: kind === "access" ? "oauth" : "api-key", scope: rec.scope };
 }
