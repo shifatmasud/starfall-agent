@@ -21,7 +21,7 @@ import { decryptSecret } from "./_cloud.js";
 import { POST as decidePost } from "./_decide.js";
 import { readAccount, writeAccount } from "./_account.js";
 import { assembleMemoryFirstContext } from "./_context-assembly.js";
-import { storeConfigured } from "./_store.js";
+import { deferBackground, storeConfigured } from "./_store.js";
 import {
   chatgptRespond, hasPlanScope, pickModel, refreshTokens,
 } from "./_chatgpt.js";
@@ -150,7 +150,7 @@ async function handler(req: Request): Promise<Response> {
           + memoryFirst.stablePrefix,
         thread: memoryFirst.thread, text, images,
       });
-      if ("reply" in out) await persistTurn(out.reply);
+      if ("reply" in out) { const p = persistTurn(out.reply); if (!deferBackground(p)) await p; }
       return "reply" in out ? json({ reply: out.reply }) : json({ error: out.error }, 502);
     }
     const out = await geminiTextReply({
@@ -168,7 +168,7 @@ async function handler(req: Request): Promise<Response> {
       ]),
       generation: geminiGeneration(ai),
     });
-    if ("reply" in out) await persistTurn(out.reply);
+    if ("reply" in out) { const p = persistTurn(out.reply); if (!deferBackground(p)) await p; }
     return "reply" in out ? json({ reply: out.reply }) : json({ error: out.error, reason: out.reason, ...(out.upstreamStatus ? { upstreamStatus: out.upstreamStatus } : {}) }, out.status);
   }
 

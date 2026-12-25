@@ -389,3 +389,10 @@ export async function list(
   return { blobs: keys.map((pathname) => ({ pathname })) };
 }
 export function __resetMemoryStore() { mem.clear(); }
+/** Defer non-response work (thread persist) to waitUntil when the
+ *  Worker shell registered one; false = caller must await it. */
+export function deferBackground(p: Promise<unknown>): boolean {
+  const w = (globalThis as { __STARFALL_WAITUNTIL?: (p: Promise<unknown>) => void }).__STARFALL_WAITUNTIL;
+  if (!w) return false;
+  w(p.catch(() => undefined)); return true;
+}

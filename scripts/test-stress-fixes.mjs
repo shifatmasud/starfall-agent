@@ -4,7 +4,9 @@ import { geminiTextReply } from "../api/_gemini-text.ts";
 import { selectMemories } from "../api/_context-assembly.ts";
 import { relevantUpsyApps, isSelfUpsyApp } from "../api/_upsy-apps.ts";
 import { parseSchedule } from "../api/_schedule.ts";
-import { sanitizeAccountInput } from "../api/_account.ts";
+import { sanitizeAccountInput, sanitizeToolIndex } from "../api/_account.ts";
+import { fixMojibake } from "../api/_text.ts";
+import { routeAndExecuteServer } from "../api/_dispatch.ts";
 
 const contents = [{ role: "user", parts: [{ text: "hello" }] }];
 const ok = (body, status = 200) => ({ ok: status < 300, status, json: async () => body });
@@ -92,5 +94,29 @@ const replyBody = (t) => ({ candidates: [{ finishReason: "STOP", content: { part
   assert.match(mcp, /parseSchedule\(/, "MCP schedule uses parser");
   assert.ok(!mcp.includes("tools.slice(0, 60).map"), "no duplicate flat tool list");
   assert.ok(!/·|—/.test(mcp.split("starfall_connectors_list")[1].split("starfall_agent_run")[0]), "connectors ASCII only");
+}
+// Mojibake stored source: Upsy double-encoded text repaired at ingest
+{
+  assert.equal(fixMojibake("Gmail \u00e2\u20ac\u201d search \u00c2\u00b7 tools"), "Gmail \u2014 search \u00b7 tools");
+  assert.equal(fixMojibake("plain ascii"), "plain ascii");
+  const idx = sanitizeToolIndex({ cards: [{ serverId: "u", serverName: "Upsy \u00c2\u00b7 Gmail", tool: "search", description: "mail \u00e2\u20ac\u201d search", args: "", destructive: false }] }, { updatedAt: 0, cards: [] });
+  assert.ok(!/\u00e2|\u00c2/.test(JSON.stringify(idx)), "toolIndex repaired");
+}
+// Agent: list connectors is internal, never nested clarify
+{
+  const profile = { servers: [{ id: "upsy", name: "Upsy", url: "https://upsy.ai/connect", scopes: ["read"], tools: [{ name: "app_tools", scope: "read", allowed: true }] }], routeCache: [] };
+  const out = await routeAndExecuteServer(profile, "list my connectors", { call: async () => { throw new Error("must not call"); } });
+  assert.equal(out.kind, "done"); assert.match(out.result, /Upsy - connected/);
+}
+// Model: accepted thinking variant cached per model (no re-probe)
+{
+  const bodies = [];
+  const fetchImpl = async (_u, init) => { bodies.push(JSON.parse(init.body));
+    return bodies.length === 1 ? ok({ error: { message: "thinkingBudget not supported" } }, 400) : ok(replyBody("hi")); };
+  await geminiTextReply({ key: "k", model: "cache-model-x", system: "s", contents, fetchImpl });
+  const before = bodies.length;
+  await geminiTextReply({ key: "k", model: "cache-model-x", system: "s", contents, fetchImpl });
+  assert.equal(bodies.length, before + 1, "second call single attempt");
+  assert.deepEqual(bodies.at(-1).generationConfig.thinkingConfig, { thinkingLevel: "minimal" });
 }
 console.log("stress fixes ok");

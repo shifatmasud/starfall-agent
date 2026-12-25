@@ -134,12 +134,13 @@ export default {
   // too. Fire-and-forget via waitUntil, zero cost when nothing broke
   // and silent entirely without a DSN secret.
   async fetch(req:Request,env:Env,ctx:ExecutionContext):Promise<Response>{
+    (globalThis as {__STARFALL_WAITUNTIL?:unknown}).__STARFALL_WAITUNTIL=(p:Promise<unknown>)=>ctx.waitUntil(p);
     const route=routeName(new URL(req.url).pathname);
     try{
       const res=await this.fetchInner(req,env);
       // 503 = deliberate busy backpressure (DO alarm/sync burst),
       // not a fault: no Sentry noise for expected retries.
-      if(res.status>=500&&res.status!==503)ctx.waitUntil(captureHttpError(env,{route,method:req.method,status:res.status}));
+      if(res.status>=500&&res.status!==503&&res.status!==504)ctx.waitUntil(captureHttpError(env,{route,method:req.method,status:res.status}));
       return res;
     }catch(e){
       ctx.waitUntil(captureException(env,e,{route,method:req.method,status:500}));

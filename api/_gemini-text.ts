@@ -83,6 +83,7 @@ function classify(status: number, data: GoogleBody | null): GeminiFailure {
   };
 }
 
+const thinkingIdxByModel = new Map<string, number>();
 type FetchImpl = (url: string, init: {
   method: string; headers: Record<string, string>; body: string; signal?: AbortSignal;
 }) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
@@ -102,7 +103,11 @@ export async function geminiTextReply(opts: {
   const thinkingVariants: (Record<string, unknown> | null)[] = [
     { thinkingBudget: 0 }, { thinkingLevel: "minimal" }, null,
   ];
-  let thinkingIdx = 0;
+  // Cache the variant Google accepted per model (isolate-local):
+  // probing budget->minimal->none on every call wasted a round
+  // trip and, on the null variant, re-enabled dynamic thinking
+  // (model_ask 26s, 2026-12-26).
+  let thinkingIdx = thinkingIdxByModel.get(opts.model) ?? 0;
   let transientRetries = 0;
   let maxOutputTokens = Math.min(8192, Math.max(512, opts.generation?.maxOutputTokens ?? 1024));
   let last: GeminiFailure | null = null;
@@ -128,7 +133,7 @@ export async function geminiTextReply(opts: {
       const data = await res.json().catch(() => null) as GoogleBody | null;
       const reply = data?.candidates?.[0]?.content?.parts
         ?.map((p) => p.text ?? "").join("").trim();
-      if (res.ok && reply) return { reply: reply.slice(0, 12_000) };
+      if (res.ok && reply) { thinkingIdxByModel.set(opts.model, thinkingIdx); return { reply: reply.slice(0, 12_000) }; }
       last = classify(res.ok ? 200 : res.status, data);
       const upstreamMsg = String((data?.error as { message?: string } | undefined)?.message ?? "");
       if (!res.ok && res.status === 400 && /thinking/i.test(upstreamMsg)

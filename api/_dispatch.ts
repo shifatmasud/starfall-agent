@@ -25,6 +25,7 @@ import {
 } from "./_harness.js";
 import type { CloudProfile, CloudServer } from "./_cloud.js";
 import { isObserveTool, observeHash, screenshotArgs, selectObserveBatch, wantsDetail } from "./_pod-observe.js";
+import { fixMojibake } from "./_text.js";
 const UPSY_SERVER_ID = "upsy"; // api/_upsy.ts canonical id
 
 export interface ServerCandidate {
@@ -123,7 +124,7 @@ async function discoverNestedServer(
   let changed = false;
   try {
     if (!catalogText) {
-      catalogText = await callText(call, upsy, "app_tools", {});
+      catalogText = fixMojibake(await callText(call, upsy, "app_tools", {}));
       changed = true;
     }
     const apps = parseUpsyApps(catalogText);
@@ -299,6 +300,17 @@ export async function routeAndExecuteServer(
     contextText?: string;
   },
 ): Promise<ServerDispatchResult> {
+  // Internal intent, deterministic: "list connectors" is about
+  // Starfall's own hands, never a nested app tool. Routing it to
+  // candidates clarified among Gmail/Calendar list tools.
+  if (/\b(list|show|what|which)\b[^.?!]*\b(connectors|connected apps|hands)\b/i.test(text)
+    && !opts.suggestedTool) {
+    const lines = profile.servers.map((s) =>
+      `${fixMojibake(s.name)} - ${s.paused ? "paused" : s.url ? "connected" : "not connected"} (${(s.tools ?? []).length} tools)`);
+    return { kind: "done", tool: "internal_connectors_list", serverName: "Starfall",
+      result: lines.length ? lines.join("\n") : "No connectors yet. Connect Upsy or a pod in Settings, then Connectors.",
+      changed: false };
+  }
   const routed = await routeServerCandidate(
     profile, text, opts.call, opts.suggestedTool);
   const { route } = routed;

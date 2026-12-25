@@ -16,6 +16,7 @@ import { readProfile } from "./_cloud.js";
 import { migrateUpsy, upsyConnected, UPSY_SERVER_ID } from "./_upsy.js";
 import { parseSchedule } from "./_schedule.js";
 import { looksSecret } from "./_secret.js";
+import { fixMojibake } from "./_text.js";
 
 const MAX_BYTES = 512 * 1024;
 const hits = new Map<string, { count: number; resetAt: number }>();
@@ -146,6 +147,20 @@ async function apiCall(req: Request, id: McpIdentity, args: Record<string, unkno
 }
 
 async function callTool(req: Request, id: McpIdentity, name: string, args: Record<string, unknown>): Promise<string> {
+  // Delegate/catalog tools do their own account/profile reads in
+  // the inner handler; ensureAccount here was a duplicate vault
+  // round trip on every model/agent call (latency floor).
+  if (name === "starfall_api_catalog") return API_CATALOG_TEXT;
+  if (name === "starfall_agent_run")
+    return apiCall(req, id, { route: "/api/connector", method: "POST", query: { action: "dispatch" },
+      body: { text: String(args.text ?? ""), suggestedTool: args.suggestedTool, args: args.args, confirmed: args.confirmed === true } });
+  if (name === "starfall_model_ask")
+    return apiCall(req, id, { route: "/api/gemini", method: "POST", query: { action: "text-reply" },
+      body: { text: String(args.text ?? "") } });
+  if (name === "starfall_computer")
+    return apiCall(req, id, { route: "/api/computer", method: "POST", confirmed: args.confirmed,
+      body: { action: args.action, path: args.path, text: args.text, url: args.url, label: args.label, id: args.id, confirmed: args.confirmed === true } });
+  if (name === "starfall_api_call") return apiCall(req, id, args);
   const { account } = await ensureAccount(id.sub, id.login);
   const save = async (data: AccountData = account) => {
     const saved = await writeAccount(id.sub, data);
@@ -268,17 +283,8 @@ async function callTool(req: Request, id: McpIdentity, name: string, args: Recor
       const tools = (account.toolIndex?.cards ?? [])
         .filter((t) => !String(t.tool).startsWith("starfall_"));
       const known = new Set(tools.map((t) => `${t.serverName}|${t.tool}`));
-      return lines.join("\n") + `\nTools known: ${known.size}`;
+      return fixMojibake(lines.join("\n")) + `\nTools known: ${known.size}`;
     }
-    case "starfall_agent_run":
-      return apiCall(req, id, { route: "/api/connector", method: "POST", query: { action: "dispatch" },
-        body: { text: String(args.text ?? ""), suggestedTool: args.suggestedTool, args: args.args, confirmed: args.confirmed === true } });
-    case "starfall_model_ask":
-      return apiCall(req, id, { route: "/api/gemini", method: "POST", query: { action: "text-reply" },
-        body: { text: String(args.text ?? "") } });
-    case "starfall_computer":
-      return apiCall(req, id, { route: "/api/computer", method: "POST", confirmed: args.confirmed,
-        body: { action: args.action, path: args.path, text: args.text, url: args.url, label: args.label, id: args.id, confirmed: args.confirmed === true } });
     case "starfall_account": {
       if (args.prefs && typeof args.prefs === "object") {
         const p = args.prefs as Record<string, unknown>;
@@ -288,8 +294,6 @@ async function callTool(req: Request, id: McpIdentity, name: string, args: Recor
       return JSON.stringify({ settings: account.settings, memories: account.records.filter((r) => !r.deleted).length,
         schedules: account.schedules.filter((s) => !s.deleted).length, connectors: (account.connectors ?? []).filter((c) => !c.deleted).length }, null, 2);
     }
-    case "starfall_api_catalog": return API_CATALOG_TEXT;
-    case "starfall_api_call": return apiCall(req, id, args);
     default: return "Unknown tool.";
   }
 }

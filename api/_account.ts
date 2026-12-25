@@ -21,6 +21,7 @@ import {
 import { UPSY_SERVER_ID, migrateUpsy } from "./_upsy.js";
 import { capMemoryRecords, capTombstoned, sanitizeMemoryRecord } from "./_memory-policy.js";
 import { sanitizeAiSettings, DEFAULT_AI_SETTINGS, type AiSettings } from "./_ai-settings.js";
+import { fixMojibake } from "./_text.js";
 
 export interface AccountSettings {
   memoryEnabled: boolean;
@@ -154,8 +155,11 @@ export async function writeAccount(sub: string, data: AccountData): Promise<Acco
   data.toolIndex = sanitizeToolIndex(data.toolIndex, { updatedAt: 0, cards: [] });
   const vault = await accountVault(sub);
   const enc = await encryptSecret(JSON.stringify(data));
-  await put(`accounts/${vault}.json`, JSON.stringify({ enc, updatedAt: data.updatedAt, version: 1 }));
-  await put(`accounts/${vault}.meta.json`, JSON.stringify({ updatedAt: data.updatedAt, version: 1 }));
+  // Parallel: two sequential DO puts were pure latency floor.
+  await Promise.all([
+    put(`accounts/${vault}.json`, JSON.stringify({ enc, updatedAt: data.updatedAt, version: 1 })),
+    put(`accounts/${vault}.meta.json`, JSON.stringify({ updatedAt: data.updatedAt, version: 1 })),
+  ]);
   return data;
 }
 
@@ -300,7 +304,7 @@ export function sanitizeToolIndex(
   const raw = (input ?? {}) as { updatedAt?: unknown; cards?: unknown };
   if (!Array.isArray(raw.cards)) return base;
   const clean = (v: unknown, cap: number) =>
-    String(v ?? "").replace(URL_RE, "").replace(SECRET_RE, "").slice(0, cap).trim();
+    fixMojibake(v).replace(URL_RE, "").replace(SECRET_RE, "").slice(0, cap).trim();
   const cards = raw.cards
     .filter((c): c is Record<string, unknown> => Boolean(c) && typeof c === "object"
       && typeof (c as Record<string, unknown>).tool === "string")

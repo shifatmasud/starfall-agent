@@ -77,7 +77,7 @@ export const DEFAULT_CONNECTORS: ConnectorCatalogEntry[] = [
       "Copy its remote connector link (https://…), paste it here, then tap Connect.",
       "Starfall asks before anything risky on your phone.",
     ],
-    links: [{ label: "DroidPod on GitHub", url: "https://github.com/HyunSeob/droidpod" }],
+    links: [{ label: "DroidPod on GitHub", url: "https://github.com/shifatmasud/droidpod" }],
   },
   {
     id: "winpod",
