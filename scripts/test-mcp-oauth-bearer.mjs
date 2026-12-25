@@ -166,4 +166,52 @@ assert.doesNotMatch(await r.text(),/\{"error"/,"no raw JSON for browser form");
   assert.match(consentSrc, /setTimeout/, "consent Connecting has a watchdog");
   assert.match(consentSrc, /Still connecting/, "watchdog shows a plain still-connecting notice");
 }
+// agy diagnosis (2026-12-25 consent busy): timeout env parse, single
+// timer, backoff cap budget, cache client metadata. Empty env used to
+// parse as 0 -> clamped 50ms -> every vault op timed out as "busy";
+// read retry doubled the budget past the consent watchdog; the DO
+// vault ran two racing timers; readClient hit the vault on every
+// authorize GET and POST even though client records never change.
+{
+  const store = await import("../api/_store.ts");
+  const parse = (v) => {
+    if (v === undefined) delete process.env.STARFALL_VAULT_TIMEOUT_MS;
+    else process.env.STARFALL_VAULT_TIMEOUT_MS = v;
+    return store.vaultTimeoutMs();
+  };
+  for (const bad of ["", "   ", "0", "-5", "abc", undefined])
+    assert.equal(parse(bad), 10_000, `timeout env ${JSON.stringify(bad)} falls back, never 50ms`);
+  assert.equal(parse("250"), 250);
+  assert.equal(parse("2s"), 2_000, "timeout env accepts seconds suffix");
+  assert.equal(parse("500ms"), 500, "timeout env accepts ms suffix");
+  assert.equal(parse("999999"), 60_000, "timeout env capped");
+  // Backoff cap budget: attempt + backoff + retry share ONE timeout
+  // budget, never 2x. 300ms budget must finish well under 600ms.
+  process.env.STARFALL_VAULT_TIMEOUT_MS = "300";
+  let calls = 0;
+  const hanging = store.createDurableObjectVault(
+    { fetch: () => { calls++; return new Promise(() => {}); } });
+  const t0 = Date.now();
+  await assert.rejects(store.runWithVault(hanging, () => store.get("k")),
+    (e) => store.isStoreTimeout(e), "budgeted read still deadlines");
+  const elapsed = Date.now() - t0;
+  assert.equal(calls, 2, "budgeted read retries exactly once");
+  assert.ok(elapsed < 450, `read budget capped near one timeout (${elapsed}ms, not 600ms)`);
+  // Cache client metadata: registered client reads back with the
+  // vault completely hung — consent POST pays no vault read for it.
+  const { readClient } = await import("../api/_mcp-auth.ts");
+  process.env.STARFALL_VAULT_TIMEOUT_MS = "60";
+  const cached = await store.runWithVault(
+    store.createDurableObjectVault({ fetch: () => new Promise(() => {}) }),
+    () => readClient(client.client_id));
+  assert.equal(cached?.clientId, client.client_id, "client metadata served from cache");
+  assert.deepEqual(cached.redirectUris, ["http://127.0.0.1:8765/callback"]);
+  delete process.env.STARFALL_VAULT_TIMEOUT_MS;
+  // Single timer: DO vault call must not nest a second deadline timer.
+  const storeSrc = readFileSync(new URL("../api/_store.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(
+    storeSrc.slice(storeSrc.indexOf("createDurableObjectVault"),
+      storeSrc.indexOf("serveVaultRequest")),
+    /deadline\(/, "DO vault single timer, no nested deadline");
+}
 console.log("mcp oauth+bearer full-access tests passed");
