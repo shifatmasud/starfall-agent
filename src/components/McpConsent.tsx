@@ -14,11 +14,26 @@ export function McpConsent() {
   // a silent no-op and looped forever (2026-12-25).
   const [hash, setHash] = useState(window.location.hash);
   const [connecting, setConnecting] = useState(false);
+  const [slow, setSlow] = useState(false);
   useEffect(() => {
-    const onHash = () => { setHash(window.location.hash); setConnecting(false); };
+    const onHash = () => { setHash(window.location.hash); setConnecting(false); setSlow(false); };
+    const onShow = () => { setConnecting(false); };
     window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+    window.addEventListener("pageshow", onShow);
+    return () => {
+      window.removeEventListener("hashchange", onHash);
+      window.removeEventListener("pageshow", onShow);
+    };
   }, []);
+  // Watchdog (2026-12-25): a locked store left Connect on
+  // "Connecting…" ~2 minutes with a dead button. Server deadlines
+  // answer in seconds now; if anything still stalls, re-enable the
+  // button with a plain notice instead of spinning forever.
+  useEffect(() => {
+    if (!connecting) return;
+    const timer = setTimeout(() => { setConnecting(false); setSlow(true); }, 25_000);
+    return () => clearTimeout(timer);
+  }, [connecting]);
   const q = new URLSearchParams(hash.split("?")[1] ?? "");
   const notice = q.get("notice");
   const clientName = q.get("client_name") || "MCP agent";
@@ -61,6 +76,11 @@ export function McpConsent() {
             It will be able to use your Starfall — memory, schedules, connectors and agent — as you.
             You can revoke it anytime in Settings → MCP.
           </p>
+          {slow && (
+            <p className="auth-gate-copy" role="status">
+              Still connecting — Starfall was busy. Tap Connect again; nothing was connected yet.
+            </p>
+          )}
           {notice === "session" && (
             <p className="auth-gate-copy" role="status">
               Your Starfall session expired before Connect finished. Sign in to finish connecting — nothing was connected yet.
