@@ -38,7 +38,7 @@ export const MCP_TOOLS = [
   { name: "starfall_confirm", description: "Queue a yes/no question for the person.", inputSchema: obj({ question: str }, ["question"]) },
   { name: "starfall_connectors_list", description: "List connected MCP connectors and their tools (no secrets).", inputSchema: obj({}) },
   { name: "starfall_agent_run", description: "Ask Starfall's agent to do something with its connected hands (Upsy, phone, custom MCP). Risky actions need confirmed:true.", inputSchema: obj({ text: str, suggestedTool: str, args: { type: "object" }, confirmed: bool }, ["text"]) },
-  { name: "starfall_model_ask", description: "Ask Starfall's model (Gemini text lane, memory-first) a question.", inputSchema: obj({ text: str }, ["text"]) },
+  { name: "starfall_model_ask", description: "Ask Starfall's model (Gemini Flash Lite text lane, memory-first) a question.", inputSchema: obj({ text: str }, ["text"]) },
   { name: "starfall_computer", description: "Starfall computer: status/list/read/write/delete/snapshot/restore/export/browser_read/browser_screenshot. Destructive needs confirmed:true.", inputSchema: obj({ action: str, path: str, text: str, url: str, label: str, id: str, confirmed: bool }, ["action"]) },
   { name: "starfall_account", description: "Read account settings/prefs/AI settings, or update prefs (theme, voice, thinking, sounds, AI selectors).", inputSchema: obj({ prefs: { type: "object" } }) },
   { name: "starfall_api_catalog", description: "Every Starfall platform API route — more than the UI exposes.", inputSchema: obj({}) },

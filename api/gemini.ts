@@ -154,7 +154,11 @@ async function handler(req: Request): Promise<Response> {
       return "reply" in out ? json({ reply: out.reply }) : json({ error: out.error }, 502);
     }
     const out = await geminiTextReply({
-      key: key ?? "", model: ai.geminiModel,
+      // Lite MCP lane runs Flash Lite (fastest): flash-latest with
+      // minimal thinking still timed out 25s on "hello" through
+      // Upsy (2026-12-26, three live tries). Typed UI keeps the
+      // person's chosen model; this lane is agent Q&A, speed law.
+      key: key ?? "", model: body?.lite ? "gemini-flash-lite-latest" : ai.geminiModel,
       system: "You are Starfall, a quiet, humane assistant. Answer in plain, "
         + "warm, short sentences. The person typed this; reply in text. "
         + "Actions on their apps/devices run through Starfall tools "
