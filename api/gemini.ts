@@ -28,6 +28,7 @@ import {
 import { sanitizeAiSettings, geminiGeneration, chatgptParams } from "./_ai-settings.js";
 import { GENUI_INSTRUCTION } from "./_genui.js";
 import { sanitizeMediaParts } from "./_media.js";
+import { buildGeminiContents, geminiTextReply } from "./_gemini-text.js";
 
 const GOOGLE = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -130,47 +131,22 @@ async function handler(req: Request): Promise<Response> {
       });
       return "reply" in out ? json({ reply: out.reply }) : json({ error: out.error }, 502);
     }
-    try {
-      const res = await fetch(`${GOOGLE}/models/${ai.geminiModel}:generateContent`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text:
-            "You are Starfall, a quiet, humane assistant. Answer in plain, "
-            + "warm, short sentences. The person typed this; reply in text. "
-            + "Actions on their apps/devices run through Starfall tools "
-            + "separately — never claim you did an action here.\n\n"
-            + GENUI_INSTRUCTION + "\n\n"
-            + memoryFirst.stablePrefix,
-          }] },
-          contents: [
-            // Thread after memories, current request last.
-            ...memoryFirst.thread.map((m) => ({
-              role: m.role === "user" ? "user" : "model",
-              parts: [{ text: m.text }],
-            })),
-            { role: "user", parts: [
-              ...images.map((i) => ({ inlineData: { mimeType: i.mimeType, data: i.data } })),
-              ...media.map((m) => ({ inlineData: { mimeType: m.mimeType, data: m.data } })),
-              { text: text || "Please look at the attached file and reply helpfully." },
-            ] },
-          ],
-          generationConfig: geminiGeneration(ai),
-        }),
-        signal: AbortSignal.timeout(30_000),
-      });
-      const data = await res.json().catch(() => null) as {
-        candidates?: { content?: { parts?: { text?: string }[] } }[];
-      } | null;
-      const reply = data?.candidates?.[0]?.content?.parts
-        ?.map((p) => p.text ?? "").join("").trim();
-      if (!res.ok || !reply) {
-        return json({ error: "Starfall could not answer just now. Try again." }, 502);
-      }
-      return json({ reply: reply.slice(0, 12_000) });
-    } catch {
-      return json({ error: "Could not reach Google. Try again in a moment." }, 502);
-    }
+    const out = await geminiTextReply({
+      key: key ?? "", model: ai.geminiModel,
+      system: "You are Starfall, a quiet, humane assistant. Answer in plain, "
+        + "warm, short sentences. The person typed this; reply in text. "
+        + "Actions on their apps/devices run through Starfall tools "
+        + "separately — never claim you did an action here.\n\n"
+        + GENUI_INSTRUCTION + "\n\n"
+        + memoryFirst.stablePrefix,
+      contents: buildGeminiContents(memoryFirst.thread, [
+        ...images.map((i) => ({ inlineData: { mimeType: i.mimeType, data: i.data } })),
+        ...media.map((m) => ({ inlineData: { mimeType: m.mimeType, data: m.data } })),
+        { text: text || "Please look at the attached file and reply helpfully." },
+      ]),
+      generation: geminiGeneration(ai),
+    });
+    return "reply" in out ? json({ reply: out.reply }) : json({ error: out.error }, out.status);
   }
 
   if (url.searchParams.get("action") === "live-token") {
