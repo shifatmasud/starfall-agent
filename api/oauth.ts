@@ -8,6 +8,7 @@
 import { maybeRenewSession, readSession, sha256Hex, signPayload, verifyPayload, type SessionUser } from "./_auth.js";
 import { isDeploymentOwner } from "./_owner.js";
 import { MCP_SCOPE, createCode, issueTokens, readClient, redeemCode, registerClient, revokeToken, rotateRefresh } from "./_mcp-auth.js";
+import { isStoreTimeout } from "./_store.js";
 
 const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), {
   status: s, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" },
@@ -63,6 +64,29 @@ async function issueCodeRedirect(user: SessionUser, p: AuthorizeParams): Promise
 }
 
 async function handler(req: Request): Promise<Response> {
+  // Keep authorize params so a locked-store retry page can return
+  // straight to consent (POST body is consumed by the inner handler).
+  const retryParams = new URL(req.url).pathname === "/api/oauth/authorize"
+    ? (req.method === "POST"
+        ? await req.clone().text().catch(() => "")
+        : new URL(req.url).search.slice(1))
+    : "";
+  try { return await handlerInner(req); }
+  catch (e) {
+    if (!isStoreTimeout(e)) throw e;
+    // Locked/busy owner store (2026-12-25): Connect hung ~2min on
+    // "Connecting…". Answer fast with a plain retry — browser form
+    // gets a page that returns to consent, API callers get 503 JSON.
+    const url = new URL(req.url);
+    const browser = (req.headers.get("accept") ?? "").includes("text/html");
+    if (!browser) return err("temporarily_unavailable", "Starfall store is busy; retry shortly", 503);
+    const back = url.pathname === "/api/oauth/authorize" && retryParams
+      ? `${url.pathname}?${retryParams}` : "/";
+    return new Response(`<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>Starfall connect</title><body style='font-family:system-ui;padding:2rem;line-height:1.5'><h1>Connect is taking too long</h1><p>Starfall was busy and nothing was connected yet. Go back and tap Connect again — it usually works right away.</p><p><a href="${back.replace(/"/g, "&quot;")}">Back to connect</a></p></body>`,
+      { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+  }
+}
+async function handlerInner(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const origin = url.origin;
   const path = url.pathname;
