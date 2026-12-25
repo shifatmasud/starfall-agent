@@ -97,7 +97,12 @@ export async function geminiTextReply(opts: {
   const fetchImpl = opts.fetchImpl ?? (fetch as unknown as FetchImpl);
   let maxOutputTokens = Math.max(2048, opts.generation?.maxOutputTokens ?? 0);
   let last: GeminiFailure | null = null;
+  // One shared deadline across attempts: per-attempt 30s + retry was
+  // 60s+ (model_ask 36-64s, client gave up first). Agy RCA 2026-12-26.
+  const deadline = Date.now() + (opts.timeoutMs ?? 25_000);
   for (let attempt = 0; attempt < 2; attempt++) {
+    const remaining = deadline - Date.now();
+    if (remaining < 2_000) { last ??= { error: "Google took too long to answer. Try again.", status: 504, reason: "timeout", retryable: false }; break; }
     try {
       const res = await fetchImpl(`${GOOGLE}/models/${opts.model}:generateContent`, {
         method: "POST",
@@ -107,7 +112,7 @@ export async function geminiTextReply(opts: {
           contents: opts.contents,
           generationConfig: { ...opts.generation, maxOutputTokens },
         }),
-        signal: AbortSignal.timeout(opts.timeoutMs ?? 30_000),
+        signal: AbortSignal.timeout(remaining),
       });
       const data = await res.json().catch(() => null) as GoogleBody | null;
       const reply = data?.candidates?.[0]?.content?.parts
@@ -117,8 +122,11 @@ export async function geminiTextReply(opts: {
       if (res.ok && !reply && last.reason === "upstream") {
         last = { error: "Starfall could not answer just now. Try again.", status: 502, reason: "empty", retryable: true };
       }
-    } catch {
-      last = classify(0, null);
+    } catch (e) {
+      const timedOut = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
+      last = timedOut
+        ? { error: "Google took too long to answer. Try again.", status: 504, reason: "timeout", retryable: false }
+        : classify(0, null);
     }
     if (!last.retryable || attempt === 1) break;
     if (last.reason === "max_tokens") maxOutputTokens = Math.min(8192, maxOutputTokens * 2);

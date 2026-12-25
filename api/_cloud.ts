@@ -321,7 +321,7 @@ async function listDueProfilesIndexed(
   const entries = await mapPool(indexBlobs, 8, async (blob) => {
     const result = await get(blob.pathname);
     if (!result?.stream) return null;
-    try { return JSON.parse(await new Response(result.stream).text()) as { vault: string; nextDueAt: number | null }; }
+    try { return JSON.parse(await new Response(result.stream).text()) as { vault: string; nextDueAt: number | null; upsyHealthAt?: number | null }; }
     catch { return null; }
   });
   const dueVaults = entries.filter((e) => Boolean(e && (

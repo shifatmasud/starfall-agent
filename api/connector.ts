@@ -9,7 +9,7 @@
 // POST ?action=remove { id }
 // POST/GET/DELETE ?id=  -> MCP proxy with the stored credential
 import {
-  writeProfile, writeProfileRetry, encryptSecret, decryptSecret, json,
+  writeProfile, writeProfileRetry, encryptSecret, decryptSecret, json, type CloudServer,
   rateLimited, clientIp,
 } from "./_cloud.js";
 import { profileFor } from "./_profile.js";
@@ -143,10 +143,10 @@ async function handler(req: Request): Promise<Response> {
       memoryEnabled: account.settings.memoryEnabled !== false,
       activeChatId: account.activeChat?.id || undefined,
     }) : null;
-    const callText = (srv: never, tool: string, args: Record<string, unknown>) =>
+    const callText = (srv: CloudServer, tool: string, args: Record<string, unknown>) =>
       withUpsyRetry(ctx.profile, (srv as { id: string }).id,
         () => mcpCallServer(srv, tool, args));
-    const callOut = (srv: never, tool: string, args: Record<string, unknown>) =>
+    const callOut = (srv: CloudServer, tool: string, args: Record<string, unknown>) =>
       withUpsyRetry(ctx.profile, (srv as { id: string }).id,
         () => mcpCallServerWithOutputs(srv, tool, args));
     const out = action === "choose"

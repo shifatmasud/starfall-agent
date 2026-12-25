@@ -69,8 +69,7 @@ async function handler(req: Request): Promise<Response> {
     } | null;
     const text = String(body?.text ?? "").trim().slice(0, 12_000);
     const images = (Array.isArray(body?.images) ? body.images : [])
-      .filter((i) => typeof i?.data === "string" && i.data.length < 4_000_000
-        && /^image\/(jpeg|png|webp)$/.test(String(i.mimeType ?? "")))
+      .filter((i): i is { data: string; mimeType: string } => Boolean(i?.data && i?.mimeType && /^image\//.test(i.mimeType)))
       .slice(0, 4);
     const media = sanitizeMediaParts(body?.media);
     if (!text && !images.length && !media.length) return json({ error: "Type something first." }, 400);
@@ -146,7 +145,7 @@ async function handler(req: Request): Promise<Response> {
       ]),
       generation: geminiGeneration(ai),
     });
-    return "reply" in out ? json({ reply: out.reply }) : json({ error: out.error }, out.status);
+    return "reply" in out ? json({ reply: out.reply }) : json({ error: out.error, reason: out.reason, ...(out.upstreamStatus ? { upstreamStatus: out.upstreamStatus } : {}) }, out.status);
   }
 
   if (url.searchParams.get("action") === "live-token") {

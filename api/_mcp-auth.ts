@@ -92,7 +92,7 @@ export async function createCode(user: SessionUser, clientId: string, redirectUr
 export async function redeemCode(code: string, clientId: string, redirectUri: string, verifier: string): Promise<TokenRecord | null> {
   let rec: CodeRecord | null = null;
   if (code.startsWith("sf_code_") && code.includes(".")) {
-    const payload = await verifyPayload<CodeRecord & { kind: string }>(code.slice("sf_code_".length));
+    const payload = await verifyPayload<CodeRecord & { kind: string } & Record<string, unknown>>(code.slice("sf_code_".length));
     if (payload?.kind === "code") {
       const key = await sha256Hex(`starfall-code-used:${code}`);
       const now = Date.now();
