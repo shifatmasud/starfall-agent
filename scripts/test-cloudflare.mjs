@@ -171,7 +171,7 @@ delete globalThis.__STARFALL_BROWSER;
   globalThis.fetch=async()=>Response.json({error:"invalid_grant",error_description:"code expired"},{status:400});
   try{
     const bad=await auth.callback(new Request(`https://starfall.example/api/auth/callback?code=spent&state=${st2}`,{headers:{cookie:ck2}}));
-    assert.equal(bad.status,502);
+    assert.equal(bad.status,400,"spent code is expected auth traffic, not a 5xx Sentry error (STARFALL-2)");
     assert.match(bad.headers.get("content-type"),/text\/html/);
     const html=await bad.text();
     assert.match(html,/Sign in again/); assert.match(html,/invalid_grant/);
@@ -199,7 +199,7 @@ delete globalThis.__STARFALL_BROWSER;
     assert.match(cb.headers.getSetCookie().join(";"),/starfall_session=/);
     // Forged state still rejected plainly.
     const forged=await auth.callback(new Request("https://starfall.example/api/auth/callback?code=abc&state=forged.state.here"));
-    assert.equal(forged.status,502);
+    assert.equal(forged.status,400,"forged/expired state is expected auth traffic, not a 5xx Sentry error (STARFALL-2)");
   }finally{globalThis.fetch=realFetch}
 }
 console.log("cloudflare tests passed");

@@ -29,11 +29,15 @@ function returnFromCookie(cookie:string):string{
 }
 // Browser-facing sign-in failures are plain pages with a retry that keeps
 // the pending flow — never raw JSON (2026-12-22 connect error).
-function plainRetry(ret:string,reason=""):Response{
+// Expected auth traffic (expired/forged state, spent code) is 400, not
+// 502: the Worker reports every 5xx to Sentry, so a 502 here turned
+// normal sign-in retries into STARFALL-2 noise (2026-12-25). Only real
+// upstream failures (network, Cloudflare 5xx, no token/identity) stay 502.
+function plainRetry(ret:string,reason="",status=400):Response{
   const href=ret?`/api/auth/cloudflare?return=${encodeURIComponent(ret)}`:"/api/auth/cloudflare";
   const detail=reason?`<p style="color:#666">Reason: ${reason.replace(/[^a-z0-9_.-]/gi,"")}</p>`:"";
   return new Response(`<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>Starfall sign-in</title><body style='font-family:system-ui;padding:2rem;line-height:1.5'><h1>Cloudflare sign-in could not finish</h1><p>Nothing was connected yet. Tap below to try again — your connect request is kept.</p>${detail}<p><a href="${href}">Sign in again</a></p></body>`,
-    {status:502,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}});
+    {status,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}});
 }
 export async function start(req:Request):Promise<Response>{
   const url=new URL(req.url);
@@ -96,16 +100,16 @@ export async function callback(req:Request):Promise<Response>{
   let tokenRes:Response;
   try{
     tokenRes=await fetch("https://dash.cloudflare.com/oauth2/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:`${url.origin}/api/auth/callback`,client_id:process.env.CLOUDFLARE_OAUTH_CLIENT_ID??"",code_verifier:verifier}),signal:AbortSignal.timeout(10000)});
-  }catch{ return plainRetry(ret,"network"); }
+  }catch{ return plainRetry(ret,"network",502); }
   if(!tokenRes.ok){
     // Surface only Cloudflare's safe OAuth error code for diagnosis;
     // never the body, code, verifier, or secret.
     const body=await tokenRes.json().catch(()=>null) as {error?:unknown}|null;
     const reason=typeof body?.error==="string"?body.error:`http_${tokenRes.status}`;
-    return plainRetry(ret,reason);
+    return plainRetry(ret,reason,tokenRes.status>=500?502:400);
   }
   const token=await tokenRes.json() as {access_token?:string};
-  if(!token.access_token) return plainRetry(ret,"no_token");
+  if(!token.access_token) return plainRetry(ret,"no_token",502);
   const auth={Authorization:`Bearer ${token.access_token}`};
   const [infoRes,accountsRes]=await Promise.all([
     fetch("https://dash.cloudflare.com/oauth2/userinfo",{headers:auth,signal:AbortSignal.timeout(10000)}).catch(()=>null),
@@ -122,7 +126,7 @@ export async function callback(req:Request):Promise<Response>{
   const email=String(info.email??accountEmail).trim().toLowerCase();
   const name=String(info.name??info.given_name??"").trim();
   const sub=String(info.sub??info.id??account?.id??(email?await sha256Hex(`cloudflare:${email}`):""));
-  if(!sub) return json({error:"Cloudflare did not return an identity."},502);
+  if(!sub) return plainRetry(ret,"no_identity",502);
   const user={sub,login:email||name||"owner",name,avatar:String(info.picture??""),email,accountId:account?.id??pinned};
   const clear0="HttpOnly; Secure; SameSite=Lax; Path=/api/auth; Max-Age=0";
   const clearCookies:[string,string][]=[["Set-Cookie",`starfall_oauth_state=; ${clear0}`],["Set-Cookie",`starfall_oauth_verifier=; ${clear0}`],["Set-Cookie",`starfall_auth_next=; ${clear0}`],["Set-Cookie",`starfall_auth_return=; ${clear0}`]];
