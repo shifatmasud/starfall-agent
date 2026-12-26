@@ -4,6 +4,7 @@
 // Tokens pass through only, never stored or logged. Same-origin only.
 export const config = { runtime: "edge" };
 import { readSession } from "./_auth.js";
+import { isPrivateHost } from "./_cloud.js";
 import { isDeploymentOwner, ownerOnlyResponse } from "./_owner.js";
 
 const hits = new Map<string, { n: number; reset: number }>();
@@ -12,22 +13,6 @@ function rateLimited(ip: string): boolean {
   const e = hits.get(ip);
   if (!e || now > e.reset) { hits.set(ip, { n: 1, reset: now + 60_000 }); return false; }
   return ++e.n > 240;
-}
-
-function isPrivateHost(host: string): boolean {
-  const h = host.toLowerCase();
-  if (h === "localhost" || h.endsWith(".local") || h.endsWith(".internal")) return true;
-  if (h === "metadata.google.internal") return true;
-  const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(h);
-  if (m) {
-    const a = Number(m[1]); const b = Number(m[2]);
-    if (a === 10 || a === 127 || a === 0) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-  }
-  return h.includes(":");
 }
 
 const FORWARD_REQ = ["content-type", "accept", "authorization", "mcp-session-id", "mcp-protocol-version", "last-event-id"];

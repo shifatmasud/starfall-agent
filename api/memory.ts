@@ -8,7 +8,7 @@
 // Guards: same-origin only, size cap, per-IP/vault rate limit (best
 // effort, per instance), no-store responses.
 import { del, get, put, storeConfigured} from "./_store.js";
-import { readSession } from "./_auth.js";
+import { readSession, sha256Hex } from "./_auth.js";
 import { isDeploymentOwner, ownerOnlyResponse } from "./_owner.js";
 
 const MAX_BYTES = 512 * 1024;
@@ -20,11 +20,6 @@ function json(body: unknown, status = 200): Response {
     status,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
-}
-
-async function sha256Hex(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 function rateLimited(key: string): boolean {

@@ -10,7 +10,7 @@
 // POST/GET/DELETE ?id=  -> MCP proxy with the stored credential
 import {
   writeProfile, writeProfileRetry, encryptSecret, decryptSecret, json, type CloudServer,
-  rateLimited, clientIp,
+  rateLimited, clientIp, isPrivateHost,
 } from "./_cloud.js";
 import { profileFor } from "./_profile.js";
 import { ownerOnlyResponse } from "./_owner.js";
@@ -21,22 +21,6 @@ import { mcpCallServer, mcpCallServerWithOutputs, mcpWarmServer } from "./_mcp-c
 import { readAccount } from "./_account.js";
 import { assembleMemoryFirstContext } from "./_context-assembly.js";
 import { storeConfigured } from "./_store.js";
-
-function isPrivateHost(host: string): boolean {
-  const h = host.toLowerCase();
-  if (h === "localhost" || h.endsWith(".local") || h.endsWith(".internal")) return true;
-  if (h === "metadata.google.internal") return true;
-  const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(h);
-  if (m) {
-    const a = Number(m[1]); const b = Number(m[2]);
-    if (a === 10 || a === 127 || a === 0) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-  }
-  return h.includes(":");
-}
 
 async function handler(req: Request): Promise<Response> {
   const url = new URL(req.url);
