@@ -34,7 +34,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
           </svg>
           <h1 id="auth-gate-title" className="auth-gate-title">Starfall</h1>
           <p className="auth-gate-copy">
-            {failed ? "Could not check sign-in. Try again."
+            {failed ? "Could not check sign-in."
               : provisionFailed ? "Could not create your Starfall. Tap again and allow Workers access."
               : entry ? "Your own quiet Starfall, free on your Cloudflare."
               : auth ? "Sign in to your private cloud."

@@ -34,9 +34,9 @@ const hashPath = async (kind: string, secret: string) =>
   `mcp-auth/${kind}/${(await sha256Hex(`starfall-mcp:${kind}:${secret}`)).slice(0, 48)}.json`;
 
 export interface McpIdentity { sub: string; login: string; email?: string; accountId?: string; via: "oauth" | "api-key"; scope: string }
-interface TokenRecord { sub: string; login: string; email?: string; accountId?: string; scope: string; exp: number; clientId?: string }
+type TokenRecord = { sub: string; login: string; email?: string; accountId?: string; scope: string; exp: number; clientId?: string };
 interface ClientRecord { clientId: string; name: string; redirectUris: string[]; createdAt: number }
-interface CodeRecord extends TokenRecord { clientId: string; redirectUri: string; challenge: string; resource: string }
+type CodeRecord = TokenRecord & { clientId: string; redirectUri: string; challenge: string; resource: string };
 export interface ApiKeyMeta { id: string; name: string; prefix: string; createdAt: number; lastUsedAt?: number }
 
 // Client metadata cache (agy 2026-12-25 consent busy): a ClientRecord
