@@ -46,7 +46,7 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
     cursor: 'pointer',
     userSelect: 'none',
     backgroundColor: 'transparent',
-    transition: `background-color ${theme.time['Time.2x']} ease, color ${theme.time['Time.2x']} ease`,
+    position: 'relative',
     borderRadius: theme.radius['Radius.M'],
   };
 
@@ -56,7 +56,6 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
     textTransform: 'uppercase',
     letterSpacing: '0.08em',
     fontWeight: 600,
-    transition: `color ${theme.time['Time.2x']} ease`,
   };
 
   const contentWrapperStyle: React.CSSProperties = {
@@ -66,8 +65,12 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
 
   return (
     <div style={containerStyle}>
-      <div 
-        style={headerStyle} 
+      {/* Shared hover pill StateLayer (Connector/Settings): the one
+          HoverLayerGroup layer moves onto this header; no per-row
+          layer, no background/color fade. */}
+      <div
+        data-hover-row
+        style={headerStyle}
         onClick={() => {
           playSound('tick');
           setIsOpen(!isOpen);

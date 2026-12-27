@@ -165,7 +165,7 @@ import { parseRoute, routeHash, routesEqual, SETTINGS_GROUPS, type Route, type S
 import { mapPool } from "./pool";
 import { validateCustomHeaders } from "./mcp-headers";
 import { needsServerAuth, plainRouteLabel, plainScopeLabel, plainServerStatus } from "./labels";
-import { AccordionBody, HoverState, LabelSlot, MoreDisclosure, RowButton, SwitchRow } from "./components/primitives";
+import { AccordionBody, LabelSlot, MoreDisclosure, RowButton, SwitchRow } from "./components/primitives";
 import { isReducedMotion } from "./route-motion";
 import { STORAGE_KEYS } from "./storage-keys";
 import { stampLocalPrefs, readLocalPrefs, type CloudPrefs } from "./cloud-prefs";
@@ -5210,7 +5210,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                         {isConnected && server.tools.length > 0 && (
                           <MoreDisclosure label={`${server.tools.length} actions`} bodyClassName="tool-list">
                               {server.tools.map((tool) => (
-                                <label key={tool.name} className="tool-row">
+                                <label key={tool.name} data-hover-row className="tool-row">
                                   <input
                                     type="checkbox"
                                     checked={tool.allowed}
@@ -5408,7 +5408,6 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 aria-expanded={addMemoryOpen}
                                 onClick={() => setAddMemoryOpen((prev) => !prev)}
                               >
-                                <HoverState />
                                 <span className="settings-row-text">
                                   <span className="settings-row-label">Add a memory</span>
                                   <span className="settings-row-helper">Save a preference, person, or note.</span>

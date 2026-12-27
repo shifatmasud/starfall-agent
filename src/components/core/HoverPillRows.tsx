@@ -92,7 +92,13 @@ function useHoverLayer(pillRadius?: string | number): HoverLayer & { containerRe
     const next = el && containerRef.current?.contains(el) ? el : null;
     // Gap between rows: keep the same layer visible — hiding here
     // retriggered grow/shrink on every row crossing (frame RCA).
-    if (!next) return;
+    // But entering a non-row control (expanded Connector buttons,
+    // inputs, links) shrinks it: those carry their own Button
+    // StateLayer, and a stuck pill behind them reads broken.
+    if (!next) {
+      if ((e.target as HTMLElement).closest?.('button, a, input, select, textarea, [role="button"]')) leave();
+      return;
+    }
     trackPointer(e.clientX, e.clientY);
     if (next !== rowRef.current) {
       rowRef.current = next;
@@ -108,6 +114,20 @@ function useHoverLayer(pillRadius?: string | number): HoverLayer & { containerRe
   };
 
   const leave = () => { setVisible(false); rowRef.current = null; };
+  // Keyboard: the same shared pill follows focus row to row (grow
+  // origin = row centre); focus on a non-row control shrinks it.
+  const handleFocus = (e: React.FocusEvent) => {
+    const el = (e.target as HTMLElement).closest?.('[data-hover-row]') as HTMLElement | null;
+    const next = el && containerRef.current?.contains(el) ? el : null;
+    if (!next) { leave(); return; }
+    const r = next.getBoundingClientRect();
+    trackPointer(r.left + r.width / 2, r.top + r.height / 2);
+    if (next !== rowRef.current) {
+      rowRef.current = next;
+      const rect = measure(next); rectRef.current = rect; setRect(rect);
+    }
+    setVisible(true);
+  };
   const handlePointerLeave = (e: React.PointerEvent) => {
     // Moving into another grouped list under the same layer is not a
     // leave: shrinking here retriggered grow at the next group.
@@ -198,6 +218,7 @@ function useHoverLayer(pillRadius?: string | number): HoverLayer & { containerRe
       onPointerUp: handleTouchEnd,
       onPointerCancel: handleTouchEnd,
       onScrollCapture: () => leave(),
+      onFocusCapture: handleFocus,
     },
   };
 }

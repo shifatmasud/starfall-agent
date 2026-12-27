@@ -7,9 +7,6 @@ import { forwardRef, useState, type ButtonHTMLAttributes, type ReactNode } from 
 import { AnimatePresence, motion } from "framer-motion";
 import Accordion from "./core/Accordion";
 import Toggle from "./core/Toggle";
-import StateLayer from "./core/sub-components/StateLayer";
-import { useTheme } from "./core/sub-components/theme-shim";
-import { shadeTokens } from "../theme";
 
 
 /** Row/disclosure trigger — the one reusable raw-button primitive
@@ -27,17 +24,6 @@ export const RowButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTML
   },
 );
 
-/** Exact Button StateLayer for hover surfaces that are not Shade Buttons
- *  (disclosure triggers): Content 1 at Opacity.Hover, 300ms grow/shrink
- *  inside StateLayer itself. Parent must be position:relative. */
-export function HoverState() {
-  const { theme } = useTheme();
-  return (
-    <span aria-hidden="true" style={{ position: "absolute", inset: 0, overflow: "hidden", borderRadius: "inherit", pointerEvents: "none" }}>
-      <StateLayer color={theme.Color.Base.Content[1]} opacity={shadeTokens.Opacity.Hover} />
-    </span>
-  );
-}
 import { accordionCloseTransition, accordionOpenTransition } from "../motion";
 import { isReducedMotion } from "../route-motion";
 

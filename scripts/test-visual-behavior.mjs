@@ -231,7 +231,9 @@ check("every hover = one free StateLayer layer, smooth move, grow/shrink, no ret
   assert.ok(!/select-hover-pill/.test(hover), "old pill still renders");
   assert.ok(!/\.settings-row-btn:hover[^}]*background/.test(settings));
   assert.ok(!/\.rail-item:hover \{ background/.test(styles));
-  assert.match(read("src/components/primitives.tsx"), /export function HoverState/);
+  // No per-row HoverState: one shared pill only, never double-layered.
+  assert.ok(!/HoverState/.test(read("src/components/primitives.tsx")), "per-row HoverState returned");
+  assert.ok(!/HoverState/.test(app), "per-row HoverState used in App");
 });
 check("full Button StateLayer on touch press (MCP consent, Shifat 2026-12-23)", () => {
   const consent = read("src/components/McpConsent.tsx");
@@ -315,6 +317,44 @@ check("settings single StateLayer moves across every grouped list", () => {
   // Group container owns handlers once; shared lists must not double-fire.
   assert.match(hoverRows, /\.\.\.handlers/, "group must own scrub handlers");
   assert.match(hoverRows, /shared \? \{\} : own\.handlers/, "shared lists double-fire handlers");
+});
+check("connector + settings rows share the one hover pill StateLayer", () => {
+  // Exactly one group wraps all Settings (incl. Connector page);
+  // SettingsView's nested group delegates to it, never a second layer.
+  assert.equal((app.match(/<HoverLayerGroup/g) ?? []).length, 1, "exactly one settings hover group in App");
+  assert.match(app, /<HoverLayerGroup className="settings-hover-group">/, "settings not under shared pill");
+  // Connector disclosures (Custom headers / N actions) + tool rows
+  // join the shared pill instead of per-row/no hover.
+  const accordion = read("src/components/core/Accordion.tsx");
+  assert.match(accordion, /data-hover-row/, "accordion disclosure missing shared pill row");
+  assert.ok(!/transition:.*background/.test(accordion), "accordion background fade returned");
+  assert.match(app, /data-hover-row className="tool-row"/, "connector tool rows missing shared pill");
+  // Zero fade: shared-pill rows carry no background/color transition;
+  // pill opacity is the constant Shade Opacity.Hover, never animated.
+  for (const [name, css] of [["styles", styles], ["settings", settings]]) {
+    assert.ok(!/\.(settings-row-btn|settings-disclosure-trigger|tool-row|switch-row|rail-item)[^{]*\{[^}]*transition:[^}]*background/.test(css), `${name} row background fade returned`);
+  }
+  assert.match(hoverRows, /opacity: shadeTokens\.Opacity\.Hover/, "pill opacity must stay constant token");
+  assert.ok(!/animate=\{\{[^}]*opacity/.test(hoverRows), "pill opacity must never animate (zero fade)");
+  // Pill shrinks on non-row controls (expanded Connector buttons/
+  // inputs own their Button StateLayer) and follows keyboard focus.
+  assert.match(hoverRows, /closest\?\.\('button, a, input, select, textarea/, "pill must shrink on non-row controls");
+  assert.match(hoverRows, /onFocusCapture: handleFocus/, "pill must follow keyboard focus");
+});
+check("one preloader only: metallic 3D logo, no second AuthGate loader", () => {
+  const gate = read("src/components/AuthGate.tsx");
+  const index = read("index.html");
+  // While sign-in checks, AuthGate keeps the exact index #boot
+  // metallic logo (same versioned URLs) — no flat star, no copy.
+  assert.match(gate, /if \(!auth && !failed\) return \(/, "auth-check must keep metallic boot logo");
+  assert.ok(!gate.includes("Opening your private cloud"), "second preloader copy returned");
+  for (const asset of ["loader.webp", "loader-static.webp"]) {
+    const v = (s) => s.match(new RegExp(`/${asset.replace(".", "\\.")}\\?v=([a-f0-9]+)`))?.[1];
+    assert.ok(v(index) && v(index) === v(gate), `${asset} version must match index.html`);
+  }
+  assert.equal((index.match(/id="boot"/g) ?? []).length, 1, "exactly one boot preloader in index");
+  assert.ok(!/opacity: 0/.test(gate), "auth gate fade returned (zero fade)");
+  assert.match(read("scripts/render-loader-frames.mjs"), /AuthGate\.tsx/, "loader re-render must re-stamp AuthGate");
 });
 check("composer primary button never moves between mic/send states", () => {
   const slot = app.slice(app.indexOf("composer-action-slot"), app.indexOf("</motion.div>", app.indexOf("composer-action-slot")));

@@ -51,7 +51,7 @@ const main=readFileSync(new URL("../src/main.tsx",import.meta.url),"utf8");
 assert.match(main,/AuthGate/,"auth gate mounts before app");
 const gate=readFileSync(new URL("../src/components/AuthGate.tsx",import.meta.url),"utf8");
 assert.match(gate,/\/api\/auth\/me/); assert.match(gate,/Sign in with Cloudflare/);
-assert.match(gate,/user \? children/,"signed-in only renders app");
+assert.match(gate,/if \(user\) return <>\{children\}<\/>/,"signed-in only renders app");
 assert.doesNotMatch(gate,/guest|Continue as|demo/i);
 // Button hierarchy (Shifat 2026-12-22): Primary one main, Secondary
 // supporting, Tertiary quiet/text, Destructive danger. No outline drift.

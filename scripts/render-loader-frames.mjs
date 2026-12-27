@@ -113,7 +113,7 @@ writeFileSync(new URL('../public/loader-static.webp', import.meta.url), Buffer.f
 `);
 
 // Re-stamp the versioned loader URLs so caches always fetch the new art.
-for (const rel of ['index.html', 'public/sw.js']) {
+for (const rel of ['index.html', 'public/sw.js', 'src/components/AuthGate.tsx']) {
   const p = join(root, rel);
   const text = readFileSync(p, 'utf8')
     .replace(/\/loader\.webp\?v=[a-f0-9]+/g, `/loader.webp?v=${md5.slice(0, 8)}`)

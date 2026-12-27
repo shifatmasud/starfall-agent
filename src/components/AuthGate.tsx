@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { motion, MotionConfig } from "framer-motion";
+import { MotionConfig } from "framer-motion";
 import { Button } from "./core/Button";
-import { gentleSpring, appearTransition } from "../motion";
+import { gentleSpring } from "../motion";
 import { shadeTokens } from "../theme";
 
 type AuthState = { configured?: boolean; user?: unknown; mode?: string; entryUrl?: string } | null;
@@ -22,13 +22,19 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const user = auth?.user;
   const entry = auth?.mode === "entry";
   const provisionFailed = new URLSearchParams(window.location.search).get("provision") === "failed";
-  if (user) return <>{user ? children : null}</>;
+  if (user) return <>{children}</>;
+  // One preloader only (Shifat 2026-12-27): while sign-in checks,
+  // keep the exact metallic 3D logo from index.html #boot — same
+  // markup/classes/versioned URLs, seamless handoff, no second
+  // flat-star "Opening…" card, no fade. Version sync is test-locked
+  // and scripts/render-loader-frames.mjs re-stamps both files.
+  if (!auth && !failed) return (
+    <div id="boot" role="status" aria-label="Loading Starfall"><div className="boot-stage"><picture><source media="(prefers-reduced-motion: reduce)" srcSet="/loader-static.webp?v=4b5543b5" /><img className="boot-img" src="/loader.webp?v=ba76f841" width={168} height={168} alt="" fetchPriority="high" decoding="sync" /></picture></div></div>
+  );
   return (
     <MotionConfig transition={gentleSpring}>
       <main className="auth-gate">
-        <motion.section className="auth-gate-card" initial={{ opacity: 0, scale: 0.98 }}
-          animate={{ opacity: 1, scale: 1 }} transition={appearTransition}
-          aria-labelledby="auth-gate-title">
+        <section className="auth-gate-card" aria-labelledby="auth-gate-title">
           <svg className="auth-gate-star" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
             <path d="M50 8 L60 40 L92 50 L60 60 L50 92 L40 60 L8 50 L40 40 Z" />
           </svg>
@@ -37,8 +43,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
             {failed ? "Could not check sign-in."
               : provisionFailed ? "Could not create your Starfall. Tap again and allow Workers access."
               : entry ? "Your own quiet Starfall, free on your Cloudflare."
-              : auth ? "Sign in to your private cloud."
-              : "Opening your private cloud…"}
+              : "Sign in to your private cloud."}
           </p>
           {auth && !failed && (
             <Button type="button" variant="primary" size="M" transition={gentleSpring}
@@ -61,7 +66,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
               customRadius={shadeTokens.Radius.L} className="btn-tap auth-gate-btn"
               onClick={() => window.location.reload()}>Try again</Button>
           )}
-        </motion.section>
+        </section>
       </main>
     </MotionConfig>
   );

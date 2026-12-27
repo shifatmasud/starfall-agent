@@ -457,7 +457,6 @@ button[data-success] svg { flex: none; display: block; }
   font-weight: var(--shade-label-l-weight);
   letter-spacing: var(--shade-label-l-ls);
   text-align: left;
-  transition: background var(--shade-time-3x) ease, color var(--shade-time-3x) ease;
 }
 .rail-item:hover { color: var(--shade-base-content-1); }
 .rail-item.active { background: transparent; color: var(--shade-base-content-1); }
@@ -1484,7 +1483,6 @@ button[data-success] svg { flex: none; display: block; }
   color: var(--shade-base-content-1);
   text-align: left;
   cursor: pointer;
-  transition: background var(--shade-time-3x) ease;
 }
 .switch-row[aria-disabled="true"] {
   opacity: var(--shade-opacity-disabled);
@@ -1863,7 +1861,6 @@ select {
   line-height: var(--shade-body-m-lh);
   cursor: pointer;
   border-radius: var(--shade-radius-m);
-  transition: background var(--shade-time-3x) ease;
 }
 
 .tool-row input[type='checkbox'] {
@@ -2105,7 +2102,7 @@ p, .settings-row-helper, .settings-intro, .rail-chats-empty {
 .avatar-initials-lg{font-size:var(--shade-label-l-size)}
 .account-profile-avatar{display:grid;place-items:center}
 
-/* Every hover = exact Button StateLayer (HoverPillRows portal /
-   HoverState inline); rows are positioning hosts, no :hover fills. */
+/* Every hover = one shared Button StateLayer pill (HoverLayerGroup);
+   rows are positioning hosts, no per-row layer, no :hover fills. */
 [data-hover-row] { position: relative; }
 .settings-disclosure-trigger { position: relative; }

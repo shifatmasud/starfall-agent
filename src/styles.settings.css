@@ -126,7 +126,6 @@
   gap: var(--shade-space-m);
   text-align: left;
   cursor: pointer;
-  transition: background-color var(--shade-time-subtle-2) ease;
 }
 
 .settings-row-btn,
@@ -135,7 +134,8 @@
   border-radius: var(--shade-radius-xl);
 }
 
-/* Hover = exact Button StateLayer (HoverPillRows/HoverState); no static
+/* Hover = one shared Button StateLayer pill (HoverLayerGroup);
+   no per-row layer, no background fade, no static
    :hover background anywhere on rows. */
 
 .settings-row-btn:focus-visible,
