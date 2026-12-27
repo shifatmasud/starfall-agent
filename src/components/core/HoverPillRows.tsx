@@ -12,7 +12,8 @@
  * Look/motion = exact Button StateLayer (Shifat 2026-12-23): a
  * circle grows from the pointer to hypot(w,h)*2 and shrinks back
  * to the pointer, Content 1 at constant Opacity.Hover. No fade,
- * no blur, no scale — grow/shrink only, like the Button.
+ * no blur — grow/shrink by scale ONLY (Shifat 2026-12-27), zero
+ * opacity animation, like the Button.
  * Touch scrub: drag over rows moves the same layer, lift/leave/
  * scroll-cancel shrinks it, tap opens, drag never navigates,
  * vertical scroll never blocked (passive, no preventDefault).
@@ -175,29 +176,27 @@ function useHoverLayer(pillRadius?: string | number): HoverLayer & { containerRe
       key={`hover-state-layer-${generation}`}
       aria-hidden="true"
       initial={false}
-      animate={{
-        top: rect.top, left: rect.left, width: rect.width, height: rect.height,
-      }}
+      animate={{ x: rect.left, y: rect.top }}
       transition={reducedMotion ? { duration: 0 } : {
-        top: stateLayerMoveTransition, left: stateLayerMoveTransition,
-        width: stateLayerMoveTransition, height: stateLayerMoveTransition,
+        x: stateLayerMoveTransition, y: stateLayerMoveTransition,
       }}
       style={{
-        position: 'absolute', zIndex: 0, pointerEvents: 'none',
+        position: 'absolute', top: 0, left: 0,
+        width: rect.width, height: rect.height,
+        zIndex: 0, pointerEvents: 'none',
         borderRadius: rect.radius, overflow: 'hidden',
       }}
     >
       {/* Exact Button StateLayer circle: grows from the pointer,
           shrinks back to it, constant Opacity.Hover. */}
       <motion.span
-        initial={{ width: 0, height: 0 }}
-        animate={{
-          width: visible ? Math.hypot(rect.width, rect.height) * 2 : 0,
-          height: visible ? Math.hypot(rect.width, rect.height) * 2 : 0,
-        }}
+        initial={{ scale: 0 }}
+        animate={{ scale: visible ? 1 : 0 }}
         transition={reducedMotion ? { duration: 0 } : (visible ? stateLayerGrowTransition : stateLayerShrinkTransition)}
         style={{
           position: 'absolute', left: circleX, top: circleY,
+          width: Math.hypot(rect.width, rect.height) * 2,
+          height: Math.hypot(rect.width, rect.height) * 2,
           x: '-50%', y: '-50%', borderRadius: '50%',
           pointerEvents: 'none',
           backgroundColor: theme.Color.Base.Content[1],

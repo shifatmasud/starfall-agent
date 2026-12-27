@@ -10,6 +10,8 @@ import { stateLayerGrowTransition, stateLayerShrinkTransition } from '../../../m
 
 // Hover state layer: shared motion.ts transition — ease-out grow,
 // ease-in shrink, both exactly Shade-DS Time["3x"] (300ms).
+// Grow/shrink = scale ONLY (Shifat 2026-12-27): fixed-diameter circle,
+// constant opacity, zero opacity animation, no width/height animation.
 
 interface LayerInstance {
   id: number;
@@ -131,14 +133,17 @@ export default function StateLayer({
                 position: 'absolute',
                 left: currentX,
                 top: currentY,
+                width: maxDiameter,
+                height: maxDiameter,
+                x: '-50%',
+                y: '-50%',
                 backgroundColor: color as any,
                 borderRadius: '50%',
-                transform: 'translate(-50%, -50%)',
                 opacity: opacity,
               }}
-              initial={{ width: 0, height: 0 }}
-              animate={{ width: layer.isActive ? maxDiameter : 0, height: layer.isActive ? maxDiameter : 0 }}
-              exit={{ width: 0, height: 0, transition: reducedMotion ? { duration: 0 } : (transition || stateLayerShrinkTransition) }}
+              initial={{ scale: 0 }}
+              animate={{ scale: layer.isActive ? 1 : 0 }}
+              exit={{ scale: 0, transition: reducedMotion ? { duration: 0 } : (transition || stateLayerShrinkTransition) }}
               transition={getLayerTransition(layer.isActive)}
               onAnimationComplete={() => { if (!layer.isActive) setLayers(prev => prev.filter(l => l.id !== layer.id)); }}
             />

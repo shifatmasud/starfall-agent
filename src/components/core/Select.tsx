@@ -15,7 +15,7 @@
  *   trigger label ellipsizes instead of squeezing the chevron.
  * - List hover = exact Button StateLayer grow/shrink (2026-12-23):
  *   circle grows from pointer, shrinks to pointer, constant
- *   Opacity.Hover. No fade, no blur, no scale. Grow/move ease-out,
+ *   Opacity.Hover. No fade, no blur; grow/shrink scale ONLY (2026-12-27). Grow/move ease-out,
  *   shrink ease-in, both exactly 300ms via the shared motion.ts
  *   StateLayer transition (Shade-DS Time["3x"] token) — no hardcoded
  *   duration, no fast pill spring (Shifat 2026-12-24).
@@ -334,27 +334,24 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
                     position: 'absolute',
                     pointerEvents: 'none',
                     zIndex: 0,
+                    top: 0, left: 0,
+                    width: Math.max(0, pillRect.width - 4),
+                    height: Math.max(0, pillRect.height - 4),
                     borderRadius: theme.radius['Radius.S'],
                     overflow: 'hidden',
                   }}
-                  initial={{ top: pillRect.top + 2, left: pillRect.left + 2, width: Math.max(0, pillRect.width - 4), height: Math.max(0, pillRect.height - 4) }}
-                  animate={{
-                    top: pillRect.top + 2,
-                    left: pillRect.left + 2,
-                    width: Math.max(0, pillRect.width - 4),
-                    height: Math.max(0, pillRect.height - 4),
-                  }}
+                  initial={{ x: pillRect.left + 2, y: pillRect.top + 2 }}
+                  animate={{ x: pillRect.left + 2, y: pillRect.top + 2 }}
                   transition={stateLayerMoveTransition}
                 >
                   <motion.span
-                    initial={{ width: 0, height: 0 }}
-                    animate={{
-                      width: hoveredIdx === -1 ? 0 : Math.hypot(Math.max(0, pillRect.width - 4), Math.max(0, pillRect.height - 4)) * 2,
-                      height: hoveredIdx === -1 ? 0 : Math.hypot(Math.max(0, pillRect.width - 4), Math.max(0, pillRect.height - 4)) * 2,
-                    }}
+                    initial={{ scale: 0 }}
+                    animate={{ scale: hoveredIdx === -1 ? 0 : 1 }}
                     transition={hoveredIdx === -1 ? stateLayerShrinkTransition : stateLayerGrowTransition}
                     style={{
                       position: 'absolute', left: circleX, top: circleY,
+                      width: Math.hypot(Math.max(0, pillRect.width - 4), Math.max(0, pillRect.height - 4)) * 2,
+                      height: Math.hypot(Math.max(0, pillRect.width - 4), Math.max(0, pillRect.height - 4)) * 2,
                       x: '-50%', y: '-50%', borderRadius: '50%',
                       pointerEvents: 'none',
                       backgroundColor: theme.Color.Base.Content[1],
@@ -423,27 +420,24 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
                     position: 'absolute',
                     pointerEvents: 'none',
                     zIndex: 0,
+                    top: 0, left: 0,
+                    width: Math.max(0, pillRect.width - 8),
+                    height: Math.max(0, pillRect.height - 4),
                     borderRadius: theme.radius['Radius.S'],
                     overflow: 'hidden',
                   }}
-                  initial={{ top: pillRect.top + 2, left: pillRect.left + 4, width: Math.max(0, pillRect.width - 8), height: Math.max(0, pillRect.height - 4) }}
-                  animate={{
-                    top: pillRect.top + 2,
-                    left: pillRect.left + 4,
-                    width: Math.max(0, pillRect.width - 8),
-                    height: Math.max(0, pillRect.height - 4),
-                  }}
+                  initial={{ x: pillRect.left + 4, y: pillRect.top + 2 }}
+                  animate={{ x: pillRect.left + 4, y: pillRect.top + 2 }}
                   transition={stateLayerMoveTransition}
                 >
                   <motion.span
-                    initial={{ width: 0, height: 0 }}
-                    animate={{
-                      width: hoveredIdx === -1 ? 0 : Math.hypot(Math.max(0, pillRect.width - 8), Math.max(0, pillRect.height - 4)) * 2,
-                      height: hoveredIdx === -1 ? 0 : Math.hypot(Math.max(0, pillRect.width - 8), Math.max(0, pillRect.height - 4)) * 2,
-                    }}
+                    initial={{ scale: 0 }}
+                    animate={{ scale: hoveredIdx === -1 ? 0 : 1 }}
                     transition={hoveredIdx === -1 ? stateLayerShrinkTransition : stateLayerGrowTransition}
                     style={{
                       position: 'absolute', left: circleX, top: circleY,
+                      width: Math.hypot(Math.max(0, pillRect.width - 8), Math.max(0, pillRect.height - 4)) * 2,
+                      height: Math.hypot(Math.max(0, pillRect.width - 8), Math.max(0, pillRect.height - 4)) * 2,
                       x: '-50%', y: '-50%', borderRadius: '50%',
                       pointerEvents: 'none',
                       backgroundColor: theme.Color.Base.Content[1],

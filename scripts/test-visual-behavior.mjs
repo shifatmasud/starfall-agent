@@ -216,15 +216,15 @@ check("every hover = one free StateLayer layer, smooth move, grow/shrink, no ret
   assert.equal((select.match(/stateLayerShrinkTransition : stateLayerGrowTransition/g) || []).length, 2, "select grid+list grow/shrink must reuse shared transition");
   // List hover = exact Button StateLayer grow/shrink (Shifat 2026-12-23):
   // circle grows from pointer, shrinks to pointer, constant opacity.
-  // No fade, no blur, no scale.
+  // Grow/shrink by scale ONLY (Shifat 2026-12-27). No fade, no blur.
   assert.ok(!/opacity: visible/.test(hover), "list hover fades");
-  assert.ok(!/scale:/.test(hover), "list hover scales instead of growing");
+  assert.match(hover, /scale: visible \? 1 : 0/, "list hover must grow/shrink by scale only");
   assert.ok(!/blur\(/.test(hover), "list hover blurs");
   assert.match(hover, /Math\.hypot\(rect\.width, rect\.height\) \* 2/, "circle diameter must match Button StateLayer");
   assert.match(hover, /borderRadius: '50%'/, "grow layer must be the Button circle");
   assert.ok(!/ease: \[/.test(hover), "hover re-declares ease instead of reusing shared transition");
   assert.equal((select.match(/opacity: hoveredIdx/g) || []).length, 1, "select list hover fades (only grid floating label may)");
-  assert.ok(!/scale: hoveredIdx === -1 \? 0\.96/.test(select), "select list hover scales");
+  assert.equal((select.match(/scale: hoveredIdx === -1 \? 0 : 1/g) || []).length, 2, "select hover must scale only");
   assert.match(select, /Math\.hypot/, "select circle grow missing");
   assert.ok(!/onMouseEnter=\{\(e\) => handleItemHover/.test(select), "duplicate enter retriggers pill");
   assert.ok(!/setPillRect\(null\)/.test(select), "pill unmounts and snaps back");
@@ -367,5 +367,18 @@ check("every page transition reuses exact sidebar-account transition, no blur fa
   assert.ok(!app.includes("animateView("), "page transition must not blur-fade via animateView");
   assert.ok(!/filter: \["blur/.test(app), "no blur filter page transition");
   assert.match(app, /layoutId="rail-active-bg"/, "rail active morph kept");
+});
+check("hover StateLayer grow/shrink = scale only, zero opacity animation", () => {
+  // Shifat 2026-12-27: fixed-diameter circle, scale 0<->1 only.
+  // No width/height/top/left animation, opacity constant token.
+  for (const [name, src] of [["StateLayer", stateLayer], ["HoverPillRows", hoverRows]]) {
+    assert.ok(!/(initial|animate|exit)=\{\{[^}]*\b(width|height|top|left|opacity)\s*:/.test(src), `${name} animates layout/opacity, scale only`);
+    assert.match(src, /scale: (layer\.isActive|visible) \? 1 : 0/, `${name} must grow/shrink by scale`);
+  }
+  // Select hover pills (grid + list): same scale-only circle.
+  const circles = select.match(/animate=\{\{ scale: hoveredIdx === -1 \? 0 : 1 \}\}/g) ?? [];
+  assert.equal(circles.length, 2, "both Select hover pills must scale only");
+  assert.ok(!/animate=\{\{[^}]*\b(width|height): hoveredIdx/.test(select), "Select pill width/height animation returned");
+  assert.ok(!/animate=\{\{[^}]*opacity/.test(stateLayer), "StateLayer opacity must never animate");
 });
 console.log(`visual-behavior: ${n} checks passed`);
