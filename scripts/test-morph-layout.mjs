@@ -43,7 +43,7 @@ check("no hand-rolled FLIP remains; native propagation only", () => {
 
 check("accordion expand morphs ancestors/siblings (nested propagation)", () => {
   assert.match(accordion, /<motion\.div layout data-hover-row data-hover-card style=\{containerStyle\}>/, "accordion container must carry layout + full-area card hover");
-  assert.match(primitives, /<motion\.div layout=\{!reduced\} style=\{\{ marginBottom: -gap, \.\.\.fillStyle \}\}>/, "accordion body outer must carry layout (static gap margin, height-only morph)");
+  assert.match(primitives, /<motion\.div layout=\{!reduced\} data-morph-page=\{pageKey\} style=\{\{ marginBottom: -gap, \.\.\.fillStyle \}\}>/, "accordion body outer must carry layout (static gap margin, height-only morph)");
   assert.match(app, /<AccordionBody open=\{isExpanded\}/, "connector accordion body kept");
   assert.match(app, /<AccordionBody open=\{moreConnectorsOpen\} collapseGap=/, "custom connectors gap-compensated");
 });
@@ -72,6 +72,15 @@ check("page/section switches morph, greeting<->thread morphs", () => {
   assert.match(app, /<motion\.div key="main" layout className=\{`stage-canvas/, "main page morph missing");
   assert.match(app, /<motion\.div key="settings" layout className="page-morph"/, "settings page morph missing");
   assert.match(app, /<HomeGreeting key="greeting"/, "greeting swap morph missing");
+  // Page-swap double-page fix (2026-12-29): exactly one page mounted.
+  // popLayout/sync keep both pages fully opaque passing through each
+  // other under zero fade; MorphPageSwap is mode="wait" sequential.
+  assert.match(primitives, /export function MorphPageSwap/, "MorphPageSwap primitive missing");
+  assert.match(app, /<MorphPageSwap fill activeKey=\{isSettings \? "settings" : "main"\}>/, "main<->settings must use MorphPageSwap");
+  assert.match(app, /<MorphPageSwap activeKey=\{hasThread \? "thread" : "greeting"\}>/, "greeting<->thread must use MorphPageSwap");
+  assert.match(settingsView, /<MorphPageSwap fill activeKey=\{detail \?\? "list"\}>/, "settings list<->detail must use MorphPageSwap");
+  assert.ok(!/mode="popLayout">\s*\{!isSettings/.test(app), "page swap must not popLayout (double opaque pages)");
+  assert.ok(!/mode="sync"/.test(app + settingsView + primitives), "page swap must not sync (double opaque pages)");
   assert.match(settingsView, /layoutId=\{`settings-icon-\$\{detail\}`\}/, "settings row icon must morph into header");
   assert.match(settingsView, /layoutId=\{`settings-label-\$\{detail\}`\}/, "settings row label must morph into header");
 });

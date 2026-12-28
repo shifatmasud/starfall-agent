@@ -1408,7 +1408,7 @@ button[data-success] svg { flex: none; display: block; }
 }
 
 
-/* Page morph wrapper (main <-> settings AnimatePresence popLayout):
+/* Page morph wrapper (main <-> settings MorphPageSwap, one page at a time):
    fills the stage like the stage-canvas it swaps with. */
 .page-morph {
   flex: 1;

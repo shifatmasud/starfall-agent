@@ -79,8 +79,9 @@ export function useMorphItemProps() {
  * morphs with the sibling every frame; swap content morphs via its
  * own enter/exit, zero fade.
  */
-function HeightMorph({ className, collapseGap, role, fill, children }: {
+function HeightMorph({ className, collapseGap, role, fill, pageKey, children }: {
   className?: string;
+  pageKey?: string;
   role?: string;
   collapseGap?: number;
   fill?: boolean;
@@ -96,7 +97,7 @@ function HeightMorph({ className, collapseGap, role, fill, children }: {
     ? { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" } as const
     : undefined;
   return (
-    <motion.div layout={!reduced} style={{ marginBottom: -gap, ...fillStyle }}>
+    <motion.div layout={!reduced} data-morph-page={pageKey} style={{ marginBottom: -gap, ...fillStyle }}>
       <motion.div
         initial={reduced ? false : { height: 0 }}
         animate={{ height: "auto", transition: accordionOpenTransition }}
@@ -184,6 +185,53 @@ export function MorphSwap({ activeKey, className, collapseGap, fill, children }:
       <HeightMorph key={activeKey} className={className} collapseGap={collapseGap} fill={fill}>
         {children}
       </HeightMorph>
+    </AnimatePresence>
+  );
+}
+
+/**
+ * Whole page/view swap (main <-> settings, greeting <-> thread,
+ * settings list <-> detail): exactly ONE page mounted at any frame.
+ * The old `mode="popLayout"` page swap kept outgoing + incoming
+ * mounted together; with zero fade both were fully opaque passing
+ * through each other (measured 22 sampled frames, ~638k px² overlap
+ * desktop, opacity 1 throughout — page-swap probe 2026-12-29).
+ * `mode="wait"` removes the overlap by construction: the old page
+ * departs (scale + Space.S, departTransition), unmounts, then the
+ * new page appears (appearTransition) — sequential morph, constant
+ * opacity, no jumpcut. `fill` pages keep the stage size (flex:1);
+ * flow pages height-collapse/expand via HeightMorph so ancestors
+ * and siblings (composer) morph frame by frame. First mount is
+ * instant (initial={false}); reduced motion is instant both ways.
+ * Mirrors Shade-DS Core MorphPageSwap.
+ */
+export function MorphPageSwap({ activeKey, fill, children }: {
+  activeKey: string;
+  fill?: boolean;
+  children: ReactNode;
+}) {
+  const reduced = useReducedMotion();
+  if (!fill) {
+    return (
+      <AnimatePresence initial={false} mode="wait">
+        <HeightMorph key={activeKey} pageKey={activeKey}>{children}</HeightMorph>
+      </AnimatePresence>
+    );
+  }
+  return (
+    <AnimatePresence initial={false} mode="wait">
+      <motion.div
+        key={activeKey}
+        data-morph-page={activeKey}
+        initial={reduced ? false : { scale: 0.99, y: shadeTokens.Space.S }}
+        animate={{ scale: 1, y: 0, transition: reduced ? { duration: 0 } : appearTransition }}
+        exit={reduced
+          ? { scale: 1, y: 0, transition: { duration: 0 } }
+          : { scale: 0.99, y: -shadeTokens.Space.S, transition: departTransition }}
+        style={{ flex: 1, minHeight: 0, minWidth: 0, width: "100%", display: "flex", flexDirection: "column" }}
+      >
+        {children}
+      </motion.div>
     </AnimatePresence>
   );
 }

@@ -162,7 +162,7 @@ import { parseRoute, routeHash, routesEqual, SETTINGS_GROUPS, type Route, type S
 import { mapPool } from "./pool";
 import { validateCustomHeaders } from "./mcp-headers";
 import { needsServerAuth, plainRouteLabel, plainScopeLabel, plainServerStatus } from "./labels";
-import { AccordionBody, LabelSlot, MoreDisclosure, MorphPresence, MorphSwap, RowButton, SwitchRow, useMorphItemProps } from "./components/primitives";
+import { AccordionBody, LabelSlot, MoreDisclosure, MorphPageSwap, MorphPresence, MorphSwap, RowButton, SwitchRow, useMorphItemProps } from "./components/primitives";
 import { isReducedMotion } from "./route-motion";
 import { STORAGE_KEYS } from "./storage-keys";
 import { stampLocalPrefs, readLocalPrefs, type CloudPrefs } from "./cloud-prefs";
@@ -4654,24 +4654,17 @@ export default function App() {
           layout="position"
           className={`main-stage ${isSettings ? "is-settings" : hasThread ? "has-thread" : "is-empty"}`}
         >
-          <AnimatePresence initial={false} mode="popLayout">
+          {/* One page at a time: popLayout kept main + settings both
+              fully opaque passing through each other (zero fade). */}
+          <MorphPageSwap fill activeKey={isSettings ? "settings" : "main"}>
           {!isSettings ? (
-          <motion.div key="main" layout className={`stage-canvas ${hasThread ? "has-thread" : "is-empty"}`}
-            initial={reducedMotion ? false : { scale: 0.99, y: shadeTokens.Space.S }}
-            animate={{ scale: 1, y: 0, transition: appearTransition }}
-            exit={reducedMotion ? { scale: 1, y: 0 } : { scale: 0.99, y: -shadeTokens.Space.S, transition: departTransition }}>
+          <motion.div key="main" layout className={`stage-canvas ${hasThread ? "has-thread" : "is-empty"}`}>
             <motion.section layout className={`thread-area ${hasThread ? "has-thread" : "is-empty"}`} aria-label="Conversation">
-              <AnimatePresence initial={false} mode="popLayout">
+              <MorphPageSwap activeKey={hasThread ? "thread" : "greeting"}>
               {!hasThread ? (
-                <HomeGreeting key="greeting" user={{ name: preferredName.trim() || github?.user?.name || cachedGreeting?.firstName, login: github?.user?.login }}
-                  initial={reducedMotion ? false : { scale: 0.98, y: shadeTokens.Space.S }}
-                  animate={{ scale: 1, y: 0, transition: appearTransition }}
-                  exit={reducedMotion ? { scale: 1, y: 0 } : { scale: 0.98, y: -shadeTokens.Space.S, transition: departTransition }} />
+                <HomeGreeting key="greeting" user={{ name: preferredName.trim() || github?.user?.name || cachedGreeting?.firstName, login: github?.user?.login }} />
               ) : (
-                <motion.div key="thread" layout className="thread" role="log" aria-live="polite"
-                  initial={reducedMotion ? false : { scale: 0.99, y: shadeTokens.Space.S }}
-                  animate={{ scale: 1, y: 0, transition: appearTransition }}
-                  exit={reducedMotion ? { scale: 1, y: 0 } : { scale: 0.99, y: -shadeTokens.Space.S, transition: departTransition }}>
+                <motion.div key="thread" layout className="thread" role="log" aria-live="polite">
                   <AnimatePresence initial={false} mode="popLayout">
                   {messages.map((m) => (
                     <motion.div {...morph} key={m.id} className={`msg ${m.role}`}>
@@ -4743,7 +4736,7 @@ export default function App() {
                   </AnimatePresence>
                 </motion.div>
               )}
-              </AnimatePresence>
+              </MorphPageSwap>
 
               <MorphPresence open={Boolean(pending)} className="confirm-bar" role="alert" collapseGap={shadeTokens.Space.L}>
                 {pending && (<>
@@ -4888,10 +4881,7 @@ export default function App() {
             </motion.div>
           </motion.div>
           ) : (
-          <motion.div key="settings" layout className="page-morph"
-            initial={reducedMotion ? false : { scale: 0.99, y: shadeTokens.Space.S }}
-            animate={{ scale: 1, y: 0, transition: appearTransition }}
-            exit={reducedMotion ? { scale: 1, y: 0 } : { scale: 0.99, y: -shadeTokens.Space.S, transition: departTransition }}>
+          <motion.div key="settings" layout className="page-morph">
           <Suspense fallback={null}>
           <HoverLayerGroup className="settings-hover-group">
           <SettingsView
@@ -6435,7 +6425,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
           </Suspense>
           </motion.div>
           )}
-          </AnimatePresence>
+          </MorphPageSwap>
         </motion.main>
       </motion.div>
       <ToastStack
