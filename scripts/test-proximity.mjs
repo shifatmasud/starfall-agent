@@ -36,20 +36,13 @@ assert.match(rule(settings, ".settings-subblock"), /padding-top: var\(--shade-sp
 assert.match(settings, /\.settings-record-item \+ \.settings-record-item \{ margin-top: var\(--shade-space-xl\); \}/);
 // AI selector rows separate at L, label->control stays XS.
 assert.match(settings, /\.ai-settings \{[^}]*gap: var\(--shade-space-l\)/);
-// Sidebar nav Gestalt tight proximity (Shifat 2026-12-29): label
-// L above / XS below — label->item text 18 binds tightest,
-// item->item text 28 (48px touch rows, no flex gap), item->next
-// label text 30 is the largest gap. Old 3XL/M floated labels
-// (26/28/54) and read loose in his screenshot.
-assert.match(styles, /\n\.rail-nav-label \{[^}]*margin-top: var\(--shade-space-l\);[^}]*margin-bottom: var\(--shade-space-xs\);/s);
-// first-of-type: hover StateLayer span mounts as first child and
-// must not strip the first label's margin-0 (nav jump on hover).
-assert.match(rule(styles, ".rail-nav-label:first-of-type"), /margin-top: 0/);
-assert.doesNotMatch(styles, /\.rail-nav-label:first-child/);
+// Sidebar nav one clean list (Shifat 2026-12-29): no group labels,
+// no group breaks — item->item text 28 throughout (48px touch rows,
+// no flex gap), so proximity reads as one list, never groups.
+assert.doesNotMatch(styles, /\.rail-nav-label/);
 assert.doesNotMatch(rule(styles, ".rail-nav"), /gap:/);
 assert.doesNotMatch(rule(styles, ".rail-chat-list"), /gap:/);
-assert.match(rule(styles, ".rail-chat-group"), /margin: var\(--shade-space-3xl\) 0 var\(--shade-space-m\)/);
-assert.match(rule(styles, ".rail-chats-label"), /margin-top: var\(--shade-space-m\);[^}]*margin-bottom: var\(--shade-space-m\)/s);
+assert.doesNotMatch(styles, /\.rail-chat-group|\.rail-chats-label/);
 // Paired actions at S, inside the XL group separation.
 assert.match(rule(styles, ".account-actions"), /gap: var\(--shade-space-s\)/);
 assert.match(rule(styles, ".account-actions-pair"), /gap: var\(--shade-space-s\)/);

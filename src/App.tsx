@@ -158,7 +158,7 @@ import {
   catalogForServer, cloudLabel, POD_PRESETS, needsKeyBeforeConnect, isCloudUploadable, remoteMcpUrlError, unifyServers, zeroToolsNote,
   UPSY_CONNECT_PATH, UPSY_DISCONNECT_PATH, UPSY_MCP_URL, UPSY_STATUS_PATH,
 } from "./connectors";
-import { parseRoute, routeHash, routesEqual, SETTINGS_GROUPS, type Route, type SettingsSection } from "./route";
+import { parseRoute, routeHash, routesEqual, type Route, type SettingsSection } from "./route";
 import { mapPool } from "./pool";
 import { validateCustomHeaders } from "./mcp-headers";
 import { needsServerAuth, plainRouteLabel, plainScopeLabel, plainServerStatus } from "./labels";
@@ -4473,7 +4473,6 @@ export default function App() {
 
         <motion.div layout="position" className="rail-controls">
         <HoverPillRows as="nav" scrubBlocksScroll className="rail-nav" aria-label="Sections" pillRadius={`${shadeTokens.Radius.M}px`}>
-          <motion.p layout="position" className="rail-nav-label">{SETTINGS_GROUPS[0].label}</motion.p>
           <motion.a layout
             data-hover-row className={`rail-item ${route.page === "settings" && (route.section === "connectors" || route.section === "upsy") ? "active" : ""}`}
             href="#/settings/connectors"
@@ -4514,7 +4513,6 @@ export default function App() {
             </motion.span>
             <motion.span layout="position" className="rail-label">MCP</motion.span>
           </motion.a>
-          <motion.p layout="position" className="rail-nav-label">{SETTINGS_GROUPS[1].label}</motion.p>
           <motion.a layout
             data-hover-row className={`rail-item ${route.page === "settings" && (route.section === "memory") ? "active" : ""}`}
             href="#/settings/memory"
@@ -4555,7 +4553,6 @@ export default function App() {
             </motion.span>
             <motion.span layout="position" className="rail-label">Schedules</motion.span>
           </motion.a>
-          <motion.p layout="position" className="rail-nav-label">{SETTINGS_GROUPS[2].label}</motion.p>
           <motion.a layout
             data-hover-row className={`rail-item ${route.page === "settings" && (route.section === "key") ? "active" : ""}`}
             href="#/settings/key"

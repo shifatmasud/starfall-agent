@@ -100,10 +100,11 @@ assert.doesNotMatch(app,/className="brand-name">Starfall Agent</,"Agent removed 
 assert.match(app,/<h1 className="sr-only">Starfall<\/h1>/,"accessible heading matches wordmark");
 console.log("test-logo-alignment: ok");
 
-// IA 2026-12-24: rail + Settings share SETTINGS_GROUPS labels/order;
+// IA: Settings keeps SETTINGS_GROUPS headings; rail is one clean
+// list with no group labels (Shifat 2026-12-29);
 // account row inside the rail HoverPillRows (one shared StateLayer);
 // no browser tap flash anywhere.
-assert.equal((app.match(/rail-nav-label">\{SETTINGS_GROUPS\[\d\]\.label\}/g) || []).length, 3, "rail group headings from shared taxonomy");
+assert.equal((app.match(/rail-nav-label/g) || []).length, 0, "rail has no group labels — one clean list");
 assert.equal((settings.match(/settings-group-heading">\{SETTINGS_GROUPS\[\d\]\.label\}/g) || []).length, 3, "settings group headings from shared taxonomy");
 assert.ok(!settings.includes(">Preferences</h3>"), "Memory/Schedules are not Preferences");
 assert.ok(app.indexOf('className="rail-bottom"') < app.indexOf("</HoverPillRows>", app.indexOf('className="rail-nav"')), "account inside rail StateLayer rows");
