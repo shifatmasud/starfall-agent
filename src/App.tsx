@@ -24,7 +24,6 @@ import { Key } from "@phosphor-icons/react/dist/csr/Key";
 import { Link as LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { Microphone } from "@phosphor-icons/react/dist/csr/Microphone";
-import { NotePencil } from "@phosphor-icons/react/dist/csr/NotePencil";
 import { Pause } from "@phosphor-icons/react/dist/csr/Pause";
 import { PencilSimple } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { Play } from "@phosphor-icons/react/dist/csr/Play";
@@ -308,6 +307,11 @@ function chatGroupLabel(updatedAt: number, now = Date.now()): string {
   if (updatedAt >= startOfDay.getTime() - 7 * day) return "Previous 7 days";
   return "Older";
 }
+function chatDateLabel(updatedAt: number, now = Date.now()): string {
+  const g = chatGroupLabel(updatedAt, now);
+  if (g === "Today" || g === "Yesterday") return g;
+  return new Date(updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
 
 // Upsy auto-reconnect (never ask): only when the server says a
 // previously connected grant needs it, at most once per day.
@@ -354,6 +358,7 @@ export default function App() {
   });
   const [threadVersion, setThreadVersion] = useState(0);
   const [chatSearch, setChatSearch] = useState("");
+  const [chatSearchOpen, setChatSearchOpen] = useState(false);
   const [confirmDeleteChatId, setConfirmDeleteChatId] = useState<string | null>(null);
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
   const [railSection, setRailSection] = useState<SettingsSection | null>(() => route.page === "settings" ? route.section : null);
@@ -4383,54 +4388,37 @@ export default function App() {
           </Button>
         </div>
 
-        <Button transition={gentleSpring} 
-          type="button"
-          variant="tertiary"
-          size="M"
-          customRadius={shadeTokens.Radius.L}
-          customFill={route.page === "main" ? "var(--shade-base-surface-2)" : undefined}
-          customColor={route.page === "main" ? "var(--shade-base-content-1)" : "var(--shade-base-content-2)"}
-          className="rail-btn"
-          style={{ width: "100%", ...BTN_M_STYLE }}
-          aria-current={route.page === "main" ? "page" : undefined}
-          onClick={startNewChat}
-          {...ROW_NO_SCALE}
-        >
-          <span className="rail-btn-inner">
-            <span className="rail-icon-box">
-              <NotePencil className="rail-icon" size={18} weight="regular" aria-hidden="true" />
-            </span>
-            <span className="rail-label">New chat</span>
-          </span>
-        </Button>
-
         <div className="rail-chats">
-          <label className="rail-search">
-            <MagnifyingGlass size={16} weight="regular" aria-hidden="true" />
-            <input
-              type="search"
-              value={chatSearch}
-              onChange={(e) => setChatSearch(e.target.value)}
-              placeholder="Search chats"
-              aria-label="Search chats"
-            />
-          </label>
-          <p className="rail-chats-label">Recents</p>
+          <div className="rail-chat-head">
+            <span className="rail-chat-title">Chat</span>
+            <span className="rail-chat-actions">
+              <Button transition={gentleSpring} type="button" variant="tertiary" size="M" customRadius="full" customColor="var(--shade-base-content-1)" className="rail-icon-btn" aria-label="New chat" title="New chat" onClick={startNewChat} {...ROW_NO_SCALE}>
+                <Plus size={20} weight="regular" aria-hidden="true" />
+              </Button>
+              <Button transition={gentleSpring} type="button" variant="tertiary" size="M" customRadius="full" customColor="var(--shade-base-content-1)" customFill={chatSearchOpen ? "var(--shade-base-surface-2)" : undefined} className="rail-icon-btn" aria-label="Search chats" title="Search chats" aria-expanded={chatSearchOpen} onClick={() => { setChatSearchOpen((v) => !v); if (chatSearchOpen) setChatSearch(""); }} {...ROW_NO_SCALE}>
+                <MagnifyingGlass size={20} weight="regular" aria-hidden="true" />
+              </Button>
+            </span>
+          </div>
+          {chatSearchOpen && (
+            <label className="rail-search">
+              <MagnifyingGlass size={16} weight="regular" aria-hidden="true" />
+              <input autoFocus type="search" value={chatSearch} onChange={(e) => setChatSearch(e.target.value)} placeholder="Search chats" aria-label="Search chats" />
+              {chatSearch && <button type="button" className="rail-search-clear" aria-label="Clear search" onClick={() => setChatSearch("")}>×</button>}
+            </label>
+          )}
           {visibleChatSessions.length === 0 ? (
             <p className="rail-chats-empty">
-              {chatSearch ? "No chats match." : github?.user
+              {chatSearch ? "No chats found. Try a different search." : github?.user
                 ? "Past chats will appear here."
                 : "Past chats stay on this device. Sign in to sync them."}
             </p>
           ) : (
-            <HoverPillRows className="rail-chat-list" role="list" aria-label="Past chats" pillRadius={`${shadeTokens.Radius.M}px`}>
-              {visibleChatSessions.map((chat, i) => {
-                const group = chatGroupLabel(chat.updatedAt);
-                const showGroup = i === 0 || chatGroupLabel(visibleChatSessions[i - 1].updatedAt) !== group;
+            <HoverPillRows className="rail-chat-list" role="list" aria-label="Past chats" pillRadius={`${shadeTokens.Radius.Full}px`}>
+              {visibleChatSessions.map((chat) => {
                 const isActive = chat.id === activeChatId && route.page === "main";
                 return (
                   <div key={chat.id} role="listitem">
-                    {showGroup && <p className="rail-chat-group">{group}</p>}
                     {confirmDeleteChatId === chat.id ? (
                       <div className="rail-chat-confirm">
                         <span>Delete this chat?</span>
@@ -4446,7 +4434,8 @@ export default function App() {
                           title={chat.title}
                           onClick={() => openChat(chat.id)}
                         >
-                          {chat.title}
+                          <span className="rail-chat-name">{chat.title}</span>
+                          <span className="rail-chat-date">{chatDateLabel(chat.updatedAt)}</span>
                         </RowButton>
                         <RowButton
                           type="button"
