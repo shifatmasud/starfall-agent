@@ -2075,16 +2075,10 @@ select {
   }
 }
 
-/* ---- Light-mode contrast (exact Shade-DS tokens only) ----
-   Light Success Content 1 (4.21:1 on white) and Warning
-   Content 1 (2.9:1 on white) fail AA for small text, so light
-   small status text uses exact Base Content 1; status color stays on
-   borders/dots/tracks (containers + 1px custom borders). Dark values
-   already pass, untouched. */
-[data-shade-theme="light"] .status .ok,
-[data-shade-theme="light"] .status .warn {
-  color: var(--shade-base-content-1);
-}
+/* Light semantic contrast: Shade-DS light Success/Warning Content 1
+   tokens pass AA on their surfaces and on white (design-lint
+   semantic-contrast lint rule guards this), so status text keeps its exact
+   semantic token color in light mode too — no Base override. */
 /* Gemini pastel glow washes out on white at dark-tuned opacity; light
    uses exact Opacity.High / Opacity.Medium+Subtle tokens, same hues. */
 [data-shade-theme="light"] .mwb-scale::before {

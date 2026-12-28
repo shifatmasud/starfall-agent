@@ -11,8 +11,8 @@ Source: https://github.com/shifatmasud/Shade-DS/blob/main/Theme.tsx `lightThemeC
 - Base Surface: 1 `#FFFFFF`, 2 `#F5F5F5`, 3 `#EEEEEE`
 - Base Content: 1 `#111111`, 2 `#555555`, 3 `#888888`
 - Accent Surface 1 `#0f0f0f`; Accent Content 1 `#f0f0f0`
-- Success Surface 1 `#E6F4EA`; Success Content 1 `#1E8E3E`
-- Warning Surface 1 `#FFF8E1`; Warning Content 1 `#E67C00`
+- Success Surface 1 `#E6F4EA`; Success Content 1 `#137333`
+- Warning Surface 1 `#FFF8E1`; Warning Content 1 `#935200`
 - Error Surface 1 `#FBEAEB`; Error Content 1 `#C5221F`
 - Focus Surface 1 `#E3F2FD`; Focus Content 1 `#1565C0`
 - Active Surface 1 `#F3E5F5`; Active Content 1 `#6A1B9A`
