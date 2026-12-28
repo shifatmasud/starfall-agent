@@ -44,5 +44,12 @@ assert.match(rule(styles, ".rail-chats-label"), /margin-top: var\(--shade-space-
 // Paired actions at S, inside the XL group separation.
 assert.match(rule(styles, ".account-actions"), /gap: var\(--shade-space-s\)/);
 assert.match(rule(styles, ".account-actions-pair"), /gap: var\(--shade-space-s\)/);
+// Sidebar +/search pair (Shifat 2026-12-29): 48px touch boxes around
+// 20px glyphs must not double-count invisible padding — negative
+// Space M gap puts glyphs Space L apart (proximity group), while
+// each icon button keeps its 48x48 Space 5XL floor.
+assert.match(rule(styles, ".rail-chat-actions"), /gap:0/);
+assert.match(styles, /\.rail-chat-actions \.rail-icon-btn \+ \.rail-icon-btn \{ margin-left:calc\(-1 \* var\(--shade-space-m\)\); \}/);
+assert.match(styles, /\n\.rail-icon-btn \{[^}]*min-width:var\(--shade-space-5xl\); min-height:var\(--shade-space-5xl\)/);
 
 console.log("proximity scale ok");
