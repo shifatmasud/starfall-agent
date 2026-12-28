@@ -45,11 +45,11 @@ check("accordion expand morphs ancestors/siblings (nested propagation)", () => {
   assert.match(accordion, /<motion\.div layout data-hover-row data-hover-card style=\{containerStyle\}>/, "accordion container must carry layout + full-area card hover");
   assert.match(primitives, /<motion\.div layout=\{!reduced\} data-morph-page=\{pageKey\} style=\{\{ marginBottom: -gap, \.\.\.fillStyle \}\}>/, "accordion body outer must carry layout (static gap margin, height-only morph)");
   assert.match(app, /<AccordionBody open=\{isExpanded\}/, "connector accordion body kept");
-  assert.match(app, /<AccordionBody open=\{moreConnectorsOpen\} collapseGap=/, "custom connectors gap-compensated");
+  assert.match(app, /<AccordionBody open=\{moreConnectorsOpen\} id="custom-connectors-body" collapseGap=/, "custom connectors gap-compensated");
 });
 
 check("rail: search, chat list, delete confirm, install, account morph", () => {
-  assert.match(app, /<MorphPresence open=\{chatSearchOpen\}>/, "search open must height-morph, list shifts smoothly");
+  assert.match(app, /<MorphPresence open=\{chatSearchOpen\} id="rail-chat-search">/, "search open must height-morph, list shifts smoothly");
   assert.match(app, /<motion\.div \{\.\.\.morph\} key=\{chat\.id\} role="listitem">/, "chat rows must be morph items");
   assert.match(app, /activeKey=\{confirmDeleteChatId === chat\.id \? "confirm" : "row"\}/, "delete confirm must swap-morph");
   assert.match(app, /<motion\.a \{\.\.\.morph\}/, "install nav row must morph in/out");

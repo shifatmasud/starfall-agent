@@ -118,6 +118,25 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
   outline-offset: var(--shade-outline-offset);
 }
 
+/* Skip link: hidden until keyboard focus, then a quiet pill. */
+.skip-link {
+  position: fixed;
+  top: var(--shade-space-m);
+  left: var(--shade-space-m);
+  /* Above the rail (z-rail) or the focused pill paints under it. */
+  z-index: calc(var(--z-rail) + 1);
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--shade-space-5xl);
+  padding: var(--shade-space-s) var(--shade-space-m);
+  border-radius: var(--shade-radius-full);
+  background: var(--shade-base-surface-1);
+  color: var(--shade-base-content-1);
+  box-shadow: var(--shade-border-1px-content3);
+  transform: translateY(calc(-100% - var(--shade-space-xl)));
+}
+.skip-link:focus { transform: none; }
+
 .sr-only {
   position: absolute;
   width: var(--layout-sr);
@@ -1175,7 +1194,7 @@ button[data-success] svg { flex: none; display: block; }
 }
 /* Flat focus: swap getBorder1px color token only, same radius, zero size change */
 .composer:focus-within {
-  box-shadow: var(--shade-border-1px-content2);
+  box-shadow: var(--shade-border-1px-content3);
 }
 .composer:has(textarea:focus-visible) {
   box-shadow: var(--shade-border-1px-focus);

@@ -4334,6 +4334,18 @@ export default function App() {
     <MotionConfig transition={gentleSpring} reducedMotion="user">
     <LayoutGroup id="starfall">
     <div className="shell">
+      {/* Skip link: first Tab stop jumps past the rail to the page.
+          Hash routing owns location.hash, so focus moves by hand. */}
+      <a
+        className="skip-link"
+        href="#main-content"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById("main-content")?.focus({ preventScroll: true });
+        }}
+      >
+        Skip to content
+      </a>
       <div
         className={`panel-scrim ${panelOpen ? "is-open" : ""}`}
         aria-hidden="true"
@@ -4387,12 +4399,12 @@ export default function App() {
               <Button transition={gentleSpring} type="button" variant="tertiary" size="M" customRadius="full" customColor="var(--shade-base-content-1)" className="rail-icon-btn" aria-label="New chat" title="New chat" onClick={startNewChat} {...ROW_NO_SCALE}>
                 <Plus size={20} weight="regular" aria-hidden="true" />
               </Button>
-              <Button transition={gentleSpring} type="button" variant="tertiary" size="M" customRadius="full" customColor="var(--shade-base-content-1)" customFill={chatSearchOpen ? "var(--shade-base-surface-2)" : undefined} className="rail-icon-btn" aria-label="Search chats" title="Search chats" aria-expanded={chatSearchOpen} onClick={() => { setChatSearchOpen((v) => !v); if (chatSearchOpen) setChatSearch(""); }} {...ROW_NO_SCALE}>
+              <Button transition={gentleSpring} type="button" variant="tertiary" size="M" customRadius="full" customColor="var(--shade-base-content-1)" customFill={chatSearchOpen ? "var(--shade-base-surface-2)" : undefined} className="rail-icon-btn" aria-label="Search chats" title="Search chats" aria-expanded={chatSearchOpen} aria-controls="rail-chat-search" onClick={() => { setChatSearchOpen((v) => !v); if (chatSearchOpen) setChatSearch(""); }} {...ROW_NO_SCALE}>
                 <MagnifyingGlass size={20} weight="regular" aria-hidden="true" />
               </Button>
             </motion.span>
           </motion.div>
-          <MorphPresence open={chatSearchOpen}>
+          <MorphPresence open={chatSearchOpen} id="rail-chat-search">
             <label className="rail-search">
               <MagnifyingGlass size={16} weight="regular" aria-hidden="true" />
               <input autoFocus type="search" value={chatSearch} onChange={(e) => setChatSearch(e.target.value)} placeholder="Search chats" aria-label="Search chats" />
@@ -4651,6 +4663,8 @@ export default function App() {
         </motion.header>
 
         <motion.main
+          id="main-content"
+          tabIndex={-1}
           layout="position"
           className={`main-stage ${isSettings ? "is-settings" : hasThread ? "has-thread" : "is-empty"}`}
         >
@@ -4984,6 +4998,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                       type="button"
                       className="settings-row-btn"
                       aria-expanded={isExpanded}
+                      aria-controls={`connector-body-${server.id}`}
                       onClick={() => setExpandedServerId((cur) => (cur === server.id ? null : server.id))}
                     >
                       <motion.span layout="position" className="settings-row-lead">
@@ -5012,7 +5027,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                         />
                       </motion.span>
                     </RowButton>
-                    <AccordionBody open={isExpanded} className="settings-disclosure-body connector-body">
+                    <AccordionBody open={isExpanded} id={`connector-body-${server.id}`} className="settings-disclosure-body connector-body">
                         <MorphPresence open={showNote} collapseGap={shadeTokens.Space.M}>
                           <p className="settings-card-helper">{server.note}</p>
                         </MorphPresence>
@@ -5316,6 +5331,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             type="button"
                             className="settings-disclosure-trigger"
                             aria-expanded={moreConnectorsOpen}
+                            aria-controls="custom-connectors-body"
                             onClick={() => setMoreConnectorsOpen((prev) => !prev)}
                           >
                             <motion.span layout="position" className="settings-row-text">
@@ -5328,7 +5344,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               className={`settings-chevron ${moreConnectorsOpen ? "is-open" : ""}`}
                             />
                           </RowButton>
-                          <AccordionBody open={moreConnectorsOpen} collapseGap={shadeTokens.Space.S}>
+                          <AccordionBody open={moreConnectorsOpen} id="custom-connectors-body" collapseGap={shadeTokens.Space.S}>
                               <MorphPresence open={builderServers.length > 0} collapseGap={shadeTokens.Space.M}>
                                 <HoverPillRows as="ul" className="settings-row-list" pillRadius={`${shadeTokens.Radius.L}px`}>
                                   <AnimatePresence initial={false} mode="popLayout">
@@ -5450,6 +5466,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 type="button"
                                 className="settings-disclosure-trigger"
                                 aria-expanded={addMemoryOpen}
+                                aria-controls="add-memory-body"
                                 onClick={() => setAddMemoryOpen((prev) => !prev)}
                               >
                                 <motion.span layout="position" className="settings-row-text">
@@ -5462,7 +5479,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   className={`settings-chevron ${addMemoryOpen ? "is-open" : ""}`}
                                 />
                               </RowButton>
-                              <AccordionBody open={addMemoryOpen} collapseGap={shadeTokens.Space.S}>
+                              <AccordionBody open={addMemoryOpen} id="add-memory-body" collapseGap={shadeTokens.Space.S}>
                                   <motion.div layout className="field-row">
                                     <ShadeSelect className="shade-select" ariaLabel="Memory kind" value={newMemKind} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
                                       options={MEMORY_KINDS.map((k) => ({ value: k.id, label: k.label }))}

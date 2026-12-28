@@ -76,6 +76,7 @@ interface SelectOverlayProps {
   variant?: 'default' | 'icon-grid';
   activeIdx: number;
   onActiveChange: (idx: number) => void;
+  listLabel?: string;
 }
 
 const SelectOverlay: React.FC<SelectOverlayProps> = ({ 
@@ -88,7 +89,8 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
   instanceId,
   variant = 'default',
   activeIdx,
-  onActiveChange
+  onActiveChange,
+  listLabel
 }) => {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -232,9 +234,12 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
       top: rect ? (flipAbove ? Math.max(8, rect.top - gap - menuHeight) : rect.bottom + gap) : 0,
       left,
       width,
-      backgroundColor: theme.Color.Base.Surface[1],
+      // Figure-ground: Drop.2 shadow token is 'none', so the overlay
+      // needs a surface step (Surface 2) + Content-3 border to separate
+      // from the Surface-1 page instead of merging with its text.
+      backgroundColor: theme.Color.Base.Surface[2],
       border: 'none',
-      boxShadow: `0 0 1px 0px ${theme.Color.Base.Surface[3]}, inset 0 0 1px 0px ${theme.Color.Base.Surface[3]}, ${theme.effects['Effect.Shadow.Drop.2']}`,
+      boxShadow: `${theme.border.getBorder1px(theme.Color.Base.Content[3]).boxShadow}, ${theme.effects['Effect.Shadow.Drop.2']}`,
       borderRadius: theme.radius['Radius.S'],
       zIndex: 1000,
       overflow: 'hidden',
@@ -325,7 +330,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
       onMouseLeave={handleMouseLeave}
       onPointerLeave={handleMouseLeave}
     >
-      <div ref={scrollRef} role="listbox" onScroll={handleListScroll} style={{ maxHeight: '240px', overflowY: 'auto', position: 'relative', touchAction: 'none' }}>
+      <div ref={scrollRef} id={`${instanceId}-listbox`} role="listbox" aria-label={listLabel ?? 'Options'} onScroll={handleListScroll} style={{ maxHeight: '240px', overflowY: 'auto', position: 'relative', touchAction: 'none' }}>
         {isGrid ? (
           <div style={styles.gridContainer}>
             {pillRect && (
@@ -366,7 +371,9 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
                 layout
                 key={option.value}
                 data-grid-item
+                id={`${instanceId}-option-${idx}`}
                 role="option"
+                aria-label={option.label}
                 aria-selected={option.value === value}
                 onPointerDown={(e) => {
                   if (e.pointerType === 'touch') {
@@ -453,6 +460,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
                 layout
                 key={option.value}
                 data-list-item
+                id={`${instanceId}-option-${idx}`}
                 role="option"
                 aria-selected={option.value === value}
                 onPointerDown={(e) => {
@@ -479,7 +487,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
                     animate={{ scale: 1 }}
                     style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center' }}
                   >
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                    <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="20 6 9 17 4 12"></polyline>
                     </svg>
                   </motion.span>
@@ -620,9 +628,11 @@ const Select = <T extends string = string>({ label, value, onChange, options, st
         ref={triggerRef}
         style={styles.trigger}
         disabled={isDisabled}
-        aria-label={ariaLabel ?? label}
+        aria-label={`${ariaLabel ?? label ?? 'Select'}: ${currentLabel}`}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
+        aria-controls={`${instanceId}-listbox`}
+        aria-activedescendant={isOpen && activeIdx >= 0 ? `${instanceId}-option-${activeIdx}` : undefined}
         onKeyDown={handleKeyDown}
         onPointerDown={(e) => {
           if (isDisabled) return;
@@ -654,7 +664,7 @@ const Select = <T extends string = string>({ label, value, onChange, options, st
           transition={{ type: 'spring', stiffness: 300, damping: 20 }}
           style={{ display: 'flex', alignItems: 'center', flex: 'none' }}
         >
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="6 9 12 15 18 9"></polyline>
           </svg>
         </motion.span>
@@ -674,6 +684,7 @@ const Select = <T extends string = string>({ label, value, onChange, options, st
               variant={variant}
               activeIdx={activeIdx}
               onActiveChange={setActiveIdx}
+              listLabel={ariaLabel ?? label}
             />
           )}
         </AnimatePresence>,

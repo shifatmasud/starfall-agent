@@ -39,6 +39,19 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
 
   const scaleX = useTransform(springX, [0, 8, 16], [1, 1.75, 1]);
 
+  // >=48px hit/focus target (Space.5XL) around the exact 40x24 visual
+  // track: the switch itself never grows, only its touch area does.
+  const hitStyle: React.CSSProperties = {
+    minWidth: theme.space['Space.5XL'],
+    minHeight: theme.space['Space.5XL'],
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    cursor: disabled ? 'not-allowed' : 'pointer',
+    flexShrink: 0,
+    borderRadius: theme.radius['Radius.Full'],
+  };
+
   const trackStyle: React.CSSProperties = {
     width: '40px',
     height: '24px',
@@ -79,7 +92,7 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
       aria-label={ariaLabel ?? label}
       aria-disabled={disabled || undefined}
       tabIndex={disabled ? -1 : 0}
-      style={trackStyle}
+      style={hitStyle}
       onClick={(e) => {
         e.stopPropagation();
         activate();
@@ -92,6 +105,7 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
         }
       }}
     >
+     <div style={trackStyle} aria-hidden="true">
       <AnimatePresence mode="popLayout">
         {isOn && (
           <motion.div
@@ -120,6 +134,7 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
           originY: 0.5
         }}
       />
+     </div>
     </motion.div>
   );
 

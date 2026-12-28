@@ -16,7 +16,7 @@
  * body height-morphs in flow, so ancestors/siblings morph when this
  * accordion (or a nested one inside it) expands. Zero fade.
  */
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus } from '@phosphor-icons/react/dist/csr/Plus';
 import { useTheme } from './sub-components/theme-shim';
@@ -34,6 +34,7 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [isHovered, setIsHovered] = useState(false);
   const [settled, setSettled] = useState(false);
+  const bodyId = useId();
 
   const containerStyle: React.CSSProperties = {
     marginBottom: theme.space['Space.S'],
@@ -65,9 +66,11 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
     fontWeight: 600,
   };
 
+  // Gestalt continuity: body text aligns with the header title (one
+  // inset level, Space.L) instead of header inset + body padding +
+  // body margin stacking into a card-in-card second level.
   const contentWrapperStyle: React.CSSProperties = {
-    padding: theme.space['Space.M'],
-    margin: `0 ${theme.space['Space.L']} ${theme.space['Space.S']} ${theme.space['Space.L']}`,
+    padding: `0 ${theme.space['Space.L']} ${theme.space['Space.M']}`,
   };
 
   return (
@@ -76,18 +79,11 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
           covers this whole card (header + expanded body), clipped
           to the card radius — never just the button/header row.
           Morph = full layout size/position + height, zero fade. */}
-      <div
-        role="button"
-        tabIndex={0}
+      <button
+        type="button"
         aria-expanded={isOpen}
-        style={headerStyle}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            playSound('tick');
-            setIsOpen(!isOpen);
-          }
-        }}
+        aria-controls={bodyId}
+        style={{ ...headerStyle, width: '100%', border: 'none', font: 'inherit', textAlign: 'left' }}
         onClick={() => {
           playSound('tick');
           setIsOpen(!isOpen);
@@ -111,9 +107,9 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
           }}
           transition={{ duration: parseInt(isOpen ? theme.time['Time.3x'] : theme.time['Time.2x']) / 1000, ease: isOpen ? easeOutBack : easeInBack }}
         >
-          <Plus size={parseInt(theme.space['Space.L'])} weight="bold" />
+          <Plus size={parseInt(theme.space['Space.L'])} weight="bold" aria-hidden="true" />
         </motion.div>
-      </div>
+      </button>
       <AnimatePresence initial={false} onExitComplete={() => setSettled(false)}>
         {isOpen && (
           /* Height only: content is fully opaque and static; the clip grows.
@@ -126,7 +122,7 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
             onAnimationComplete={() => setSettled(true)}
             style={{ overflow: settled ? 'visible' : 'hidden' }}
           >
-            <motion.div layout="position" style={contentWrapperStyle}>
+            <motion.div layout="position" id={bodyId} style={contentWrapperStyle}>
               {children}
             </motion.div>
           </motion.div>

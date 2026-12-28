@@ -79,7 +79,8 @@ export function useMorphItemProps() {
  * morphs with the sibling every frame; swap content morphs via its
  * own enter/exit, zero fade.
  */
-function HeightMorph({ className, collapseGap, role, fill, pageKey, children }: {
+function HeightMorph({ className, collapseGap, role, fill, pageKey, id, children }: {
+  id?: string;
   className?: string;
   pageKey?: string;
   role?: string;
@@ -108,7 +109,7 @@ function HeightMorph({ className, collapseGap, role, fill, pageKey, children }: 
       >
         {/* Children morph with the card: layout position propagates
             through nested layers, no nested jumpcuts, zero fade. */}
-        <motion.div layout="position" className={className} role={role} style={fillStyle}>
+        <motion.div layout="position" id={id} className={className} role={role} style={fillStyle}>
           {children}
         </motion.div>
         {gap > 0 && <div aria-hidden="true" style={{ height: gap }} />}
@@ -123,7 +124,8 @@ function HeightMorph({ className, collapseGap, role, fill, pageKey, children }: 
 // to the page transition only. Height (never scale) = zero distortion.
 // Nested accordions propagate: an inner expand grows this body in
 // flow, so the card, page and siblings morph with it.
-export function AccordionBody({ open, className = "settings-disclosure-body", collapseGap, children }: {
+export function AccordionBody({ open, className = "settings-disclosure-body", collapseGap, id, children }: {
+  id?: string;
   open: boolean;
   className?: string;
   collapseGap?: number;
@@ -132,7 +134,7 @@ export function AccordionBody({ open, className = "settings-disclosure-body", co
   return (
     <AnimatePresence initial={false}>
       {open && (
-        <HeightMorph key="content" className={className} collapseGap={collapseGap}>
+        <HeightMorph key="content" id={id} className={className} collapseGap={collapseGap}>
           {children}
         </HeightMorph>
       )}
@@ -146,7 +148,8 @@ export function AccordionBody({ open, className = "settings-disclosure-body", co
  * rows) so opening/closing pushes siblings/ancestors smoothly
  * instead of jumpcutting them. Zero fade.
  */
-export function MorphPresence({ open, className, collapseGap, role, children }: {
+export function MorphPresence({ open, className, collapseGap, role, id, children }: {
+  id?: string;
   open: boolean;
   className?: string;
   role?: string;
@@ -156,7 +159,7 @@ export function MorphPresence({ open, className, collapseGap, role, children }: 
   return (
     <AnimatePresence initial={false}>
       {open && (
-        <HeightMorph key="panel" className={className} collapseGap={collapseGap} role={role}>
+        <HeightMorph key="panel" id={id} className={className} collapseGap={collapseGap} role={role}>
           {children}
         </HeightMorph>
       )}

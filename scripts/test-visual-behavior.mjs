@@ -368,7 +368,7 @@ check("expandable cards: full-area StateLayer clipped to card, not button row", 
   // (ResizeObserver), children morph via layout position, height-only
   // body, no opacity animation anywhere in the layer.
   assert.match(hoverRows, /ResizeObserver/, "shared StateLayer does not follow card resize morph");
-  assert.match(primitives, /<motion\.div layout="position" className=\{className\} role=\{role\} style=\{fillStyle\}>/,
+  assert.match(primitives, /<motion\.div layout="position" id=\{id\} className=\{className\} role=\{role\} style=\{fillStyle\}>/,
     "accordion body children do not morph with the card");
   // Rail chat list sits in a flex-fill region: MorphSwap fill must
   // carry flex:1 + min-height:0 through every HeightMorph wrapper

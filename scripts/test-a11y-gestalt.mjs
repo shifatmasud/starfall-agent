@@ -1,0 +1,60 @@
+/**
+ * A11y + Gestalt guard (2026-12-29): landmarks/skip link, disclosure
+ * aria-controls wiring, native accordion button, >=48 switch hit area,
+ * select listbox SR wiring, one h1, Content-3 borders only, and no
+ * card-in-card double inset in the nested accordion body.
+ */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const app = read("src/App.tsx");
+const accordion = read("src/components/core/Accordion.tsx");
+const toggle = read("src/components/core/Toggle.tsx");
+const select = read("src/components/core/Select.tsx");
+const greeting = read("src/components/HomeGreeting.tsx");
+const css = read("src/styles.css") + read("src/styles.settings.css");
+
+// Skip link + main landmark target (hash routing: focus by hand).
+assert.match(app, /className="skip-link"/, "skip link present");
+assert.match(app, /id="main-content"/, "main landmark id");
+assert.match(css, /\.skip-link:focus/, "skip link reveals on focus");
+
+// Every disclosure names the region it controls.
+for (const id of ["rail-chat-search", "custom-connectors-body", "add-memory-body"]) {
+  assert.ok(app.includes(`aria-controls="${id}"`), `aria-controls ${id}`);
+  assert.ok(app.includes(`id="${id}"`), `region id ${id}`);
+}
+assert.match(app, /aria-controls=\{`connector-body-\$\{server\.id\}`\}/, "connector aria-controls");
+assert.match(app, /id=\{`connector-body-\$\{server\.id\}`\}/, "connector region id");
+
+// Accordion: native button (keyboard + SR free), controls its body,
+// decorative icon hidden, body inset = header inset (one level).
+assert.match(accordion, /<button\s+type="button"\s+aria-expanded=\{isOpen\}\s+aria-controls=\{bodyId\}/, "native accordion button");
+assert.doesNotMatch(accordion, /role="button"/, "no div-button");
+assert.match(accordion, /aria-hidden="true"/, "plus icon hidden");
+assert.match(accordion, /padding: `0 \$\{theme\.space\['Space\.L'\]\}/, "body aligns with header inset");
+assert.doesNotMatch(accordion, /margin: `0 \$\{theme\.space\['Space\.L'\]\}/, "no stacked body margin level");
+
+// Toggle: 48 hit area, exact 40x24 visual track unchanged.
+assert.match(toggle, /minWidth: theme\.space\['Space\.5XL'\]/, "switch hit width 48");
+assert.match(toggle, /minHeight: theme\.space\['Space\.5XL'\]/, "switch hit height 48");
+assert.match(toggle, /width: '40px'/, "visual track width exact");
+assert.match(toggle, /height: '24px'/, "visual track height exact");
+assert.match(toggle, /role="switch"/, "switch role");
+assert.match(toggle, /aria-checked=\{isOn\}/, "switch checked state");
+
+// Select: listbox/options wired for SR, trigger announces its value.
+assert.match(select, /aria-controls=\{`\$\{instanceId\}-listbox`\}/, "select aria-controls");
+assert.match(select, /aria-activedescendant=/, "select activedescendant");
+assert.match(select, /id=\{`\$\{instanceId\}-option-\$\{idx\}`\}/, "option ids");
+assert.match(select, /aria-label=\{`\$\{ariaLabel \?\? label \?\? 'Select'\}: \$\{currentLabel\}`\}/, "trigger announces value");
+
+// One h1: shell owns it, greeting is display text.
+assert.doesNotMatch(greeting, /<motion\.h1/, "greeting is not a second h1");
+assert.match(app, /<h1 className="sr-only">Starfall<\/h1>/, "shell h1");
+
+// Gestalt borders: Content 3 only in consumer CSS (focus ring exempt).
+assert.doesNotMatch(css, /border-1px-content2/, "no Content-2 borders");
+assert.match(css, /border-1px-content3/, "Content-3 borders used");
+
+console.log("test-a11y-gestalt: ok");

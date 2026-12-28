@@ -50,7 +50,8 @@ export function HomeGreeting({ user, initial, animate, exit }: HomeGreetingProps
       animate={animate as never}
       exit={exit as never}
     >
-      <motion.h1 layout="position" className="home-greeting-title">{greetingText}</motion.h1>
+      {/* Greeting is display text, not a second h1: the shell owns the one h1. */}
+      <motion.p layout="position" className="home-greeting-title">{greetingText}</motion.p>
     </motion.div>
   );
 }
