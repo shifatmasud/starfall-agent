@@ -4404,7 +4404,7 @@ export default function App() {
             <label className="rail-search">
               <MagnifyingGlass size={16} weight="regular" aria-hidden="true" />
               <input autoFocus type="search" value={chatSearch} onChange={(e) => setChatSearch(e.target.value)} placeholder="Search chats" aria-label="Search chats" />
-              {chatSearch && <button type="button" className="rail-search-clear" aria-label="Clear search" onClick={() => setChatSearch("")}>×</button>}
+              {chatSearch && <RowButton type="button" className="rail-search-clear" aria-label="Clear search" onClick={() => setChatSearch("")}>×</RowButton>}
             </label>
           )}
           {visibleChatSessions.length === 0 ? (
