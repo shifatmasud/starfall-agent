@@ -6,6 +6,7 @@
 import React, { useState, useRef, useMemo } from 'react';
 import { motion, AnimatePresence, useReducedMotion, type MotionValue } from 'framer-motion';
 import { useHost, useHostEvents, useHostRect } from '../../../hooks/useHost';
+import { stateLayerGrowTransition } from '../../../motion';
 
 const FORCED_SPRING = { type: 'spring', stiffness: 600, damping: 34 } as const;
 
@@ -30,7 +31,7 @@ export interface RippleLayerProps {
 export default function RippleLayer({
   color,
   opacity = 0.15,
-  transition = { type: 'spring', stiffness: 180, damping: 26 },
+  transition,
   forced = false,
   parentRef,
   mode = 'parent'
@@ -42,7 +43,7 @@ export default function RippleLayer({
   const rect = useHostRect(activeTarget);
   const [ripples, setRipples] = useState<Ripple[]>([]);
 
-  const maxDiameter = rect ? Math.hypot(rect.width, rect.height) * 2.5 : 0;
+  const maxDiameter = rect ? Math.hypot(rect.width, rect.height) * 2 : 0;
 
   useHostEvents(activeTarget, {
     click: (e: MouseEvent) => {
@@ -70,7 +71,7 @@ export default function RippleLayer({
     if (reducedMotion) return { duration: 0 };
     // No fade/blur (page-morph only): the ring grows and its border
     // thins back to 0 instead of fading out.
-    return typeof transition === 'object' && transition !== null ? transition : {};
+    return typeof transition === 'object' && transition !== null ? transition : stateLayerGrowTransition;
   }, [transition, reducedMotion]);
 
   if (forced) {
@@ -96,20 +97,24 @@ export default function RippleLayer({
         {ripples.map((ripple) => (
           <motion.div
             key={ripple.id}
-            initial={{ width: 0, height: 0, borderWidth: 0 }}
-            animate={{
-              width: maxDiameter,
-              height: maxDiameter,
-              borderWidth: [0, 80, 0],
-            }}
+            // Soft filled ripple (Shifat 2026-12-28): the old 80px solid
+            // border ring animating width/height looked like a thick donut.
+            // Fixed diameter, scale-only growth, constant Pressed opacity
+            // (zero fade), radial mask softens the edge.
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
             style={{
               position: 'absolute',
               top: ripple.y,
               left: ripple.x,
+              width: maxDiameter,
+              height: maxDiameter,
+              x: '-50%',
+              y: '-50%',
               borderRadius: '50%',
-              transform: 'translate(-50%, -50%)',
-              borderColor: color as any,
-              borderStyle: 'solid',
+              backgroundColor: color as any,
+              WebkitMaskImage: 'radial-gradient(circle, black 55%, transparent 72%)',
+              maskImage: 'radial-gradient(circle, black 55%, transparent 72%)',
               opacity,
             }}
             transition={effectiveTransition}

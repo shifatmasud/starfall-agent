@@ -253,8 +253,10 @@ button[data-success] svg { flex: none; display: block; }
 }
 .panel-close {
   flex: none;
-  width: var(--shade-height-m);
-  height: var(--shade-height-m);
+  width: auto;
+  height: auto;
+  min-width: var(--shade-height-m);
+  min-height: var(--shade-height-m);
 }
 
 /* Panel New button left-aligned to exact same icon column as nav rows (RCA-06, RCA-07, RCA-20) */
@@ -381,8 +383,10 @@ button[data-success] svg { flex: none; display: block; }
 }
 .rail-chat-delete {
   flex: none;
-  width: var(--shade-height-m);
-  height: var(--shade-height-m);
+  width: auto;
+  height: auto;
+  min-width: var(--shade-height-m);
+  min-height: var(--shade-height-m);
   display: inline-grid;
   place-items: center;
   border: none;
@@ -628,8 +632,10 @@ button[data-success] svg { flex: none; display: block; }
 }
 .menu-btn {
   flex: none;
-  width: var(--shade-height-m);
-  height: var(--shade-height-m);
+  width: auto;
+  height: auto;
+  min-width: var(--shade-height-m);
+  min-height: var(--shade-height-m);
   margin-left: calc(-1 * var(--shade-space-m));
 }
 .brand-name {
@@ -844,8 +850,10 @@ button[data-success] svg { flex: none; display: block; }
 }
 .msg-action-btn {
   flex: none;
-  width: var(--shade-height-m);
-  height: var(--shade-height-m);
+  width: auto;
+  height: auto;
+  min-width: var(--shade-height-m);
+  min-height: var(--shade-height-m);
   min-width: var(--shade-height-m);
   min-height: var(--shade-height-m);
   margin-left: calc(-1 * var(--shade-space-m));
@@ -1093,8 +1101,10 @@ button[data-success] svg { flex: none; display: block; }
 }
 .attach-remove {
   flex: none;
-  width: var(--shade-height-m);
-  height: var(--shade-height-m);
+  width: auto;
+  height: auto;
+  min-width: var(--shade-height-m);
+  min-height: var(--shade-height-m);
   min-width: var(--shade-height-m);
   min-height: var(--shade-height-m);
 }
@@ -1137,8 +1147,10 @@ button[data-success] svg { flex: none; display: block; }
 }
 .composer-add {
   flex: none;
-  width: var(--shade-height-m);
-  height: var(--shade-height-m);
+  width: auto;
+  height: auto;
+  min-width: var(--shade-height-m);
+  min-height: var(--shade-height-m);
 }
 
 .composer-input-wrap {
@@ -1193,13 +1205,17 @@ button[data-success] svg { flex: none; display: block; }
 }
 .composer-btn-mic {
   flex: none;
-  width: var(--shade-height-m);
-  height: var(--shade-height-m);
+  width: auto;
+  height: auto;
+  min-width: var(--shade-height-m);
+  min-height: var(--shade-height-m);
 }
 .composer-btn {
   flex: none;
-  width: var(--shade-height-l);
-  height: var(--shade-height-l);
+  width: auto;
+  height: auto;
+  min-width: var(--shade-height-l);
+  min-height: var(--shade-height-l);
 }
 
 /* ---- Primary circle: existing-glow click feedback + magnetic proximity + outer blurry light glow ---- */
@@ -1398,8 +1414,10 @@ button[data-success] svg { flex: none; display: block; }
 }
 .settings-back {
   flex: none;
-  width: var(--shade-height-m);
-  height: var(--shade-height-m);
+  width: auto;
+  height: auto;
+  min-width: var(--shade-height-m);
+  min-height: var(--shade-height-m);
   margin-left: calc(-1 * var(--shade-space-m));
 }
 .settings-title {

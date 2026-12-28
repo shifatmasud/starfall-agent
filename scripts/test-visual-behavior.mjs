@@ -24,6 +24,7 @@ const select = read("src/components/core/Select.tsx");
 const settingsView = read("src/components/SettingsView.tsx");
 const segmentedTab = read("src/components/core/SegmentedTab.tsx");
 const stateLayer = read("src/components/core/sub-components/StateLayer.tsx");
+const ripple = read("src/components/core/sub-components/RippleLayer.tsx");
 const { beginScrub, moveScrub, endScrubSuppressesClick } = await import("../src/touch-scrub.ts");
 
 let n = 0;
@@ -381,4 +382,25 @@ check("hover StateLayer grow/shrink = scale only, zero opacity animation", () =>
   assert.ok(!/animate=\{\{[^}]*\b(width|height): hoveredIdx/.test(select), "Select pill width/height animation returned");
   assert.ok(!/animate=\{\{[^}]*opacity/.test(stateLayer), "StateLayer opacity must never animate");
 });
+
+// --- Button min-size auto + soft ripple (Shifat 2026-12-28) ---
+check("button Height tokens are minimums, size auto, content wraps never cutoff", () => {
+  assert.match(button, /minHeight: theme\.height\['Height\.M'\]/);
+  assert.match(button, /minWidth: theme\.height\['Height\.M'\]/);
+  assert.match(button, /width: 'auto'/);
+  assert.ok(!/whiteSpace: 'nowrap'/.test(button), "button content still nowrap");
+  assert.match(button, /overflowWrap: 'anywhere'/);
+});
+check("ripple is soft filled scale-only, no border ring layout animation", () => {
+  assert.ok(!/borderWidth/.test(ripple), "ripple still animates border ring");
+  assert.match(ripple, /initial=\{\{ scale: 0 \}\}/);
+  assert.match(ripple, /radial-gradient/);
+});
+check("icon button classes use min size + auto", () => {
+  for (const cls of ["panel-close","menu-btn","composer-btn","settings-back"]) {
+    const m = styles.match(new RegExp("\\."+cls+" \\{[^}]*\\}"));
+    assert.ok(m && /min-width:/.test(m[0]) && /width: auto/.test(m[0]), cls+" still fixed size");
+  }
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
