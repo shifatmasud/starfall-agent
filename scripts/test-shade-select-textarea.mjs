@@ -31,7 +31,7 @@ for (const s of ["touchMovedRef", "TOUCH_SLOP", "scrollIntoView", "aria-haspopup
   ok(select.includes(s), `Select behavior fix missing: ${s}`);
 ok(!select.includes("onTouchEnd={() => {\n        const targetIdx = hoveredIdx"),
   "Select still selects on any touch end (scroll-to-browse picks an option)");
-ok(select.includes("theme.height['Height.M']"), "Select option/trigger touch height missing");
+ok(select.includes("theme.space['Space.5XL']"), "Select option/trigger touch height missing");
 ok(!select.includes("duration: 0.3"), "Select hardcoded hover duration returned (reuse Shade Time token)");
 ok(!select.includes("stiffness: 500, damping: 38"), "Select fast hover spring returned (must be shared 300ms transition)");
 

@@ -1,7 +1,7 @@
 // Shade-DS SegmentedTab + monochrome Toggle guard (Shifat approved 2026-12-22).
 // Exact upstream code/dependencies; only adaptations: theme-shim + soundService
 // paths, getBorder1px instead of plain CSS border (standing rule), unique
-// layoutId per group, 44px touch height, aria/keyboard, monochrome Toggle
+// layoutId per group, 48px touch height, aria/keyboard, monochrome Toggle
 // active token (Base.Content[1], never purple Active).
 import { existsSync, readFileSync } from "node:fs";
 const read = (p) => (existsSync(p) ? readFileSync(p, "utf8") : "");
@@ -24,7 +24,7 @@ for (const s of ["layoutId", "stiffness: 400", "damping: 30", "playSound('tick')
 ok(seg.includes("getBorder1px"), "SegmentedTab must use getBorder1px");
 ok(!/border:\s*`1px solid/.test(seg), "SegmentedTab plain CSS border remains");
 ok(seg.includes("aria-pressed"), "SegmentedTab aria-pressed missing");
-ok(seg.includes("theme.height['Height.M']"), "SegmentedTab 44px Height.M missing");
+ok(seg.includes("theme.space['Space.5XL']"), "SegmentedTab 48px Space.5XL missing");
 
 // Exact upstream Toggle markers, monochrome only.
 for (const s of ["useMotionValue(isOn ? 16 : 0)", "stiffness: 220, damping: 22",
