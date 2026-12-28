@@ -500,16 +500,23 @@ button[data-success] svg { flex: none; display: block; }
 }
 /* Rail group headings = Recents label style (shared selector above),
    same taxonomy as Settings; space + muted type group, no lines.
-   Same 24/24/52 optical ladder as Settings (Shifat 2026-12-24,
-   sidebar was forgotten): label -> first item text M + row inset
-   M = 24, item -> item text inset M + M = 24 (no flex gap, the
-   44px row already carries the rhythm), item -> next label text
-   inset M + 3XL = 52. Setup->AI key now equals AI key->Account. */
+   Gestalt tight proximity (Shifat 2026-12-29): the old 3XL/M
+   margins floated each label between groups (label->item text
+   26px ≈ item->item 28px, item->next label 54px), so proximity
+   grouping read weak and loose. Now L above / XS below, space
+   tokens only: label->first item text XS + row text inset
+   (48px row, 20px line = 14) = 18, item->item text 28 (no flex
+   gap, the 48px touch row carries the rhythm), item->next label
+   text inset 14 + L = 30. Within-group label binds tightest;
+   between-group break stays the largest gap. */
 .rail-nav-label {
-  margin-top: var(--shade-space-3xl);
-  margin-bottom: var(--shade-space-m);
+  margin-top: var(--shade-space-l);
+  margin-bottom: var(--shade-space-xs);
 }
-.rail-nav-label:first-child {
+/* first-of-type, not first-child: the shared hover StateLayer span
+   mounts as first child on first hover, which used to strip this
+   margin-0 and jump the whole nav down by the label margin. */
+.rail-nav-label:first-of-type {
   margin-top: 0;
 }
 .rail-item {
