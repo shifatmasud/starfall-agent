@@ -1189,7 +1189,7 @@ button[data-success] svg { flex: none; display: block; }
   padding: var(--shade-space-s);
   background: var(--shade-base-surface-2);
   border: none;
-  border-radius: var(--shade-radius-xl);
+  border-radius: var(--shade-radius-full); /* design-lint-ignore: chat prompt pill exception (Shifat 2026-12-29) */
   overflow: visible;
   transition: box-shadow var(--shade-time-subtle-2) ease, background var(--shade-time-subtle-2) ease;
 }
