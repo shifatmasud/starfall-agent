@@ -36,6 +36,7 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
     marginBottom: theme.space['Space.S'],
     borderRadius: theme.radius['Radius.M'],
     width: '100%',
+    position: 'relative',
   };
 
   const headerStyle: React.CSSProperties = {
@@ -48,6 +49,9 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
     backgroundColor: 'transparent',
     position: 'relative',
     borderRadius: theme.radius['Radius.M'],
+    // >=48px touch target: Space.5XL is exactly 48 (Shade-DS source).
+    minHeight: theme.space['Space.5XL'],
+    boxSizing: 'border-box',
   };
 
   const titleStyle: React.CSSProperties = {
@@ -64,13 +68,23 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
   };
 
   return (
-    <div style={containerStyle}>
-      {/* Shared hover pill StateLayer (Connector/Settings): the one
-          HoverLayerGroup layer moves onto this header; no per-row
-          layer, no background/color fade. */}
+    <motion.div layout="position" data-hover-row data-hover-card style={containerStyle}>
+      {/* Expandable card: the ONE shared HoverLayerGroup StateLayer
+          covers this whole card (header + expanded body), clipped
+          to the card radius — never just the button/header row.
+          Morph = height + layout position, zero fade. */}
       <div
-        data-hover-row
+        role="button"
+        tabIndex={0}
+        aria-expanded={isOpen}
         style={headerStyle}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            playSound('tick');
+            setIsOpen(!isOpen);
+          }
+        }}
         onClick={() => {
           playSound('tick');
           setIsOpen(!isOpen);
@@ -108,13 +122,13 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
             onAnimationComplete={() => setSettled(true)}
             style={{ overflow: settled ? 'visible' : 'hidden' }}
           >
-            <div style={contentWrapperStyle}>
+            <motion.div layout="position" style={contentWrapperStyle}>
               {children}
-            </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </motion.div>
   );
 };
 

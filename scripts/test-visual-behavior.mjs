@@ -347,6 +347,34 @@ check("connector + settings rows share the one hover pill StateLayer", () => {
   assert.match(hoverRows, /closest\?\.\('button, a, input, select, textarea/, "pill must shrink on non-row controls");
   assert.match(hoverRows, /onFocusCapture: handleFocus/, "pill must follow keyboard focus");
 });
+check("expandable cards: full-area StateLayer clipped to card, not button row", () => {
+  // Connector item + disclosure sections are the hover targets;
+  // their trigger buttons are not (SL must cover header + body).
+  assert.match(app, /data-hover-row data-hover-card className="settings-row-item settings-expandable-card"/,
+    "connector card is not the full-area hover target");
+  assert.equal((app.match(/data-hover-card className="settings-card settings-disclosure/g) ?? []).length, 2,
+    "both disclosure cards must be full-area hover targets");
+  assert.ok(!app.includes('data-hover-row className="settings-disclosure-trigger"'),
+    "disclosure trigger button row is still the hover target");
+  // Same Accordion component: container card, >=48 header, aria state.
+  assert.match(accordion, /data-hover-row data-hover-card/,
+    "Accordion container is not the full-area hover card");
+  assert.match(accordion, /minHeight: theme\.space\['Space\.5XL'\]/,
+    "Accordion header below 48px (Space.5XL)");
+  assert.match(accordion, /aria-expanded=\{isOpen\}/, "Accordion missing aria-expanded");
+  assert.ok(!/transition:.*(background|color)/.test(accordion),
+    "Accordion fade transition returned (zero fade)");
+  // Morph: shared layer re-measures the card as it expands/collapses
+  // (ResizeObserver), children morph via layout position, height-only
+  // body, no opacity animation anywhere in the layer.
+  assert.match(hoverRows, /ResizeObserver/, "shared StateLayer does not follow card resize morph");
+  assert.match(primitives, /<motion\.div layout="position" className=\{className\}>/,
+    "accordion body children do not morph with the card");
+  assert.match(settings, /\.settings-expandable-card \{[^}]*border-radius: var\(--shade-radius-l\)/s,
+    "expandable card radius (StateLayer clip) missing");
+  assert.match(settings, /\.settings-disclosure \{[^}]*margin-inline: calc\(-1 \* var\(--shade-space-m\)\)/s,
+    "disclosure card must carry the negative margin so SL covers trigger padding");
+});
 check("one preloader only: metallic 3D logo, no second AuthGate loader", () => {
   const gate = read("src/components/AuthGate.tsx");
   const index = read("index.html");

@@ -4958,10 +4958,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                       ? "is-error"
                       : "";
                 return (
-                  <li className="settings-row-item" key={server.id}>
+                  <motion.li layout="position" data-hover-row data-hover-card className="settings-row-item settings-expandable-card" key={server.id}>
                     <RowButton
                       type="button"
-                      data-hover-row className="settings-row-btn"
+                      className="settings-row-btn"
                       aria-expanded={isExpanded}
                       onClick={() => setExpandedServerId((cur) => (cur === server.id ? null : server.id))}
                     >
@@ -5214,7 +5214,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           </MoreDisclosure>
                         )}
                     </AccordionBody>
-                  </li>
+                  </motion.li>
                 );
               };
 
@@ -5269,10 +5269,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           {!github?.owner && github?.deployOwn ? connectVercelButton : null}
                         </motion.section>
 
-                        <motion.section layout="position" className="settings-card settings-disclosure" data-layout="position">
+                        <motion.section layout="position" data-hover-row data-hover-card className="settings-card settings-disclosure settings-expandable-card" data-layout="position">
                           <RowButton
                             type="button"
-                            data-hover-row className="settings-disclosure-trigger"
+                            className="settings-disclosure-trigger"
                             aria-expanded={moreConnectorsOpen}
                             onClick={() => setMoreConnectorsOpen((prev) => !prev)}
                           >
@@ -5390,10 +5390,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                       <h2 id="memory-heading" className="sr-only">Memory</h2>
                       <div className="settings-detail-stack">
                                                 {!memory ? <p className="hint">Loading memory…</p> : (
-                          <><motion.section layout="position" className="settings-card settings-disclosure" data-layout="position">
+                          <><motion.section layout="position" data-hover-row data-hover-card className="settings-card settings-disclosure settings-expandable-card" data-layout="position">
                               <RowButton
                                 type="button"
-                                data-hover-row className="settings-disclosure-trigger"
+                                className="settings-disclosure-trigger"
                                 aria-expanded={addMemoryOpen}
                                 onClick={() => setAddMemoryOpen((prev) => !prev)}
                               >

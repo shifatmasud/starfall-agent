@@ -53,9 +53,11 @@ export function AccordionBody({ open, className = "settings-disclosure-body", ch
           onAnimationComplete={() => setSettled(true)}
           style={{ overflow: settled ? "visible" : "hidden" }}
         >
-          <div className={className}>
+          {/* Children morph with the card: layout position propagates
+              through nested layers, no nested jumpcuts, zero fade. */}
+          <motion.div layout="position" className={className}>
             {children}
-          </div>
+          </motion.div>
         </motion.div>
       )}
     </AnimatePresence>

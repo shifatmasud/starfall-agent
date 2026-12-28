@@ -230,16 +230,26 @@
   gap: var(--shade-space-s);
 }
 
+/* Expandable card (2026-12-29): the shared StateLayer covers the
+   FULL card — trigger + expanded body — clipped to the card radius,
+   never just the button row. The card itself carries the negative
+   inline margin (text stays on the page edge, hover surface breathes
+   evenly); trigger/body insets bring content back to the edge. */
+.settings-expandable-card {
+  position: relative;
+  border-radius: var(--shade-radius-l);
+}
+
 .settings-disclosure {
   padding: 0;
   gap: 0;
+  margin-inline: calc(-1 * var(--shade-space-m));
+  border-radius: var(--shade-radius-xl);
 }
 
 .settings-disclosure-trigger {
-  /* Same inset as row buttons; negative margin keeps text on page edge
-     while hover surface breathes evenly on both sides. */
-  width: calc(100% + var(--shade-space-m) * 2);
-  margin-inline: calc(-1 * var(--shade-space-m));
+  width: 100%;
+  margin-inline: 0;
   padding: var(--shade-space-m);
   align-items: flex-start;
 }
@@ -249,9 +259,9 @@
 }
 
 .settings-disclosure-body {
-  /* Trigger inset M + XS = L to first control; no double-counted
-     void after the disclosure header (was M + M). */
-  padding: var(--shade-space-xs) 0 0;
+  /* Inline M cancels the card's negative margin: body content stays
+     on the page edge while the StateLayer covers the full card. */
+  padding: var(--shade-space-xs) var(--shade-space-m) 0;
   border: none;
   display: flex;
   flex-direction: column;
