@@ -70,11 +70,20 @@ export function useMorphItemProps() {
  * a static negative margin plus an equal spacer inside the height
  * clip gives the same open/closed geometry as animating the margin,
  * with height the only animated property (design-lint morph-layout).
+ * `fill` is for a panel inside a flex-fill region (the rail chat
+ * list): every wrapper layer carries flex:1 + min-height:0 as a
+ * column, so the region keeps shrinking/scrolling when a sibling
+ * (search bar) morphs open instead of the height:auto wrappers
+ * pinning the content at full height and spilling it over the nav
+ * below (search-open overlap RCA 2026-12-29). The region size then
+ * morphs with the sibling every frame; swap content morphs via its
+ * own enter/exit, zero fade.
  */
-function HeightMorph({ className, collapseGap, role, children }: {
+function HeightMorph({ className, collapseGap, role, fill, children }: {
   className?: string;
   role?: string;
   collapseGap?: number;
+  fill?: boolean;
   children: ReactNode;
 }) {
   const reduced = isReducedMotion();
@@ -83,19 +92,22 @@ function HeightMorph({ className, collapseGap, role, children }: {
   // (Memory Save clip RCA 2026-12-22).
   const [settled, setSettled] = useState(false);
   const gap = collapseGap ?? 0;
+  const fillStyle = fill
+    ? { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" } as const
+    : undefined;
   return (
-    <motion.div layout={!reduced} style={{ marginBottom: -gap }}>
+    <motion.div layout={!reduced} style={{ marginBottom: -gap, ...fillStyle }}>
       <motion.div
         initial={reduced ? false : { height: 0 }}
         animate={{ height: "auto", transition: accordionOpenTransition }}
         exit={{ height: 0, transition: accordionCloseTransition }}
         transition={reduced ? { duration: 0 } : undefined}
         onAnimationComplete={() => setSettled(true)}
-        style={{ overflow: settled ? "visible" : "hidden" }}
+        style={{ overflow: settled ? "visible" : "hidden", ...fillStyle }}
       >
         {/* Children morph with the card: layout position propagates
             through nested layers, no nested jumpcuts, zero fade. */}
-        <motion.div layout="position" className={className} role={role}>
+        <motion.div layout="position" className={className} role={role} style={fillStyle}>
           {children}
         </motion.div>
         {gap > 0 && <div aria-hidden="true" style={{ height: gap }} />}
@@ -158,15 +170,18 @@ export function MorphPresence({ open, className, collapseGap, role, children }: 
  * so the card/page/siblings morph through the size change with no
  * overlap and no fade. First mount is instant (initial={false}).
  */
-export function MorphSwap({ activeKey, className, collapseGap, children }: {
+export function MorphSwap({ activeKey, className, collapseGap, fill, children }: {
   activeKey: string;
   className?: string;
   collapseGap?: number;
+  /** Panel fills a flex region (see HeightMorph): wrappers shrink
+   *  with siblings instead of pinning content height. */
+  fill?: boolean;
   children: ReactNode;
 }) {
   return (
     <AnimatePresence initial={false} mode="wait">
-      <HeightMorph key={activeKey} className={className} collapseGap={collapseGap}>
+      <HeightMorph key={activeKey} className={className} collapseGap={collapseGap} fill={fill}>
         {children}
       </HeightMorph>
     </AnimatePresence>

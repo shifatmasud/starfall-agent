@@ -4405,15 +4405,15 @@ export default function App() {
               </AnimatePresence>
             </label>
           </MorphPresence>
-          <MorphSwap activeKey={visibleChatSessions.length === 0 ? "empty" : "list"}>
+          <MorphSwap fill activeKey={visibleChatSessions.length === 0 ? "empty" : "list"}>
           {visibleChatSessions.length === 0 ? (
-            <motion.p layout="position" className="rail-chats-empty">
+            <motion.p {...morph} className="rail-chats-empty">
               {chatSearch ? "No chats found. Try a different search." : github?.user
                 ? "Past chats will appear here."
                 : "Past chats stay on this device. Sign in to sync them."}
             </motion.p>
           ) : (
-            <HoverPillRows className="rail-chat-list" role="list" aria-label="Past chats" pillRadius={`${shadeTokens.Radius.Full}px`}>
+            <HoverPillRows initial={morph.initial} animate={morph.animate} exit={morph.exit} className="rail-chat-list" role="list" aria-label="Past chats" pillRadius={`${shadeTokens.Radius.Full}px`}>
               <AnimatePresence initial={false} mode="popLayout">
               {visibleChatSessions.map((chat) => {
                 const isActive = chat.id === activeChatId && route.page === "main";

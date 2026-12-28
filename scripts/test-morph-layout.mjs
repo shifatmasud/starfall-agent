@@ -43,7 +43,7 @@ check("no hand-rolled FLIP remains; native propagation only", () => {
 
 check("accordion expand morphs ancestors/siblings (nested propagation)", () => {
   assert.match(accordion, /<motion\.div layout data-hover-row data-hover-card style=\{containerStyle\}>/, "accordion container must carry layout + full-area card hover");
-  assert.match(primitives, /<motion\.div layout=\{!reduced\} style=\{\{ marginBottom: -gap \}\}>/, "accordion body outer must carry layout (static gap margin, height-only morph)");
+  assert.match(primitives, /<motion\.div layout=\{!reduced\} style=\{\{ marginBottom: -gap, \.\.\.fillStyle \}\}>/, "accordion body outer must carry layout (static gap margin, height-only morph)");
   assert.match(app, /<AccordionBody open=\{isExpanded\}/, "connector accordion body kept");
   assert.match(app, /<AccordionBody open=\{moreConnectorsOpen\} collapseGap=/, "custom connectors gap-compensated");
 });

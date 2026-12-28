@@ -368,8 +368,17 @@ check("expandable cards: full-area StateLayer clipped to card, not button row", 
   // (ResizeObserver), children morph via layout position, height-only
   // body, no opacity animation anywhere in the layer.
   assert.match(hoverRows, /ResizeObserver/, "shared StateLayer does not follow card resize morph");
-  assert.match(primitives, /<motion\.div layout="position" className=\{className\} role=\{role\}>/,
+  assert.match(primitives, /<motion\.div layout="position" className=\{className\} role=\{role\} style=\{fillStyle\}>/,
     "accordion body children do not morph with the card");
+  // Rail chat list sits in a flex-fill region: MorphSwap fill must
+  // carry flex:1 + min-height:0 through every HeightMorph wrapper
+  // layer, or the height:auto wrappers pin the list at content
+  // height and it spills over the nav when search morphs open
+  // (search-open overlap RCA 2026-12-29).
+  assert.match(primitives, /fillStyle = fill[\s\S]*?flex: 1, minHeight: 0/,
+    "MorphSwap fill chain lost flex:1/min-height:0");
+  assert.match(read("src/App.tsx"), /<MorphSwap fill activeKey=\{visibleChatSessions\.length === 0/,
+    "rail chat list MorphSwap lost fill (search-open overlap returns)");
   assert.match(settings, /\.settings-expandable-card \{[^}]*border-radius: var\(--shade-radius-l\)/s,
     "expandable card radius (StateLayer clip) missing");
   assert.match(settings, /\.settings-disclosure \{[^}]*margin-inline: calc\(-1 \* var\(--shade-space-m\)\)/s,
@@ -443,7 +452,7 @@ check("icon button classes use min size + auto", () => {
 // Verified live in headless real UI 2026-12-29: 1 layer, 0 remounts,
 // inner scale stayed 1 across rows, translateY glided 48->192.
 check("chat list hover = shared pill glide, one free layer, no retrigger", () => {
-  assert.match(app, /<HoverPillRows className="rail-chat-list"[^>]*pillRadius=\{`\$\{shadeTokens\.Radius\.Full\}px`\}/,
+  assert.match(app, /<HoverPillRows [^>]*className="rail-chat-list"[^>]*pillRadius=\{`\$\{shadeTokens\.Radius\.Full\}px`\}/,
     "chat list must use shared HoverPillRows with Radius.Full pill");
   assert.match(app, /data-hover-row className=\{`rail-chat-row/,
     "chat rows must be data-hover-row targets of the shared pill");
