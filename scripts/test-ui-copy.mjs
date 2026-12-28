@@ -87,9 +87,9 @@ console.log("test-avatar: ok");
 // Inter cap = 0.7275em; visible star = 1.5 x cap = 1.091em; SVG path is
 // inset 8% each side (visible = 0.84 x box), so box = 1.3em.
 assert.match(css,/\.logo \{[^}]*font-size: var\(--shade-label-l-size\)/,"logo em base = Label.L");
-assert.match(css,/\.brand-name \{[^}]*font-size: var\(--shade-label-l-size\)/,"logo text size = Label.L");
-assert.match(css,/\.brand-name \{[^}]*line-height: var\(--shade-label-l-lh\)/,"logo text line-height = Label.L");
-assert.match(css,/\.brand-name \{[^}]*font-weight: var\(--shade-label-l-weight\)/,"logo text weight = Label.L");
+assert.match(css,/\.brand-name \{[^}]*font-size: var\(--shade-title-m-size\)/,"logo text size = Title.M");
+assert.match(css,/\.brand-name \{[^}]*line-height: var\(--shade-title-m-lh\)/,"logo text line-height = Title.M");
+assert.match(css,/\.brand-name \{[^}]*font-weight: var\(--shade-title-m-weight\)/,"logo text weight = Title.M");
 assert.match(css,/\.brand-name \{[^}]*letter-spacing: var\(--shade-label-l-ls\)/,"logo text letter-spacing = Label.L");
 assert.match(css,/\.brand-star \{[^}]*width: 1\.3em/,"logo 1.5 vs text 1 (cap-trimmed)");
 assert.match(css,/\.brand-name \{[^}]*text-box-trim: trim-both/,"text box trimmed");
