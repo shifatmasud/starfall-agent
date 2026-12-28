@@ -19,7 +19,7 @@ for (const s of ["layoutId", "stiffness: 400", "damping: 30", "playSound('tick')
   "theme.Color.Base.Surface[2]", "theme.Color.Base.Surface[1]",
   "theme.Type.Readable.Label.S", "theme.space['Space.2XS']",
   "calc(${theme.radius['Radius.M']} - ${theme.space['Space.2XS']})",
-  "opacity: isActive ? 1 : 0.7"])
+  "color: isActive ? theme.Color.Base.Content[1] : theme.Color.Base.Content[2]"])
   ok(seg.includes(s), `SegmentedTab exact marker missing: ${s}`);
 ok(seg.includes("getBorder1px"), "SegmentedTab must use getBorder1px");
 ok(!/border:\s*`1px solid/.test(seg), "SegmentedTab plain CSS border remains");

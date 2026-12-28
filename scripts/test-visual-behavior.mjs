@@ -224,7 +224,12 @@ check("every hover = one free StateLayer layer, smooth move, grow/shrink, no ret
   assert.match(hover, /Math\.hypot\(rect\.width, rect\.height\) \* 2/, "circle diameter must match Button StateLayer");
   assert.match(hover, /borderRadius: '50%'/, "grow layer must be the Button circle");
   assert.ok(!/ease: \[/.test(hover), "hover re-declares ease instead of reusing shared transition");
-  assert.equal((select.match(/opacity: hoveredIdx/g) || []).length, 1, "select list hover fades (only grid floating label may)");
+  assert.equal((select.match(/opacity: hoveredIdx/g) || []).length, 0, "select hover/floating label fades (zero opacity animation)");
+  assert.ok(!/(initial|animate|exit)=\{\{[^}]*\b(opacity|filter)\s*:/.test(select), "Select animates opacity/blur, scale only");
+  const copyIcon = read("src/components/core/AnimatedCopyIcon.tsx");
+  assert.ok(!/(initial|animate|exit)=\{\{[^}]*\b(opacity|filter)\s*:/.test(copyIcon), "AnimatedCopyIcon animates opacity/blur, scale only");
+  const consent = read("src/components/McpConsent.tsx");
+  assert.ok(!/opacity:/.test(consent), "McpConsent fades (zero opacity animation)");
   assert.equal((select.match(/scale: hoveredIdx === -1 \? 0 : 1/g) || []).length, 2, "select hover must scale only");
   assert.match(select, /Math\.hypot/, "select circle grow missing");
   assert.ok(!/onMouseEnter=\{\(e\) => handleItemHover/.test(select), "duplicate enter retriggers pill");

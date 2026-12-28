@@ -65,8 +65,8 @@ export function McpConsent() {
   return (
     <MotionConfig transition={gentleSpring}>
       <main className="auth-gate">
-        <motion.section className="auth-gate-card" initial={{ opacity: 0, scale: 0.98 }}
-          animate={{ opacity: 1, scale: 1 }} transition={appearTransition}
+        <motion.section className="auth-gate-card" initial={{ scale: 0.98 }}
+          animate={{ scale: 1 }} transition={appearTransition}
           aria-labelledby="mcp-consent-title">
           <svg className="auth-gate-star" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
             <path d="M50 8 L60 40 L92 50 L60 60 L50 92 L40 60 L8 50 L40 40 Z" />

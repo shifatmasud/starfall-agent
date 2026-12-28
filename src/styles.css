@@ -375,6 +375,7 @@ button[data-success] svg { flex: none; display: block; }
   margin-top: 0;
 }
 .rail-chat-row {
+  position: relative;
   display: flex;
   align-items: center;
   border-radius: var(--shade-radius-full);
@@ -405,7 +406,13 @@ button[data-success] svg { flex: none; display: block; }
   text-overflow: ellipsis;
   cursor: pointer;
 }
+/* Overlay, not in-flow: an in-flow 48px delete (invisible until hover)
+   stole title width and ellipsised every chat to a few characters. */
 .rail-chat-delete {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
   flex: none;
   width: auto;
   height: auto;
@@ -422,8 +429,11 @@ button[data-success] svg { flex: none; display: block; }
 }
 .rail-chat-row:hover .rail-chat-delete,
 .rail-chat-row:focus-within .rail-chat-delete { opacity: 1; }
+.rail-chat-row:hover .rail-chat-date,
+.rail-chat-row:focus-within .rail-chat-date { visibility: hidden; }
 @media (hover: none) {
   .rail-chat-delete { opacity: 1; }
+  .rail-chat-date { visibility: hidden; }
 }
 .rail-chat-confirm {
   display: flex;

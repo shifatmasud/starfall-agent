@@ -18,7 +18,7 @@ for (const s of ["createPortal", "data-select-overlay", "select-hover-pill-list"
   "stateLayerMoveTransition", "stateLayerGrowTransition", "stateLayerShrinkTransition",
   "pillRect.top + 2", "pillRect.left + 4",
   "Math.max(0, pillRect.width - 8)", "Math.max(0, pillRect.height - 4)",
-  "filter: 'blur(4px)'", "playSound('chime')", "playSound('tick')",
+  "initial={{ scale: 0.9 }}", // scale-only, zero opacity/blur (2026-12-29) "playSound('chime')", "playSound('tick')",
   "theme.border.getBorder1px(isOpen ? theme.Color.Base.Content[1] : theme.Color.Base.Surface[3])",
   "rotate: isOpen ? 180 : 0"])
   ok(select.includes(s), `Select exact marker missing: ${s}`);

@@ -90,7 +90,7 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
           animate={{ 
             rotate: isOpen ? 45 : 0,
             scale: isHovered ? 1.1 : 1,
-            color: isOpen ? theme.Color.Base.Content[1] : theme.Color.Base.Content[3]
+            color: isOpen ? theme.Color.Base.Content[1] : theme.Color.Base.Content[2]
           }}
           transition={{ duration: parseInt(isOpen ? theme.time['Time.3x'] : theme.time['Time.2x']) / 1000, ease: isOpen ? easeOutBack : easeInBack }}
         >

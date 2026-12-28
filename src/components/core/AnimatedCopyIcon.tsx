@@ -4,7 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * STARFALL ADAPTATION NOTE (exact code + dependencies, 2026-12-22):
- * import path only; geometry/motion/blur spring unchanged.
+ * import path only. Zero opacity/blur animation (2026-12-29):
+ * copy/check swap is scale-only, fully opaque throughout.
  */
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -30,9 +31,9 @@ export const AnimatedCopyIcon: React.FC<AnimatedCopyIconProps> = ({ isCopied }) 
         {isCopied ? (
           <motion.div
             key="check"
-            initial={{ opacity: 0, scale: 0.5, filter: 'blur(4px)' }}
-            animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
-            exit={{ opacity: 0, scale: 0.5, filter: 'blur(4px)' }}
+            initial={{ scale: 0.5 }}
+            animate={{ scale: 1 }}
+            exit={{ scale: 0.5 }}
             transition={{ type: 'spring', stiffness: 500, damping: 30 }}
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
           >
@@ -45,9 +46,9 @@ export const AnimatedCopyIcon: React.FC<AnimatedCopyIconProps> = ({ isCopied }) 
             viewBox="0 0 256 256"
             style={{ width: 14, height: 14 }}
             fill="currentColor"
-            initial={{ opacity: 0, scale: 0.5, filter: 'blur(4px)' }}
-            animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
-            exit={{ opacity: 0, scale: 0.5, filter: 'blur(4px)' }}
+            initial={{ scale: 0.5 }}
+            animate={{ scale: 1 }}
+            exit={{ scale: 0.5 }}
             transition={{ type: 'spring', stiffness: 500, damping: 30 }}
             aria-hidden="true"
           >
