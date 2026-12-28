@@ -16,7 +16,7 @@ const css = read("src/styles.css") + read("src/styles.settings.css");
 
 // Exact upstream SegmentedTab markers.
 for (const s of ["layoutId", "stiffness: 400", "damping: 30", "playSound('tick')",
-  "theme.Color.Base.Surface[2]", "theme.Color.Base.Surface[1]",
+  "theme.Color.Base.Surface[3]", "theme.Color.Base.Surface[1]", // track Surface3 vs card Surface2 figure-ground
   "theme.Type.Readable.Label.S", "theme.space['Space.2XS']",
   "calc(${theme.radius['Radius.M']} - ${theme.space['Space.2XS']})",
   "color: isActive ? theme.Color.Base.Content[1] : theme.Color.Base.Content[2]"])

@@ -50,7 +50,7 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
       display: 'flex',
       width: '100%',
       padding: theme.space['Space.2XS'],
-      backgroundColor: theme.Color.Base.Surface[2],
+      backgroundColor: theme.Color.Base.Surface[3], // figure-ground: card is Surface[2], track must differ (2026-12-29); active stays Surface[1]
       borderRadius: theme.radius['Radius.M'],
       ...theme.border.getBorder1px(theme.Color.Base.Surface[3]),
       position: 'relative',

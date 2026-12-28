@@ -14,7 +14,7 @@
     {
       "rule": "reuse",
       "path": "src/App.tsx",
-      "reason": "Only sanctioned raw fields remain: rail search input (.rail-search pill), hidden file picker (type=file, display:none), composer textarea (auto-grow, file paste/drop), and tool permission checkboxes. All settings text/password/relay/memory-edit fields use ShadeInput variant=row."
+      "reason": "Only sanctioned raw fields remain: rail search input (.rail-search Radius.L field), hidden file picker (type=file, display:none), composer textarea (auto-grow, file paste/drop), and tool permission checkboxes. All settings text/password/relay/memory-edit fields use ShadeInput variant=row."
     },
     {
       "rule": "reuse",

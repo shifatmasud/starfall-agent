@@ -68,7 +68,7 @@ html {
       calc(50% + var(--shade-space-4xl)),
     transparent calc(50% + var(--shade-space-4xl)) 100%
   );
-  border-radius: var(--shade-radius-full);
+  border-radius: var(--shade-radius-s);
 }
 *::-webkit-scrollbar-thumb:hover {
   --scrollbar-thumb-current: var(--shade-scrollbar-thumb-hover);
@@ -118,7 +118,8 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
   outline-offset: var(--shade-outline-offset);
 }
 
-/* Skip link: hidden until keyboard focus, then a quiet pill. */
+/* Skip link: hidden until keyboard focus, then a quiet Radius.L chip
+   (pill shape is buttons only, Shifat 2026-12-29). */
 .skip-link {
   position: fixed;
   top: var(--shade-space-m);
@@ -129,7 +130,7 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
   align-items: center;
   min-height: var(--shade-space-5xl);
   padding: var(--shade-space-s) var(--shade-space-m);
-  border-radius: var(--shade-radius-full);
+  border-radius: var(--shade-radius-l);
   background: var(--shade-base-surface-1);
   color: var(--shade-base-content-1);
   box-shadow: var(--shade-border-1px-content3);
@@ -327,7 +328,7 @@ button[data-success] svg { flex: none; display: block; }
 .rail-chat-actions { display:inline-flex; align-items:center; gap:0; }
 .rail-chat-actions .rail-icon-btn + .rail-icon-btn { margin-left:calc(-1 * var(--shade-space-m)); }
 .rail-icon-btn { flex:none; width:auto; height:auto; min-width:var(--shade-space-5xl); min-height:var(--shade-space-5xl); }
-.rail-search-clear { flex:none; width:auto; height:auto; min-width:var(--shade-space-5xl); min-height:var(--shade-space-5xl); border:none; border-radius:var(--shade-radius-full); background:transparent; color:var(--shade-base-content-1); cursor:pointer; }
+.rail-search-clear { flex:none; width:auto; height:auto; min-width:var(--shade-space-5xl); min-height:var(--shade-space-5xl); border:none; border-radius:50%; background:transparent; color:var(--shade-base-content-1); cursor:pointer; }
 .rail-chat-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .rail-chat-date { flex:none; font-size:var(--shade-label-s-size); line-height:var(--shade-label-s-lh); font-weight:var(--shade-label-s-weight); letter-spacing:var(--shade-label-s-ls); color:var(--shade-base-content-2); }
 .rail-chat-row.is-active .rail-chat-open { font-weight:var(--shade-title-s-weight); }
@@ -345,7 +346,7 @@ button[data-success] svg { flex: none; display: block; }
   gap: var(--shade-space-s);
   min-height: var(--shade-space-5xl);
   padding: 0 var(--shade-space-s) 0 var(--shade-space-xl);
-  border-radius: var(--shade-radius-full);
+  border-radius: var(--shade-radius-full); /* design-lint-ignore: search pill exception (Shifat 2026-12-29) */
   background: var(--shade-base-surface-2);
   color: var(--shade-base-content-1);
 }
@@ -413,7 +414,7 @@ button[data-success] svg { flex: none; display: block; }
   position: relative;
   display: flex;
   align-items: center;
-  border-radius: var(--shade-radius-full);
+  border-radius: var(--shade-radius-l);
   color: var(--shade-base-content-1);
 }
 
@@ -456,7 +457,7 @@ button[data-success] svg { flex: none; display: block; }
   display: inline-grid;
   place-items: center;
   border: none;
-  border-radius: var(--shade-radius-full);
+  border-radius: 50%;
   background: transparent;
   color: var(--shade-base-content-muted);
   cursor: pointer;
@@ -613,7 +614,7 @@ button[data-success] svg { flex: none; display: block; }
   z-index: 1;
   width: var(--shade-label-l-lh);
   height: var(--shade-label-l-lh);
-  border-radius: var(--shade-radius-full);
+  border-radius: 50%;
   flex: none;
   overflow: hidden;
   display: inline-grid;
@@ -1188,7 +1189,7 @@ button[data-success] svg { flex: none; display: block; }
   padding: var(--shade-space-s);
   background: var(--shade-base-surface-2);
   border: none;
-  border-radius: var(--shade-radius-full);
+  border-radius: var(--shade-radius-xl);
   overflow: visible;
   transition: box-shadow var(--shade-time-subtle-2) ease, background var(--shade-time-subtle-2) ease;
 }
@@ -1368,7 +1369,7 @@ button[data-success] svg { flex: none; display: block; }
   content: "";
   position: absolute;
   z-index: -1;
-  border-radius: var(--shade-radius-full);
+  border-radius: 50%;
   background: conic-gradient(from 0deg, var(--mwb-gemini-stops));
   pointer-events: none;
   animation: mwb-glow-spin calc(var(--shade-time-4x) * 20) linear infinite;
@@ -1393,7 +1394,7 @@ button[data-success] svg { flex: none; display: block; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--shade-radius-full);
+  border-radius: 50%;
 }
 @supports (background: conic-gradient(in oklch, red, blue)) {
   .mwb-scale::before,
@@ -1409,7 +1410,7 @@ button[data-success] svg { flex: none; display: block; }
 .mwb-disc {
   position: absolute;
   inset: 0;
-  border-radius: var(--shade-radius-full);
+  border-radius: 50%;
   background: var(--shade-accent-surface-1);
   pointer-events: none;
 }
@@ -1640,7 +1641,7 @@ button[data-success] svg { flex: none; display: block; }
   position: relative;
   width: var(--shade-height-l);
   height: var(--shade-height-l);
-  border-radius: var(--shade-radius-full);
+  border-radius: 50%;
   flex: none;
   overflow: hidden;
   display: block;
@@ -1916,7 +1917,7 @@ select {
   min-height: var(--shade-space-xl);
   padding: var(--shade-space-xs) 0;
   border: none;
-  border-radius: var(--shade-radius-full);
+  border-radius: var(--shade-radius-m);
   color: var(--shade-base-content-2);
   font-size: var(--shade-label-m-size);
   line-height: var(--shade-label-m-lh);

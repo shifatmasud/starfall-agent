@@ -4425,7 +4425,7 @@ export default function App() {
                 : "Past chats stay on this device. Sign in to sync them."}
             </motion.p>
           ) : (
-            <HoverPillRows initial={morph.initial} animate={morph.animate} exit={morph.exit} className="rail-chat-list" role="list" aria-label="Past chats" pillRadius={`${shadeTokens.Radius.Full}px`}>
+            <HoverPillRows initial={morph.initial} animate={morph.animate} exit={morph.exit} className="rail-chat-list" role="list" aria-label="Past chats" pillRadius={`${shadeTokens.Radius.L}px`}>
               <AnimatePresence initial={false} mode="popLayout">
               {visibleChatSessions.map((chat) => {
                 const isActive = chat.id === activeChatId && route.page === "main";

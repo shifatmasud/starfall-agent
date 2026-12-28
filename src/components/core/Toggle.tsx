@@ -49,13 +49,15 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
     justifyContent: 'flex-end',
     cursor: disabled ? 'not-allowed' : 'pointer',
     flexShrink: 0,
-    borderRadius: theme.radius['Radius.Full'],
+    // Pill shape only buttons (2026-12-29): switch track/hit = Radius.M,
+    // thumb stays a circle. Geometry/springs unchanged.
+    borderRadius: theme.radius['Radius.M'],
   };
 
   const trackStyle: React.CSSProperties = {
     width: '40px',
     height: '24px',
-    borderRadius: theme.radius['Radius.Full'],
+    borderRadius: theme.radius['Radius.M'],
     display: 'flex',
     alignItems: 'center',
     padding: '4px',

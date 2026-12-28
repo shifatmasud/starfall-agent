@@ -447,13 +447,14 @@ check("icon button classes use min size + auto", () => {
 
 // --- Chat list shared pill glide (Shifat 2026-12-29) ---
 // Same shared pill as Settings/Connector: one free HoverPillRows
-// StateLayer glides row to row in the chat list, Radius.Full pill,
+// StateLayer glides row to row in the chat list, Radius.L row shape
+// (pill shape only buttons, 2026-12-29; glide behaviour unchanged),
 // scale-only grow/shrink, never per-row background or retrigger.
 // Verified live in headless real UI 2026-12-29: 1 layer, 0 remounts,
 // inner scale stayed 1 across rows, translateY glided 48->192.
 check("chat list hover = shared pill glide, one free layer, no retrigger", () => {
-  assert.match(app, /<HoverPillRows [^>]*className="rail-chat-list"[^>]*pillRadius=\{`\$\{shadeTokens\.Radius\.Full\}px`\}/,
-    "chat list must use shared HoverPillRows with Radius.Full pill");
+  assert.match(app, /<HoverPillRows [^>]*className="rail-chat-list"[^>]*pillRadius=\{`\$\{shadeTokens\.Radius\.L\}px`\}/,
+    "chat list must use shared HoverPillRows with Radius.L (pill only buttons)");
   assert.match(app, /data-hover-row className=\{`rail-chat-row/,
     "chat rows must be data-hover-row targets of the shared pill");
   assert.ok(!/\.rail-chat-row:hover[^{]*\{[^}]*background/.test(styles),
