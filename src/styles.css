@@ -315,6 +315,7 @@ button[data-success] svg { flex: none; display: block; }
   font-family: var(--shade-font-readable);
   outline: none;
 }
+.rail-search input::-webkit-search-cancel-button { display:none; }
 .rail-search input::placeholder { color: var(--shade-base-content-2); }
 .rail-chats-label, .rail-nav-label {
   margin: var(--shade-space-s) 0 0;
