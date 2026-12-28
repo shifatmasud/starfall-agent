@@ -1,0 +1,37 @@
+{
+  "roots": ["src"],
+  "tokenFiles": ["src/theme.ts", "src/tokens.ts"],
+  "canonicalDirs": ["src/components/core"],
+  "allowlist": [
+    {
+      "rule": "reuse",
+      "path": "src/App.tsx",
+      "reason": "Existing token-styled inputs only: rail search (.rail-search), hidden file picker, settings-input rows (MCP link/key/relay, memory edit) and tool checkboxes. Core Input is a boxed field and would degrade these rows; check-tokens.mjs already sanctions this surface. Migrate only with a Shade row-input component."
+    },
+    {
+      "rule": "reuse",
+      "path": "src/components/McpConsent.tsx",
+      "reason": "Hidden OAuth consent form fields (type=hidden), not visible UI inputs; no Shade component applies."
+    },
+    {
+      "rule": "reuse",
+      "path": "src/components/primitives.tsx",
+      "reason": "RowButton is the one sanctioned raw-button primitive (design-system lint 2026-12-24): full-width rows/disclosure headers reuse it with token classes + shared HoverPillRows StateLayer; check-tokens.mjs fails raw buttons anywhere else outside core."
+    },
+    {
+      "rule": "tokens-border",
+      "path": "src/components/core",
+      "reason": "Canonical Shade-DS exact copies: quoted border:'none' resets (allowed reset form), the theme-shim border token object, and an Input.tsx explanatory comment. No painted plain CSS border; real borders use Theme helpers."
+    },
+    {
+      "rule": "typography-tokens",
+      "path": "src/components/core",
+      "reason": "fontWeight 600 (Accordion) and 500 (Select) inside canonical Shade-DS exact copies; changing them breaks shade-exact parity. Fix upstream in Shade-DS, then re-vendor."
+    },
+    {
+      "rule": "shared-pill-glide",
+      "path": "src/styles.css",
+      "reason": ".rail-item.active:hover sets background:transparent (removes paint so the one shared rail pill glides); it is not a per-row hover background."
+    }
+  ]
+}
