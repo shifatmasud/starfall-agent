@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import { ArrowLeft } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { Brain } from "@phosphor-icons/react/dist/csr/Brain";
 import { CaretDown } from "@phosphor-icons/react/dist/csr/CaretDown";
@@ -12,8 +12,8 @@ import { Link as LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { Plug } from "@phosphor-icons/react/dist/csr/Plug";
 import { UserCircle } from "@phosphor-icons/react/dist/csr/UserCircle";
 import { Button } from "./core/Button";
-import { RowButton } from "./primitives";
-import { gentleSpring } from "../motion";
+import { MorphSwap, RowButton, useMorphItemProps } from "./primitives";
+import { appearTransition, gentleSpring } from "../motion";
 import { McpIcon } from "./McpIcon";
 import { HoverLayerGroup, HoverPillRows } from "./core/HoverPillRows";
 import { shadeTokens } from "../theme";
@@ -72,6 +72,17 @@ const DETAIL_TITLES: Record<SettingsDetailId, string> = {
   install: "Install",
 };
 
+const DETAIL_ICONS: Record<SettingsDetailId, React.ReactNode> = {
+  upsy: <Plug size={22} weight="bold" aria-hidden="true" />,
+  connectors: <Plug size={22} weight="bold" aria-hidden="true" />,
+  mcp: <McpIcon size={22} aria-hidden="true" />,
+  memory: <Brain size={22} weight="bold" aria-hidden="true" />,
+  schedules: <Clock size={22} weight="bold" aria-hidden="true" />,
+  key: <Key size={22} weight="bold" aria-hidden="true" />,
+  account: <UserCircle size={22} weight="bold" aria-hidden="true" />,
+  install: <DownloadSimple size={22} weight="bold" aria-hidden="true" />,
+};
+
 /**
  * ChatGPT-style list-first Settings for Starfall:
  * - Grouped, scannable rows first (one primary action per row, >= 48px touch targets).
@@ -95,6 +106,7 @@ export function SettingsView({
   // animateView for every route change; a second animateView here used to
   // interrupt/skip the first, so drill-in transitions rendered instant.
   const detail = initialDetail;
+  const morph = useMorphItemProps();
   const lastRowIdRef = useRef<SettingsDetailId | null>(initialDetail);
   const rowRefs = useRef<Partial<Record<SettingsDetailId, HTMLButtonElement | null>>>({});
   const headingRef = useRef<HTMLHeadingElement | null>(null);
@@ -217,8 +229,9 @@ export function SettingsView({
 
 
   return (
-    <div className="settings-page settings-list-first" aria-labelledby="settings-title">
-      <div className="settings-header">
+    <LayoutGroup id="settings">
+    <motion.div layout className="settings-page settings-list-first" aria-labelledby="settings-title">
+      <motion.div layout className="settings-header">
         <Button transition={gentleSpring} 
           type="button"
           variant="tertiary"
@@ -230,193 +243,207 @@ export function SettingsView({
         >
           <ArrowLeft size={20} weight="regular" aria-hidden="true" />
         </Button>
-        <h2
+        <motion.h2
+          layout
           id="settings-title"
           ref={headingRef}
           className="settings-title"
           tabIndex={-1}
         >
-          {detail === null && (
-            <GearSix className="settings-title-icon" size={22} weight="bold" aria-hidden="true" />
+          {detail === null ? (
+            <>
+              <GearSix className="settings-title-icon" size={22} weight="bold" aria-hidden="true" />
+              <motion.span layout>Settings</motion.span>
+            </>
+          ) : (
+            <>
+              {/* Shared-element morph: the tapped row's icon + label
+                  glide into the detail header (and back to the list). */}
+              <motion.span layoutId={`settings-icon-${detail}`} className="settings-title-icon" style={{ display: "inline-flex" }}>
+                {DETAIL_ICONS[detail]}
+              </motion.span>
+              <motion.span layoutId={`settings-label-${detail}`}>{DETAIL_TITLES[detail]}</motion.span>
+            </>
           )}
-          <span>{detail === null ? "Settings" : DETAIL_TITLES[detail]}</span>
-        </h2>
-      </div>
+        </motion.h2>
+      </motion.div>
 
       {detail === null ? (
-        <HoverLayerGroup className="settings-groups settings-scroll">
-          <motion.section layout="position" className="settings-group" aria-labelledby="sg-connections">
-            <h3 id="sg-connections" className="settings-group-heading">{SETTINGS_GROUPS[0].label}</h3>
+        <HoverLayerGroup className="settings-groups settings-scroll" initial={{ scale: 0.99, y: shadeTokens.Space.S }} animate={{ scale: 1, y: 0, transition: appearTransition }}>
+          <motion.section layout className="settings-group" aria-labelledby="sg-connections">
+            <motion.h3 layout="position" id="sg-connections" className="settings-group-heading">{SETTINGS_GROUPS[0].label}</motion.h3>
             <HoverPillRows as="ul" scrubBlocksScroll className="settings-row-list">
-              <motion.li layout="position" className="settings-row-item">
+              <motion.li layout className="settings-row-item">
                 <RowButton
                   ref={(el) => { rowRefs.current.connectors = el; }}
                   type="button"
                   data-hover-row className="settings-row-btn"
                   onClick={() => openDetail("connectors")}
                 >
-                  <span className="settings-row-lead">
-                    <span className="settings-row-icon"><Plug size={20} weight="bold" aria-hidden="true" /></span>
-                    <span className="settings-row-text">
-                      <span className="settings-row-label">Connectors</span>
+                  <motion.span layout="position" className="settings-row-lead">
+                    <motion.span layoutId="settings-icon-connectors" className="settings-row-icon"><Plug size={20} weight="bold" aria-hidden="true" /></motion.span>
+                    <motion.span layout="position" className="settings-row-text">
+                      <motion.span layoutId="settings-label-connectors" className="settings-row-label">Connectors</motion.span>
                       <span className="settings-row-helper">Upsy, pods and links.</span>
-                    </span>
-                  </span>
-                  <span className="settings-row-trail">
-                    <span className="settings-row-meta">{summaries.connectors}</span>
+                    </motion.span>
+                  </motion.span>
+                  <motion.span layout="position" className="settings-row-trail">
+                    <motion.span layout="position" className="settings-row-meta">{summaries.connectors}</motion.span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
-                  </span>
+                  </motion.span>
                 </RowButton>
               </motion.li>
-              <motion.li layout="position" className="settings-row-item">
+              <motion.li layout className="settings-row-item">
                 <RowButton
                   ref={(el) => { rowRefs.current.mcp = el; }}
                   type="button"
                   data-hover-row className="settings-row-btn"
                   onClick={() => openDetail("mcp")}
                 >
-                  <span className="settings-row-lead">
-                    <span className="settings-row-icon"><McpIcon size={20} aria-hidden="true" /></span>
-                    <span className="settings-row-text">
-                      <span className="settings-row-label">MCP</span>
+                  <motion.span layout="position" className="settings-row-lead">
+                    <motion.span layoutId="settings-icon-mcp" className="settings-row-icon"><McpIcon size={20} aria-hidden="true" /></motion.span>
+                    <motion.span layout="position" className="settings-row-text">
+                      <motion.span layoutId="settings-label-mcp" className="settings-row-label">MCP</motion.span>
                       <span className="settings-row-helper">Let other agents use Starfall.</span>
-                    </span>
-                  </span>
-                  <span className="settings-row-trail">
-                    <span className="settings-row-meta">Guide</span>
+                    </motion.span>
+                  </motion.span>
+                  <motion.span layout="position" className="settings-row-trail">
+                    <motion.span layout="position" className="settings-row-meta">Guide</motion.span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
-                  </span>
+                  </motion.span>
                 </RowButton>
               </motion.li>
             </HoverPillRows>
           </motion.section>
 
-          <motion.section layout="position" className="settings-group" aria-labelledby="sg-remember">
-            <h3 id="sg-remember" className="settings-group-heading">{SETTINGS_GROUPS[1].label}</h3>
+          <motion.section layout className="settings-group" aria-labelledby="sg-remember">
+            <motion.h3 layout="position" id="sg-remember" className="settings-group-heading">{SETTINGS_GROUPS[1].label}</motion.h3>
             <HoverPillRows as="ul" scrubBlocksScroll className="settings-row-list">
-              <motion.li layout="position" className="settings-row-item">
+              <motion.li layout className="settings-row-item">
                 <RowButton
                   ref={(el) => { rowRefs.current.memory = el; }}
                   type="button"
                   data-hover-row className="settings-row-btn"
                   onClick={() => openDetail("memory")}
                 >
-                  <span className="settings-row-lead">
-                    <span className="settings-row-icon"><Brain size={20} weight="bold" aria-hidden="true" /></span>
-                    <span className="settings-row-text">
-                      <span className="settings-row-label">Memory</span>
+                  <motion.span layout="position" className="settings-row-lead">
+                    <motion.span layoutId="settings-icon-memory" className="settings-row-icon"><Brain size={20} weight="bold" aria-hidden="true" /></motion.span>
+                    <motion.span layout="position" className="settings-row-text">
+                      <motion.span layoutId="settings-label-memory" className="settings-row-label">Memory</motion.span>
                       <span className="settings-row-helper">Facts Starfall remembers.</span>
-                    </span>
-                  </span>
-                  <span className="settings-row-trail">
-                    <span className="settings-row-meta">{summaries.memory}</span>
+                    </motion.span>
+                  </motion.span>
+                  <motion.span layout="position" className="settings-row-trail">
+                    <motion.span layout="position" className="settings-row-meta">{summaries.memory}</motion.span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
-                  </span>
+                  </motion.span>
                 </RowButton>
               </motion.li>
-              <motion.li layout="position" className="settings-row-item">
+              <motion.li layout className="settings-row-item">
                 <RowButton
                   ref={(el) => { rowRefs.current.schedules = el; }}
                   type="button"
                   data-hover-row className="settings-row-btn"
                   onClick={() => openDetail("schedules")}
                 >
-                  <span className="settings-row-lead">
-                    <span className="settings-row-icon"><Clock size={20} weight="bold" aria-hidden="true" /></span>
-                    <span className="settings-row-text">
-                      <span className="settings-row-label">Schedules</span>
+                  <motion.span layout="position" className="settings-row-lead">
+                    <motion.span layoutId="settings-icon-schedules" className="settings-row-icon"><Clock size={20} weight="bold" aria-hidden="true" /></motion.span>
+                    <motion.span layout="position" className="settings-row-text">
+                      <motion.span layoutId="settings-label-schedules" className="settings-row-label">Schedules</motion.span>
                       <span className="settings-row-helper">Tasks Starfall runs later.</span>
-                    </span>
-                  </span>
-                  <span className="settings-row-trail">
-                    <span className="settings-row-meta">{summaries.schedules}</span>
+                    </motion.span>
+                  </motion.span>
+                  <motion.span layout="position" className="settings-row-trail">
+                    <motion.span layout="position" className="settings-row-meta">{summaries.schedules}</motion.span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
-                  </span>
+                  </motion.span>
                 </RowButton>
               </motion.li>
             </HoverPillRows>
           </motion.section>
 
-          <motion.section layout="position" className="settings-group" aria-labelledby="sg-setup">
-            <h3 id="sg-setup" className="settings-group-heading">{SETTINGS_GROUPS[2].label}</h3>
+          <motion.section layout className="settings-group" aria-labelledby="sg-setup">
+            <motion.h3 layout="position" id="sg-setup" className="settings-group-heading">{SETTINGS_GROUPS[2].label}</motion.h3>
             <HoverPillRows as="ul" scrubBlocksScroll className="settings-row-list">
-              <motion.li layout="position" className="settings-row-item">
+              <motion.li layout className="settings-row-item">
                 <RowButton
                   ref={(el) => { rowRefs.current.key = el; }}
                   type="button"
                   data-hover-row className="settings-row-btn"
                   onClick={() => openDetail("key")}
                 >
-                  <span className="settings-row-lead">
-                    <span className="settings-row-icon"><Key size={20} weight="bold" aria-hidden="true" /></span>
-                    <span className="settings-row-text">
-                      <span className="settings-row-label">AI key</span>
+                  <motion.span layout="position" className="settings-row-lead">
+                    <motion.span layoutId="settings-icon-key" className="settings-row-icon"><Key size={20} weight="bold" aria-hidden="true" /></motion.span>
+                    <motion.span layout="position" className="settings-row-text">
+                      <motion.span layoutId="settings-label-key" className="settings-row-label">AI key</motion.span>
                       <span className="settings-row-helper">Gemini voice key.</span>
-                    </span>
-                  </span>
-                  <span className="settings-row-trail">
-                    <span className="settings-row-meta">{summaries.key}</span>
+                    </motion.span>
+                  </motion.span>
+                  <motion.span layout="position" className="settings-row-trail">
+                    <motion.span layout="position" className="settings-row-meta">{summaries.key}</motion.span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
-                  </span>
+                  </motion.span>
                 </RowButton>
               </motion.li>
-              <motion.li layout="position" className="settings-row-item">
+              <motion.li layout className="settings-row-item">
                 <RowButton
                   ref={(el) => { rowRefs.current.account = el; }}
                   type="button"
                   data-hover-row className="settings-row-btn"
                   onClick={() => openDetail("account")}
                 >
-                  <span className="settings-row-lead">
-                    <span className="settings-row-icon"><UserCircle size={20} weight="bold" aria-hidden="true" /></span>
-                    <span className="settings-row-text">
-                      <span className="settings-row-label">Account</span>
+                  <motion.span layout="position" className="settings-row-lead">
+                    <motion.span layoutId="settings-icon-account" className="settings-row-icon"><UserCircle size={20} weight="bold" aria-hidden="true" /></motion.span>
+                    <motion.span layout="position" className="settings-row-text">
+                      <motion.span layoutId="settings-label-account" className="settings-row-label">Account</motion.span>
                       <span className="settings-row-helper">Profile, theme, sound.</span>
-                    </span>
-                  </span>
-                  <span className="settings-row-trail">
-                    <span className="settings-row-meta">{summaries.account}</span>
+                    </motion.span>
+                  </motion.span>
+                  <motion.span layout="position" className="settings-row-trail">
+                    <motion.span layout="position" className="settings-row-meta">{summaries.account}</motion.span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
-                  </span>
+                  </motion.span>
                 </RowButton>
               </motion.li>
+              <AnimatePresence initial={false} mode="popLayout">
               {summaries.showInstall && (
-                <motion.li layout="position" className="settings-row-item">
+                <motion.li {...morph} className="settings-row-item">
                   <RowButton
                     ref={(el) => { rowRefs.current.install = el; }}
                     type="button"
                     data-hover-row className="settings-row-btn"
                     onClick={() => openDetail("install")}
                   >
-                    <span className="settings-row-lead">
-                      <span className="settings-row-icon"><DownloadSimple size={20} weight="bold" aria-hidden="true" /></span>
-                      <span className="settings-row-text">
-                        <span className="settings-row-label">Install app</span>
+                    <motion.span layout="position" className="settings-row-lead">
+                      <motion.span layoutId="settings-icon-install" className="settings-row-icon"><DownloadSimple size={20} weight="bold" aria-hidden="true" /></motion.span>
+                      <motion.span layout="position" className="settings-row-text">
+                        <motion.span layoutId="settings-label-install" className="settings-row-label">Install app</motion.span>
                         <span className="settings-row-helper">Add Starfall to your home screen.</span>
-                      </span>
-                    </span>
-                    <span className="settings-row-trail">
+                      </motion.span>
+                    </motion.span>
+                    <motion.span layout="position" className="settings-row-trail">
                       <CaretRight size={16} weight="bold" aria-hidden="true" />
-                    </span>
+                    </motion.span>
                   </RowButton>
                 </motion.li>
               )}
+              </AnimatePresence>
             </HoverPillRows>
           </motion.section>
         </HoverLayerGroup>
       ) : detail === "upsy" ? (
-        <motion.div key={detail} layout="position" className="settings-detail-stack settings-scroll" ref={disclosureScopeRef}>
+        <motion.div key={detail} layout className="settings-detail-stack settings-scroll" ref={disclosureScopeRef} initial={{ scale: 0.99, y: shadeTokens.Space.S }} animate={{ scale: 1, y: 0, transition: appearTransition }}>
           {/* ONE Upsy connector, server-side only: one state, one pill,
               one Connect. No client token, no second step. */}
-          <motion.section layout="position" className="settings-card">
+          <motion.section layout className="settings-card">
             {(() => {
               const state = upsyState(upsyStatus === "connected");
               const busy = upsyStatus === "connecting" || upsyStatus === "disconnecting";
               const pill = busy || upsyStatus === "error" ? upsySummary : state.pill;
               return (
                 <>
-                  <div className="settings-card-head">
-                    <h3 className="settings-card-title">Your apps and memory</h3>
+                  <motion.div layout="position" className="settings-card-head">
+                    <motion.h3 layout="position" className="settings-card-title">Your apps and memory</motion.h3>
                     <span
                       className={`settings-status-pill ${state.pill === "Connected" ? "is-connected" : `is-${upsyStatus}`}`}
                       role="status"
@@ -424,12 +451,13 @@ export function SettingsView({
                     >
                       {pill}
                     </span>
-                  </div>
-                  <p className="settings-card-helper">
+                  </motion.div>
+                  <motion.p layout="position" className="settings-card-helper">
                     {state.action === "none"
                       ? "Runs in the cloud, even when your machine is off."
                       : "Connect once. Runs in the cloud, even when your machine is off."}
-                  </p>
+                  </motion.p>
+                  <MorphSwap activeKey={upsyStatus === "connected" ? "connected" : state.action === "connect" ? "connect" : "none"}>
                   {state.action === "connect" && (
                     <Button transition={gentleSpring}
                       type="button"
@@ -449,7 +477,7 @@ export function SettingsView({
                     </Button>
                   )}
                   {upsyStatus === "connected" && (
-                    <div className="settings-card-actions">
+                    <motion.div layout className="settings-card-actions">
                       <Button transition={gentleSpring}
                         type="button"
                         variant="secondary"
@@ -468,16 +496,18 @@ export function SettingsView({
                       >
                         Disconnect
                       </Button>
-                    </div>
+                    </motion.div>
                   )}
+                  </MorphSwap>
                 </>
               );
             })()}
           </motion.section>
         </motion.div>
       ) : (
-        <motion.div key={detail} layout="position" className="settings-detail-stack settings-scroll">{renderSectionContent(detail)}</motion.div>
+        <motion.div key={detail} layout className="settings-detail-stack settings-scroll" initial={{ scale: 0.99, y: shadeTokens.Space.S }} animate={{ scale: 1, y: 0, transition: appearTransition }}>{renderSectionContent(detail)}</motion.div>
       )}
-    </div>
+    </motion.div>
+    </LayoutGroup>
   );
 }

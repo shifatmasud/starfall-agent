@@ -7,6 +7,10 @@ export interface HomeGreetingUser {
 
 export interface HomeGreetingProps {
   user: HomeGreetingUser | null | undefined;
+  /** Page-swap morph (greeting <-> thread): enter/exit scale+offset. */
+  initial?: false | { scale: number; y: number };
+  animate?: { scale: number; y: number; transition?: unknown };
+  exit?: { scale: number; y: number; transition?: unknown };
 }
 
 /**
@@ -26,22 +30,27 @@ export function deriveFirstName(user: HomeGreetingUser | null | undefined): stri
 /**
  * Gemini-style personal home greeting for the Starfall home screen.
  * Greeting only — no subtitle, no home actions. Styled with Shade-DS tokens
- * and Motion layout="position" (reduced-motion safe, no fade/blur).
+ * and native Motion layout morph (reduced-motion safe, no fade/blur):
+ * name arriving / stage centering changes glide instead of jumping.
  */
-export function HomeGreeting({ user }: HomeGreetingProps) {
+export function HomeGreeting({ user, initial, animate, exit }: HomeGreetingProps) {
   const reducedMotion = useReducedMotion();
   const firstName = deriveFirstName(user);
   const greetingText = firstName ? `Hello, ${firstName}!` : "Hello!";
 
   return (
     <motion.div
-      layout={reducedMotion ? false : "position"}
+      layout={!reducedMotion}
       className="empty-state home-greeting"
       // Instant first paint: the cached name must render with no entrance
       // animation, otherwise every reload jitters (entrance replay).
-      initial={false}
+      // AnimatePresence initial={false} in App preserves that; only a
+      // greeting<->thread swap morphs.
+      initial={initial ?? false}
+      animate={animate as never}
+      exit={exit as never}
     >
-      <h1 className="home-greeting-title">{greetingText}</h1>
+      <motion.h1 layout="position" className="home-greeting-title">{greetingText}</motion.h1>
     </motion.div>
   );
 }

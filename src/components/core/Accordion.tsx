@@ -12,6 +12,9 @@
  * Connector rows keep their rich settings-row header (name/status/chevron) and
  * reuse this component's exact masked-slide animation via AccordionBody in
  * App.tsx; this component is the canonical Shade-DS accordion for title rows.
+ * Layout morph (2026-12-29): container carries native `layout` and the
+ * body height-morphs in flow, so ancestors/siblings morph when this
+ * accordion (or a nested one inside it) expands. Zero fade.
  */
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -68,11 +71,11 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
   };
 
   return (
-    <motion.div layout="position" data-hover-row data-hover-card style={containerStyle}>
+    <motion.div layout data-hover-row data-hover-card style={containerStyle}>
       {/* Expandable card: the ONE shared HoverLayerGroup StateLayer
           covers this whole card (header + expanded body), clipped
           to the card radius — never just the button/header row.
-          Morph = height + layout position, zero fade. */}
+          Morph = full layout size/position + height, zero fade. */}
       <div
         role="button"
         tabIndex={0}
@@ -113,9 +116,10 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
       </div>
       <AnimatePresence initial={false} onExitComplete={() => setSettled(false)}>
         {isOpen && (
-          /* Height only: content is fully opaque and static; the clip grows. */
+          /* Height only: content is fully opaque and static; the clip grows.
+             Outer layout wrapper propagates size changes to ancestors. */
+          <motion.div layout key="content">
           <motion.div
-            key="content"
             initial={{ height: 0 }}
             animate={{ height: 'auto', transition: accordionOpenTransition }}
             exit={{ height: 0, transition: accordionCloseTransition }}
@@ -125,6 +129,7 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
             <motion.div layout="position" style={contentWrapperStyle}>
               {children}
             </motion.div>
+          </motion.div>
           </motion.div>
         )}
       </AnimatePresence>

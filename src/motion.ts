@@ -45,3 +45,17 @@ export const stateLayerMoveTransition = stateLayerGrowTransition;
 export const departTransition = { duration: shadeTokens.Time.Subtle[2] / 1000, ease: easeInBackSoft } as const;
 export const accordionOpenTransition = { height: { duration: shadeTokens.Time["3x"] / 1000, ease: easeOutBackSoft } } as const;
 export const accordionCloseTransition = { height: { duration: shadeTokens.Time.Subtle[2] / 1000, ease: easeInBackSoft } } as const;
+
+/**
+ * Layout morph (Shifat 2026-12-29): every layout size/position change
+ * morphs, no jumpcuts. Native Framer Motion propagation only:
+ * `layout` on parents/siblings/list items, `layoutId` for shared
+ * elements, AnimatePresence for mount/unmount, LayoutGroup for nested
+ * groups. Children morph with parents and ancestors morph when a
+ * child changes because layout measurements propagate through the
+ * tree. Zero fade/opacity: enter/exit is scale + Space-token offset,
+ * conditional panels morph height in flow (accordion transitions).
+ * Layout animations inherit this gentle spring via MotionConfig;
+ * the explicit token is for elements that set their own transition.
+ */
+export const layoutTransition = gentleSpring;

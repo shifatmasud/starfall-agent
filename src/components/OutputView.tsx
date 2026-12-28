@@ -1,4 +1,6 @@
+import { AnimatePresence, motion } from "framer-motion";
 import type { OutputPart } from "../output";
+import { useMorphItemProps } from "./primitives";
 
 /**
  * Chat output: image / video / audio / file a tool or card returned.
@@ -7,11 +9,13 @@ import type { OutputPart } from "../output";
  * Tap an image/file to open it full size in a new tab.
  */
 export function OutputView({ outputs }: { outputs: OutputPart[] }) {
+  const morph = useMorphItemProps();
   if (!outputs.length) return null;
   return (
-    <div className="output-list">
+    <motion.div layout className="output-list" style={{ position: "relative" }}>
+      <AnimatePresence initial={false} mode="popLayout">
       {outputs.map((o, i) => (
-        <figure className="output-figure" key={`${o.kind}-${i}`}>
+        <motion.figure {...morph} className="output-figure" key={`${o.kind}-${i}`}>
           {o.kind === "image" && (
             <a href={o.src} target="_blank" rel="noopener noreferrer" className="output-link">
               <img
@@ -54,10 +58,11 @@ export function OutputView({ outputs }: { outputs: OutputPart[] }) {
             </a>
           )}
           {(o.alt || (o.name && o.kind !== "file")) && (
-            <figcaption className="output-caption">{o.alt ?? o.name}</figcaption>
+            <motion.figcaption layout="position" className="output-caption">{o.alt ?? o.name}</motion.figcaption>
           )}
-        </figure>
+        </motion.figure>
       ))}
-    </div>
+      </AnimatePresence>
+    </motion.div>
   );
 }

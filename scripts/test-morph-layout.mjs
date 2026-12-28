@@ -1,0 +1,113 @@
+// Layout morph suite (Shifat 2026-12-29): ALL layout size/position
+// changes morph, no jumpcuts, via native Framer Motion propagation —
+// layout on parents/siblings/items, layoutId shared elements,
+// AnimatePresence mount/unmount, LayoutGroup nested groups. Children
+// morph with parents and ancestors morph when a child changes.
+// Zero fade/opacity animation; no hand-rolled FLIP.
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const app = read("src/App.tsx");
+const primitives = read("src/components/primitives.tsx");
+const settingsView = read("src/components/SettingsView.tsx");
+const hoverRows = read("src/components/core/HoverPillRows.tsx");
+const accordion = read("src/components/core/Accordion.tsx");
+const button = read("src/components/core/Button.tsx");
+const segmented = read("src/components/core/SegmentedTab.tsx");
+const select = read("src/components/core/Select.tsx");
+const toast = read("src/components/ToastStack.tsx");
+const styles = read("src/styles.css");
+const motion = read("src/motion.ts");
+
+let n = 0;
+const check = (name, fn) => { fn(); n++; console.log(`ok ${n} - ${name}`); };
+
+check("shared morph primitives exist and are height-in-flow, zero fade", () => {
+  for (const name of ["MorphPresence", "MorphSwap", "useMorphItemProps", "AccordionBody"]) {
+    assert.match(primitives, new RegExp(`export function ${name}`), `${name} missing`);
+  }
+  assert.match(primitives, /mode="popLayout"/, "list items must popLayout so siblings glide");
+  assert.match(primitives, /mode="wait"/, "swaps must collapse then expand, no overlap");
+  assert.match(primitives, /height: "auto"/, "panels morph height in flow");
+  assert.ok(!/(initial|animate|exit)=\{\{[^}]*\bopacity\s*:/.test(primitives), "zero fade: primitives must not animate opacity");
+});
+
+check("no hand-rolled FLIP remains; native propagation only", () => {
+  assert.ok(!app.includes("animateLayout"), "hand-rolled animateLayout FLIP returned");
+  assert.ok(!app.includes("flushSync"), "flushSync FLIP scaffolding returned");
+  assert.match(app, /<LayoutGroup id="starfall">/, "root LayoutGroup missing");
+  assert.match(settingsView, /<LayoutGroup id="settings">/, "nested settings LayoutGroup missing");
+  assert.match(motion, /export const layoutTransition = gentleSpring/, "layout transition token missing");
+});
+
+check("accordion expand morphs ancestors/siblings (nested propagation)", () => {
+  assert.match(accordion, /<motion\.div layout data-hover-row data-hover-card style=\{containerStyle\}>/, "accordion container must carry layout + full-area card hover");
+  assert.match(primitives, /<motion\.div layout=\{!reduced\} style=\{\{ marginBottom: -gap \}\}>/, "accordion body outer must carry layout (static gap margin, height-only morph)");
+  assert.match(app, /<AccordionBody open=\{isExpanded\}/, "connector accordion body kept");
+  assert.match(app, /<AccordionBody open=\{moreConnectorsOpen\} collapseGap=/, "custom connectors gap-compensated");
+});
+
+check("rail: search, chat list, delete confirm, install, account morph", () => {
+  assert.match(app, /<MorphPresence open=\{chatSearchOpen\}>/, "search open must height-morph, list shifts smoothly");
+  assert.match(app, /<motion\.div \{\.\.\.morph\} key=\{chat\.id\} role="listitem">/, "chat rows must be morph items");
+  assert.match(app, /activeKey=\{confirmDeleteChatId === chat\.id \? "confirm" : "row"\}/, "delete confirm must swap-morph");
+  assert.match(app, /<motion\.a \{\.\.\.morph\}/, "install nav row must morph in/out");
+  assert.match(app, /layoutId="rail-active-bg"/, "rail active pill shared-element morph kept");
+});
+
+check("thread/composer: messages, streaming, confirm, attachments, mic morph", () => {
+  assert.match(app, /<motion\.div \{\.\.\.morph\} key=\{m\.id\} className=\{`msg \$\{m\.role\}`\}>/, "messages must be morph items");
+  assert.match(app, /key="user-stream"/, "streaming user bubble morph missing");
+  assert.match(app, /key="agent-stream"/, "streaming agent bubble morph missing");
+  assert.match(app, /<MorphPresence open=\{Boolean\(pending\)\} className="confirm-bar"/, "confirm bar must height-morph");
+  assert.match(app, /<MorphPresence open=\{attachments\.length > 0\} className="attach-strip"/, "attach strip must height-morph");
+  assert.match(app, /<motion\.span key="mic" \{\.\.\.morph\}/, "secondary mic must morph in reserved slot");
+  assert.match(styles, /\.composer textarea \{[^}]*transition: height var\(--shade-time-3x\) var\(--ease-out-back-soft\)/s,
+    "composer textarea height must morph with Shade tokens");
+  assert.ok(!styles.includes("@keyframes chip-enter"), "CSS chip-enter keyframes fight Framer layout transform");
+});
+
+check("page/section switches morph, greeting<->thread morphs", () => {
+  assert.match(app, /<motion\.div key="main" layout className=\{`stage-canvas/, "main page morph missing");
+  assert.match(app, /<motion\.div key="settings" layout className="page-morph"/, "settings page morph missing");
+  assert.match(app, /<HomeGreeting key="greeting"/, "greeting swap morph missing");
+  assert.match(settingsView, /layoutId=\{`settings-icon-\$\{detail\}`\}/, "settings row icon must morph into header");
+  assert.match(settingsView, /layoutId=\{`settings-label-\$\{detail\}`\}/, "settings row label must morph into header");
+});
+
+check("settings lists/panels/swaps morph at every section", () => {
+  for (const [name, re] of [
+    ["connector rows", /\{primaryServers\.map\(renderConnectorItem\)\}/],
+    ["builder rows", /\{builderServers\.map\(renderConnectorItem\)\}/],
+    ["memory records", /visibleRecords\(memory\.records\)\.map/],
+    ["schedule rows", /memory\.schedules\.filter\(\(x\) => !x\.deleted\)\.map/],
+    ["cloud queue", /<MorphPresence open=\{cloudQueue\.length > 0\}/],
+    ["cloud history", /<MorphPresence open=\{cloudHistory\.length > 0\}/],
+    ["mcp keys", /\{mcpKeys\.map/],
+    ["key swap", /activeKey=\{keyReady \? "ready" : "paste"\}/],
+    ["chatgpt swap", /activeKey=\{chatgpt\?\.connected \? "connected" : "connect"\}/],
+    ["account swap", /activeKey=\{github\?\.user \? "user"/],
+    ["install swap", /activeKey=\{!installed && installEvent \? "install"/],
+    ["upsy swap", /activeKey=\{upsyStatus === "connected" \? "connected"/],
+  ]) assert.match(app + settingsView, re, `${name} morph missing`);
+  assert.ok((app.match(/AnimatePresence initial=\{false\} mode="popLayout"/g) ?? []).length >= 10,
+    "lists must use popLayout presence so siblings glide");
+});
+
+check("shared components morph size/position (button, tabs, select, rows, toast)", () => {
+  assert.match(button, /layout = true/, "Button must layout-morph by default");
+  assert.match(segmented, /<motion\.div layout role="group"/, "SegmentedTab container must morph");
+  assert.match(segmented, /layoutId=\{pillLayoutId\}/, "segmented pill shared morph kept (per-instance namespaced)");
+  assert.match(select, /<motion\.div layout ref=\{containerRef\}/, "Select container must morph");
+  assert.match(hoverRows, /layout: true/, "HoverPillRows container must morph");
+  assert.match(toast, /<motion\.div layout className=\{`toast-stack/, "toast stack must morph");
+});
+
+check("zero fade: no opacity animation in morph surfaces", () => {
+  for (const [name, src] of [["App", app], ["SettingsView", settingsView], ["primitives", primitives]]) {
+    assert.ok(!/(initial|animate|exit)=\{\{[^}]*\bopacity\s*:/.test(src), `${name} animates opacity (zero fade)`);
+  }
+});
+
+console.log(`morph-layout: ${n} checks passed`);

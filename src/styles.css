@@ -304,6 +304,7 @@ button[data-success] svg { flex: none; display: block; }
   min-height: 0;
 }
 .rail-search {
+  position: relative;
   margin-top: var(--shade-space-xs);
   display: flex;
   align-items: center;
@@ -750,6 +751,7 @@ button[data-success] svg { flex: none; display: block; }
 
 /* ---- Main stage & conversation ---- */
 .main-stage {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: hidden;
@@ -843,6 +845,7 @@ button[data-success] svg { flex: none; display: block; }
 
 /* Conversation thread aligned to composer inset (RCA-18) */
 .thread {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--shade-space-l);
@@ -1058,6 +1061,7 @@ button[data-success] svg { flex: none; display: block; }
   background: transparent;
 }
 .attach-strip {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: var(--shade-space-s);
@@ -1076,15 +1080,8 @@ button[data-success] svg { flex: none; display: block; }
   background: var(--shade-base-surface-2);
   border: none;
   overflow: hidden;
-  animation: chip-enter var(--shade-time-3x) var(--ease-out-back) both; /* easeOutBack appear */
-}
-@keyframes chip-enter {
-  from {
-    transform: translateY(var(--layout-chip-enter-y)) scale(var(--motion-chip-enter-scale));
-  }
-  to {
-    transform: translateY(0) scale(1);
-  }
+  /* Enter/exit/reorder morph is native Framer layout + AnimatePresence
+     (App.tsx); the old CSS chip-enter keyframes fought its transform. */
 }
 .attach-thumb {
   width: var(--shade-height-s);
@@ -1219,6 +1216,11 @@ button[data-success] svg { flex: none; display: block; }
   overflow-y: hidden;
   overflow-x: hidden;
   display: block;
+  /* Composer growth morph (2026-12-29): JS measures with this off,
+     then height glides line by line; composer/thread follow in flow.
+     Sanctioned exception: a JS-measured auto-grow textarea cannot
+     Framer-layout-morph without scale-distorting text/caret. */
+  transition: height var(--shade-time-3x) var(--ease-out-back-soft); /* design-lint-ignore morph-layout: auto-grow textarea, zero text distortion */
 }
 .composer textarea::placeholder {
   color: var(--shade-base-content-2);
@@ -1228,6 +1230,7 @@ button[data-success] svg { flex: none; display: block; }
 
 /* Fixed 104x56 action slot: reserved 44px mic + 4px gap + 56px primary pinned flush right (flex-end), zero parent resize, primary never moves between mic/send/stop */
 .composer-action-slot {
+  position: relative;
   flex: none;
   width: calc(var(--shade-height-m) + var(--shade-space-xs) + var(--shade-height-l));
   height: var(--shade-height-l);
@@ -1389,6 +1392,17 @@ button[data-success] svg { flex: none; display: block; }
   }
 }
 
+
+/* Page morph wrapper (main <-> settings AnimatePresence popLayout):
+   fills the stage like the stage-canvas it swaps with. */
+.page-morph {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
 
 /* ---- Settings page ---- */
 /* Single StateLayer group wraps all Settings; layout-transparent. */
@@ -1899,6 +1913,7 @@ select {
   gap: 0;
 }
 .tool-list {
+  position: relative;
   gap: var(--shade-space-xs);
 }
 .tool-row {

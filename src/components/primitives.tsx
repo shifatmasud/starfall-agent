@@ -2,11 +2,22 @@
  * Shared UI primitives — extracted from App.tsx (modular DX refactor
  * 2026-12-21); markup, classes and motion identical.
  * AccordionBody: height only, fully opaque (blur/fade = page transition only).
+ *
+ * Layout morph (Shifat 2026-12-29): ALL layout size/position changes
+ * morph, no jumpcuts, via native Framer Motion propagation only —
+ * `layout` on parents/siblings/items, AnimatePresence for
+ * mount/unmount, layoutId for shared elements, LayoutGroup for nested
+ * groups. Children morph with parents and ancestors morph when a
+ * child changes. Zero fade/opacity everywhere below: conditional
+ * panels morph height in flow (ancestors/siblings follow every
+ * frame), list items enter/exit with scale + Space-token offset
+ * while layout siblings glide to their new positions.
  */
 import { forwardRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Accordion from "./core/Accordion";
 import Toggle from "./core/Toggle";
+import { shadeTokens } from "../theme";
 
 
 /** Row/disclosure trigger — the one reusable raw-button primitive
@@ -24,16 +35,46 @@ export const RowButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTML
   },
 );
 
-import { accordionCloseTransition, accordionOpenTransition } from "../motion";
+import { accordionCloseTransition, accordionOpenTransition, appearTransition, departTransition } from "../motion";
 import { isReducedMotion } from "../route-motion";
 
-// Smooth accordion body — height only (Shifat 2026-12-21): content stays
-// fully opaque and static while the clip grows/shrinks. No opacity, no
-// blur, no masked y-slide, no animateLayout crossfade — blur/fade belongs
-// to the page transition only. Height (never scale) = zero distortion.
-export function AccordionBody({ open, className = "settings-disclosure-body", children }: {
-  open: boolean;
+/**
+ * List-item morph props (add/remove/reorder/filter): spread onto a
+ * motion.* item inside <AnimatePresence initial={false} mode="popLayout">.
+ * The item itself settles with scale + a Space.S offset (zero fade);
+ * exiting items pop out of flow so `layout` siblings/ancestors glide
+ * to the new layout instead of jumping, and reorders morph position.
+ * Parent must be positioned (HoverPillRows/ul stacks already are).
+ */
+export function useMorphItemProps() {
+  const reduced = useReducedMotion();
+  return {
+    layout: !reduced,
+    initial: reduced ? false : { scale: 0.98, y: shadeTokens.Space.S },
+    animate: { scale: 1, y: 0, transition: appearTransition },
+    exit: reduced
+      ? { scale: 1, y: 0, transition: { duration: 0 } }
+      : { scale: 0.98, y: shadeTokens.Space.S, transition: departTransition },
+  } as const;
+}
+
+/**
+ * Height-morph clip: content fully opaque and static while the clip
+ * grows/shrinks in flow, so ancestors and siblings morph with it
+ * every frame (never scale = zero text distortion). The outer
+ * motion.div carries `layout` so instant inner changes while settled
+ * (a nested panel appearing, text wrapping taller) still morph the
+ * ancestor chain instead of jumping. `collapseGap` (a Shade Space
+ * token in px) compensates one flex gap while collapsed, so a
+ * gapped stack does not jump by one gap when the panel unmounts:
+ * a static negative margin plus an equal spacer inside the height
+ * clip gives the same open/closed geometry as animating the margin,
+ * with height the only animated property (design-lint morph-layout).
+ */
+function HeightMorph({ className, collapseGap, role, children }: {
   className?: string;
+  role?: string;
+  collapseGap?: number;
   children: ReactNode;
 }) {
   const reduced = isReducedMotion();
@@ -41,25 +82,93 @@ export function AccordionBody({ open, className = "settings-disclosure-body", ch
   // focus outlines / success fill at the body edge are never cut
   // (Memory Save clip RCA 2026-12-22).
   const [settled, setSettled] = useState(false);
+  const gap = collapseGap ?? 0;
   return (
-    <AnimatePresence initial={false} onExitComplete={() => setSettled(false)}>
-      {open && (
-        <motion.div
-          key="content"
-          initial={reduced ? false : { height: 0 }}
-          animate={{ height: "auto", transition: accordionOpenTransition }}
-          exit={{ height: 0, transition: accordionCloseTransition }}
-          transition={reduced ? { duration: 0 } : undefined}
-          onAnimationComplete={() => setSettled(true)}
-          style={{ overflow: settled ? "visible" : "hidden" }}
-        >
-          {/* Children morph with the card: layout position propagates
-              through nested layers, no nested jumpcuts, zero fade. */}
-          <motion.div layout="position" className={className}>
-            {children}
-          </motion.div>
+    <motion.div layout={!reduced} style={{ marginBottom: -gap }}>
+      <motion.div
+        initial={reduced ? false : { height: 0 }}
+        animate={{ height: "auto", transition: accordionOpenTransition }}
+        exit={{ height: 0, transition: accordionCloseTransition }}
+        transition={reduced ? { duration: 0 } : undefined}
+        onAnimationComplete={() => setSettled(true)}
+        style={{ overflow: settled ? "visible" : "hidden" }}
+      >
+        {/* Children morph with the card: layout position propagates
+            through nested layers, no nested jumpcuts, zero fade. */}
+        <motion.div layout="position" className={className} role={role}>
+          {children}
         </motion.div>
+        {gap > 0 && <div aria-hidden="true" style={{ height: gap }} />}
+      </motion.div>
+    </motion.div>
+  );
+}
+
+// Smooth accordion body — height only (Shifat 2026-12-21): content stays
+// fully opaque and static while the clip grows/shrinks. No opacity, no
+// blur, no masked y-slide, no animateLayout crossfade — blur/fade belongs
+// to the page transition only. Height (never scale) = zero distortion.
+// Nested accordions propagate: an inner expand grows this body in
+// flow, so the card, page and siblings morph with it.
+export function AccordionBody({ open, className = "settings-disclosure-body", collapseGap, children }: {
+  open: boolean;
+  className?: string;
+  collapseGap?: number;
+  children: ReactNode;
+}) {
+  return (
+    <AnimatePresence initial={false}>
+      {open && (
+        <HeightMorph key="content" className={className} collapseGap={collapseGap}>
+          {children}
+        </HeightMorph>
       )}
+    </AnimatePresence>
+  );
+}
+
+/**
+ * Conditional panel morph: same height-in-flow morph as AccordionBody
+ * for non-accordion panels (search bar, confirm bar, notices, action
+ * rows) so opening/closing pushes siblings/ancestors smoothly
+ * instead of jumpcutting them. Zero fade.
+ */
+export function MorphPresence({ open, className, collapseGap, role, children }: {
+  open: boolean;
+  className?: string;
+  role?: string;
+  collapseGap?: number;
+  children: ReactNode;
+}) {
+  return (
+    <AnimatePresence initial={false}>
+      {open && (
+        <HeightMorph key="panel" className={className} collapseGap={collapseGap} role={role}>
+          {children}
+        </HeightMorph>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/**
+ * Swap morph for mutually exclusive panels (connect <-> connected,
+ * view <-> edit, confirm <-> action, one card state <-> another):
+ * the old panel height-collapses, then the new one height-expands,
+ * so the card/page/siblings morph through the size change with no
+ * overlap and no fade. First mount is instant (initial={false}).
+ */
+export function MorphSwap({ activeKey, className, collapseGap, children }: {
+  activeKey: string;
+  className?: string;
+  collapseGap?: number;
+  children: ReactNode;
+}) {
+  return (
+    <AnimatePresence initial={false} mode="wait">
+      <HeightMorph key={activeKey} className={className} collapseGap={collapseGap}>
+        {children}
+      </HeightMorph>
     </AnimatePresence>
   );
 }
@@ -81,13 +190,13 @@ export function MoreDisclosure({ label, bodyClassName = "more-body", children }:
 
 export function LabelSlot({ active, candidates }: { active: string; candidates: string[] }) {
   return (
-    <span className="label-slot">
+    <motion.span layout className="label-slot">
       {candidates.map((text) => (
         <span key={text} className={text === active ? undefined : "is-ghost"} aria-hidden={text !== active || undefined}>
           {text}
         </span>
       ))}
-    </span>
+    </motion.span>
   );
 }
 
@@ -106,8 +215,10 @@ export function SwitchRow({
   disabled?: boolean;
   onToggle: () => void;
 }) {
+  const morph = useMorphItemProps();
   return (
-    <div
+    <motion.div
+      layout
       data-hover-row
       className="switch-row"
       aria-disabled={disabled || undefined}
@@ -117,10 +228,14 @@ export function SwitchRow({
         <span className="switch-label">{label}</span>
         {description && <span className="switch-desc">{description}</span>}
       </span>
-      <span className="switch-meta">
-        {stateText && <span className="switch-state">{stateText}</span>}
+      <motion.span layout className="switch-meta" style={{ position: "relative" }}>
+        <AnimatePresence initial={false} mode="popLayout">
+          {stateText && (
+            <motion.span key={stateText} {...morph} className="switch-state">{stateText}</motion.span>
+          )}
+        </AnimatePresence>
         <Toggle ariaLabel={label} isOn={checked} disabled={disabled} onToggle={onToggle} />
-      </span>
-    </div>
+      </motion.span>
+    </motion.div>
   );
 }

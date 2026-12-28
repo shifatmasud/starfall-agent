@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion, MotionConfig } from "framer-motion";
 import { Button } from "./core/Button";
+import { MorphPresence } from "./primitives";
 import { gentleSpring, appearTransition } from "../motion";
 import { shadeTokens } from "../theme";
 
@@ -65,28 +66,28 @@ export function McpConsent() {
   return (
     <MotionConfig transition={gentleSpring} reducedMotion="user">
       <main className="auth-gate">
-        <motion.section className="auth-gate-card" initial={{ scale: 0.98 }}
+        <motion.section layout className="auth-gate-card" initial={{ scale: 0.98 }}
           animate={{ scale: 1 }} transition={appearTransition}
           aria-labelledby="mcp-consent-title">
           <svg className="auth-gate-star" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
             <path d="M50 8 L60 40 L92 50 L60 60 L50 92 L40 60 L8 50 L40 40 Z" />
           </svg>
-          <h1 id="mcp-consent-title" className="mcp-consent-title">Connect {clientName} to Starfall?</h1>
-          <p className="auth-gate-copy">
+          <motion.h1 layout="position" id="mcp-consent-title" className="mcp-consent-title">Connect {clientName} to Starfall?</motion.h1>
+          <motion.p layout="position" className="auth-gate-copy">
             It will be able to use your Starfall — memory, schedules, connectors and agent — as you.
             You can revoke it anytime in Settings → MCP.
-          </p>
-          {slow && (
+          </motion.p>
+          <MorphPresence open={slow}>
             <p className="auth-gate-copy" role="status">
               Still connecting — Starfall was busy. Tap Connect again; nothing was connected yet.
             </p>
-          )}
-          {notice === "session" && (
+          </MorphPresence>
+          <MorphPresence open={notice === "session"}>
             <p className="auth-gate-copy" role="status">
               Your Starfall session expired before Connect finished. Sign in to finish connecting — nothing was connected yet.
             </p>
-          )}
-          <div className="mcp-consent-actions">
+          </MorphPresence>
+          <motion.div layout className="mcp-consent-actions">
             {signedIn ? (
               <form method="post" action="/api/oauth/authorize" onSubmit={() => setConnecting(true)}>
                 {fields.map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
@@ -114,7 +115,7 @@ export function McpConsent() {
               onClick={cancel}>
               Cancel
             </Button>
-          </div>
+          </motion.div>
         </motion.section>
       </main>
     </MotionConfig>

@@ -53,12 +53,12 @@ export function ToastStack({
   );
   const orbInk = getShadePalette(resolvedTheme).Base.Content[2];
   return (
-    <div className={`toast-stack${aboveComposer ? " is-above-composer" : ""}`} aria-label="Notifications">
+    <motion.div layout className={`toast-stack${aboveComposer ? " is-above-composer" : ""}`} aria-label="Notifications">
       <AnimatePresence initial={false}>
         {toasts.map((toast) => (
           <motion.div
             key={toast.id}
-            layout="position"
+            layout
             className={`toast${toast.actionLabel ? " has-action" : ""}`}
             role={toast.tone === "error" ? "alert" : "status"}
             aria-live={toast.tone === "error" ? "assertive" : "polite"}
@@ -70,7 +70,9 @@ export function ToastStack({
             onFocus={toast.actionLabel ? () => onPause(toast.id) : undefined}
             onBlur={toast.actionLabel ? () => onResume(toast.id) : undefined}
           >
+            <AnimatePresence initial={false} mode="popLayout">
             {toast.key === HOME_STATUS_KEY && homeStatusOrbState(toast.text) && (
+              <motion.span key="orb" layout initial={reducedMotion ? false : { scale: 0.8 }} animate={{ scale: 1, transition: appearTransition }} exit={{ scale: 0.8, transition: departTransition }} style={{ display: "inline-flex", flex: "none" }}>
               <Suspense fallback={null}>
                 <ThinkingOrb
                   className="toast-orb"
@@ -82,9 +84,13 @@ export function ToastStack({
                   aria-hidden="true"
                 />
               </Suspense>
+              </motion.span>
             )}
-            <span className="toast-text">{toast.text}</span>
+            </AnimatePresence>
+            <motion.span layout="position" className="toast-text">{toast.text}</motion.span>
+            <AnimatePresence initial={false} mode="popLayout">
             {toast.actionLabel && toast.onAction && (
+              <motion.span key="action" layout initial={reducedMotion ? false : { scale: 0.9 }} animate={{ scale: 1, transition: appearTransition }} exit={{ scale: 0.9, transition: departTransition }} style={{ display: "inline-flex", flex: "none" }}>
               <Button
                 transition={gentleSpring}
                 type="button"
@@ -101,10 +107,12 @@ export function ToastStack({
               >
                 {toast.actionLabel}
               </Button>
+              </motion.span>
             )}
+            </AnimatePresence>
           </motion.div>
         ))}
       </AnimatePresence>
-    </div>
+    </motion.div>
   );
 }

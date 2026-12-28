@@ -12,6 +12,7 @@
  *   Radius.L via upstream style prop to read on white settings (Input lesson).
  */
 import React from 'react';
+import { motion } from 'framer-motion';
 import { useTheme } from './sub-components/theme-shim';
 import { playSound, playTypingSound } from '../../services/soundService';
 
@@ -49,7 +50,8 @@ const TextArea: React.FC<TextAreaProps> = ({ value, onChange, onFocus, onBlur, s
   };
 
   return (
-    <textarea
+    <motion.textarea
+      layout
       value={value}
       placeholder={placeholder}
       aria-label={ariaLabel}

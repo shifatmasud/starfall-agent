@@ -146,7 +146,7 @@ check("connectors Phosphor Plug icon in rail + settings, no emoji, MCP guide pre
   assert.match(sv, /<Plug size=\{20\} weight="bold"/, "settings Phosphor Plug icon");
   assert.match(app, /window\.location\.origin\}\/mcp`/, "MCP guide link is /mcp");
   assert.ok(!app.includes("origin}/api/mcp-server"), "MCP guide must not advertise /api/mcp-server");
-  assert.ok(sv.includes('settings-row-label">MCP</span>'), "mcp row missing");
+  assert.ok(sv.includes('settings-row-label">MCP</motion.span>'), "mcp row missing");
   assert.ok(sv.includes("McpIcon"), "official MCP icon missing");
   assert.match(app, /Your MCP link/);
   assert.match(app, /Authorization: Bearer/); assert.doesNotMatch(app, /x-starfall-sync-code/);
@@ -291,7 +291,7 @@ check("sidebar: MCP present, all controls + avatar fixed bottom, history scrolls
   const rail = app.slice(app.indexOf('className="rail-chats"'), app.indexOf('className={`app'));
   assert.match(rail, /href="#\/settings\/mcp"/, "sidebar MCP missing");
   assert.match(rail, /<McpIcon className="rail-icon" size=\{18\}/, "sidebar MCP official icon");
-  assert.match(rail, /<span className="rail-label">MCP<\/span>/, "sidebar MCP label");
+  assert.match(rail, /<motion\.span layout="position" className="rail-label">MCP<\/motion\.span>/, "sidebar MCP label");
   const controls = rail.indexOf('className="rail-controls"');
   assert.ok(controls > rail.indexOf('className="rail-chats"'), "controls must follow history");
   for (const label of ["Connectors", "MCP", "Memory", "Schedules", "AI key"]) {
@@ -315,7 +315,7 @@ check("hover always starts new from new touch drag point", () => {
 check("settings single StateLayer moves across every grouped list", () => {
   assert.match(hoverRows, /export const HoverLayerGroup/, "no shared layer group");
   assert.match(hoverRows, /createContext/, "nested lists cannot share layer");
-  assert.match(settingsView, /<HoverLayerGroup className="settings-groups settings-scroll">/, "settings groups not under one layer");
+  assert.match(settingsView, /<HoverLayerGroup className="settings-groups settings-scroll" initial=/, "settings groups not under one layer");
   assert.equal((settingsView.match(/<HoverLayerGroup/g) ?? []).length, 1, "exactly one settings layer");
   assert.match(hoverRows, /relatedTarget/, "leaving one group for another must not shrink/retrigger");
   // Phone: vertical drag must scrub, not scroll-steal (pointercancel).
@@ -368,7 +368,7 @@ check("expandable cards: full-area StateLayer clipped to card, not button row", 
   // (ResizeObserver), children morph via layout position, height-only
   // body, no opacity animation anywhere in the layer.
   assert.match(hoverRows, /ResizeObserver/, "shared StateLayer does not follow card resize morph");
-  assert.match(primitives, /<motion\.div layout="position" className=\{className\}>/,
+  assert.match(primitives, /<motion\.div layout="position" className=\{className\} role=\{role\}>/,
     "accordion body children do not morph with the card");
   assert.match(settings, /\.settings-expandable-card \{[^}]*border-radius: var\(--shade-radius-l\)/s,
     "expandable card radius (StateLayer clip) missing");

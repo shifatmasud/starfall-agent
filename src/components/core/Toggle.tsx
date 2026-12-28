@@ -73,6 +73,7 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
 
   const track = (
     <motion.div
+      layout
       role="switch"
       aria-checked={isOn}
       aria-label={ariaLabel ?? label}

@@ -41,7 +41,7 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
   };
 
   return (
-    <div role="group" aria-label={ariaLabel}
+    <motion.div layout role="group" aria-label={ariaLabel}
       onPointerDown={(e) => { if (e.pointerType === 'touch') scrubbingRef.current = true; }}
       onPointerMove={(e) => { if (e.pointerType === 'touch' && scrubbingRef.current) scrubTo(e.clientX, e.clientY); }}
       onPointerUp={() => { scrubbingRef.current = false; }}
@@ -60,7 +60,8 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
       {tabs.map((tab) => {
         const isActive = activeTab === tab.id;
         return (
-          <button
+          <motion.button
+            layout
             key={tab.id}
             type="button"
             aria-pressed={isActive}
@@ -118,14 +119,14 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
                 }}
               />
             )}
-            <span style={{ display: 'flex', alignItems: 'center', gap: theme.space['Space.S'], color: isActive ? theme.Color.Base.Content[1] : theme.Color.Base.Content[2] }}>
+            <motion.span layout="position" style={{ display: 'flex', alignItems: 'center', gap: theme.space['Space.S'], color: isActive ? theme.Color.Base.Content[1] : theme.Color.Base.Content[2] }}>
               {tab.icon}
               {tab.title}
-            </span>
-          </button>
+            </motion.span>
+          </motion.button>
         );
       })}
-    </div>
+    </motion.div>
   );
 };
 

@@ -1,4 +1,6 @@
+import { AnimatePresence, motion } from "framer-motion";
 import { gentleSpring } from "../motion";
+import { useMorphItemProps } from "./primitives";
 import { shadeTokens } from "../theme";
 import type { GenUiCard as GenUiCardData } from "../genui";
 import { Button } from "./core/Button";
@@ -16,23 +18,26 @@ export function GenUiCard({
   card: GenUiCardData;
   onAction: (prompt: string) => void;
 }) {
+  const morph = useMorphItemProps();
   return (
-    <div className="genui-card">
+    <motion.div layout className="genui-card">
       {card.media && <OutputView outputs={[card.media]} />}
-      {card.title && <div className="genui-title">{card.title}</div>}
-      {card.body && <div className="genui-body">{card.body}</div>}
+      {card.title && <motion.div layout="position" className="genui-title">{card.title}</motion.div>}
+      {card.body && <motion.div layout="position" className="genui-body">{card.body}</motion.div>}
       {card.items.length > 0 && (
-        <dl className="genui-items">
+        <motion.dl layout className="genui-items" style={{ position: "relative" }}>
+          <AnimatePresence initial={false} mode="popLayout">
           {card.items.map((item, i) => (
-            <div className="genui-item" key={`${item.label}-${i}`}>
+            <motion.div {...morph} className="genui-item" key={`${item.label}-${i}`}>
               <dt>{item.label}</dt>
               <dd>{item.value}</dd>
-            </div>
+            </motion.div>
           ))}
-        </dl>
+          </AnimatePresence>
+        </motion.dl>
       )}
       {card.actions.length > 0 && (
-        <div className="genui-actions">
+        <motion.div layout className="genui-actions">
           {card.actions.map((action, i) => (
             <Button
               transition={gentleSpring}
@@ -53,8 +58,8 @@ export function GenUiCard({
               {action.label}
             </Button>
           ))}
-        </div>
+        </motion.div>
       )}
-    </div>
+    </motion.div>
   );
 }

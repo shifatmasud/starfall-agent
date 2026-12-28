@@ -45,6 +45,10 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   enableSuccess?: boolean;
   // Allow custom motion values
   animate?: any;
+  /** Native layout morph (2026-12-29): size/position changes glide
+   *  instead of jumping when labels or siblings change. Default on;
+   *  callers in fixed slots may pass layout={false}. */
+  layout?: boolean | 'position' | 'size' | 'preserve-aspect';
   whileHover?: any;
   whileTap?: any;
   transition?: any;
@@ -67,6 +71,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
   enableSuccess = false,
   // standard motion attributes can be default or customized
   animate,
+  layout = true,
   whileHover,
   whileTap,
   transition,
@@ -299,6 +304,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
 
   return (
     <motion.button
+      layout={layout}
       ref={localRef}
       style={{
         ...baseStyles,
@@ -348,7 +354,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
       />
 
       {/* Content Container - Rendered with zero-layout-shift preservation */}
-      <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: 0, maxWidth: '100%' }}>
+      <motion.div layout="position" style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: 0, maxWidth: '100%' }}>
         {/* Default Content (Always in flow, determines button size) */}
         <div
           style={{
@@ -367,7 +373,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
           {icon && renderIcon(icon)}
           {children || (label && <span>{label}</span>)}
         </div>
-      </div>
+      </motion.div>
 
       {/* Smart Interaction Layers */}
       {!disabled && (

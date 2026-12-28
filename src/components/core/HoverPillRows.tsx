@@ -17,6 +17,10 @@
  * Touch scrub: drag over rows moves the same layer, lift/leave/
  * scroll-cancel shrinks it, tap opens, drag never navigates,
  * vertical scroll never blocked (passive, no preventDefault).
+ * Layout morph (2026-12-29): containers carry native `layout`, so a
+ * list/group morphs size+position when rows are added, removed,
+ * reordered, filtered or expanded, and ancestors morph with it.
+ * The hover pill itself is untouched (shared StateLayer glide).
  */
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
@@ -27,6 +31,10 @@ import { beginScrub, moveScrub, endScrubSuppressesClick, suppressNextClick, type
 
 interface HoverPillRowsProps {
   as?: 'div' | 'ul' | 'nav';
+  /** Page/section enter morph (scale + offset, zero fade). */
+  initial?: unknown;
+  animate?: unknown;
+  exit?: unknown;
   className?: string;
   role?: string;
   'aria-label'?: string;
@@ -252,31 +260,36 @@ function useHoverLayer(pillRadius?: string | number): HoverLayer & { containerRe
 export const HoverLayerGroup: React.FC<{
   className?: string;
   pillRadius?: string | number;
+  initial?: unknown;
+  animate?: unknown;
+  exit?: unknown;
   children: React.ReactNode;
-}> = ({ className, pillRadius, children }) => {
+}> = ({ className, pillRadius, initial, animate, exit, children }) => {
   const shared = useContext(HoverLayerContext);
   const { containerRef, layer, handlers } = useHoverLayer(pillRadius);
   // Nested group delegates: still exactly one layer for all Settings.
-  if (shared) return <div className={className} style={{ position: 'relative' }}>{children}</div>;
+  if (shared) return <motion.div layout initial={initial as never} animate={animate as never} exit={exit as never} className={className} style={{ position: 'relative' }}>{children}</motion.div>;
   return (
-    <div ref={containerRef as React.RefObject<HTMLDivElement>} className={className}
+    <motion.div layout initial={initial as never} animate={animate as never} exit={exit as never} ref={containerRef as React.RefObject<HTMLDivElement>} className={className}
       style={{ position: 'relative' }} {...handlers}>
       <HoverLayerContext.Provider value={{ layer: null, handlers }}>
         {layer}
         {children}
       </HoverLayerContext.Provider>
-    </div>
+    </motion.div>
   );
 };
 
 export const HoverPillRows: React.FC<HoverPillRowsProps> = ({
-  as = 'div', className, role, 'aria-label': ariaLabel, pillRadius, scrubBlocksScroll, children,
+  as = 'div', className, role, 'aria-label': ariaLabel, pillRadius, scrubBlocksScroll, initial, animate, exit, children,
 }) => {
   const shared = useContext(HoverLayerContext);
   const own = useHoverLayer(pillRadius);
   return React.createElement(
-    as,
+    motion[as] as React.ElementType,
     {
+      layout: true,
+      initial, animate, exit,
       ref: shared ? undefined : own.containerRef,
       className, role, 'aria-label': ariaLabel,
       style: { position: 'relative' as const, ...(scrubBlocksScroll ? { touchAction: 'none' as const } : {}) },

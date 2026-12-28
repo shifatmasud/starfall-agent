@@ -301,6 +301,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
 
   return (
     <motion.div
+      layout
       ref={dropdownRef}
       data-select-overlay={instanceId}
       style={styles.overlay}
@@ -362,6 +363,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
               )}
             {options.map((option, idx) => (
               <motion.div
+                layout
                 key={option.value}
                 data-grid-item
                 role="option"
@@ -448,6 +450,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
               )}
             {options.map((option, idx) => (
               <motion.div
+                layout
                 key={option.value}
                 data-list-item
                 role="option"
@@ -609,11 +612,11 @@ const Select = <T extends string = string>({ label, value, onChange, options, st
   };
 
   return (
-    <motion.div layout="size" ref={containerRef} className={className} style={styles.container}>
+    <motion.div layout ref={containerRef} className={className} style={styles.container}>
       {label ? <div style={styles.label}>{label}</div> : null}
       
       <motion.button
-        layout="size"
+        layout
         ref={triggerRef}
         style={styles.trigger}
         disabled={isDisabled}
@@ -634,6 +637,7 @@ const Select = <T extends string = string>({ label, value, onChange, options, st
       >
         <AnimatePresence mode="wait">
           <motion.div
+            layout="position"
             key={value}
             initial={{ scale: 0.9 }}
             animate={{ scale: 1 }}

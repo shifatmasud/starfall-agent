@@ -41,7 +41,7 @@ assert.doesNotMatch(app,/<span className="rail-label">(Appearance|Activity)<\/sp
 assert.doesNotMatch(settings,/\| "(appearance|activity)"/,"no appearance/activity detail ids");
 const routeSrc=readFileSync(new URL("../src/route.ts",import.meta.url),"utf8");
 assert.doesNotMatch(routeSrc,/SETTINGS_SECTIONS[^\]]*"(appearance|activity)"/,"routes bare-minimum");
-for (const keep of ["Connectors","Memory","Schedules","AI key"]) assert.match(app,new RegExp(`<span className="rail-label">${keep}</span>`),keep+" sidebar kept");
+for (const keep of ["Connectors","Memory","Schedules","AI key"]) assert.match(app,new RegExp(`<motion\\.span layout="position" className="rail-label">${keep}</motion\\.span>`),keep+" sidebar kept");
 console.log("test-sidebar-bare: ok");
 const mem=readFileSync(new URL("../src/memory.ts",import.meta.url),"utf8");
 assert.match(mem,/cloudKeyVault: true/);
@@ -95,8 +95,8 @@ assert.match(css,/\.brand-star \{[^}]*width: 1\.3em/,"logo 1.5 vs text 1 (cap-tr
 assert.match(css,/\.brand-name \{[^}]*text-box-trim: trim-both/,"text box trimmed");
 assert.match(css,/\.brand-name \{[^}]*text-box-edge: cap alphabetic/,"cap top baseline bottom");
 assert.match(css,/@supports \(text-box-trim: trim-both\)[\s\S]{0,200}\.brand-star \{ transform: none; \}/,"center-center when trimmed");
-assert.match(app,/<span className="brand-name">Starfall<\/span>/,"wordmark is Starfall only");
-assert.doesNotMatch(app,/<span className="brand-name">Starfall Agent<\/span>/,"Agent removed from wordmark");
+assert.match(app,/<motion\.span layout="position" className="brand-name">Starfall<\/motion\.span>/,"wordmark is Starfall only");
+assert.doesNotMatch(app,/className="brand-name">Starfall Agent</,"Agent removed from wordmark");
 assert.match(app,/<h1 className="sr-only">Starfall<\/h1>/,"accessible heading matches wordmark");
 console.log("test-logo-alignment: ok");
 

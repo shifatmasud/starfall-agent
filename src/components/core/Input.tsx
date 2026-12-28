@@ -15,6 +15,7 @@
  *   white settings surface (upstream Surface[1]/Radius.S defaults kept).
  */
 import React from 'react';
+import { motion } from 'framer-motion';
 import { useTheme } from './sub-components/theme-shim';
 import { playSound, playTypingSound } from '../../services/soundService';
 
@@ -56,7 +57,7 @@ const Input: React.FC<InputProps> = ({ label, variant = 'boxed', value, onChange
   };
 
   return (
-    <div style={wrapperStyle}>
+    <motion.div layout style={wrapperStyle}>
       {label && (<label style={{ 
         ...theme.Type.Readable.Label.S, 
         textTransform: 'uppercase',
@@ -91,7 +92,7 @@ const Input: React.FC<InputProps> = ({ label, variant = 'boxed', value, onChange
           e.currentTarget.style.boxShadow = `0 0 1px 0px ${theme.Color.Base.Surface[3]}, inset 0 0 1px 0px ${theme.Color.Base.Surface[3]}`;
         }}
       />
-    </div>
+    </motion.div>
   );
 };
 
