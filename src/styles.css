@@ -175,29 +175,44 @@ button[data-success] svg { flex: none; display: block; }
   background: var(--shade-base-surface-1);
 }
 
-/* Scrim dims in lockstep with the rail slide (same Shade Subtle-2 time +
-   drawer ease): instant full-dim on open / instant vanish on close read
+/* Scrim morphs in lockstep with the rail slide (same Shade Subtle-2 time
+   + drawer ease): instant full-dim on open / instant vanish on close read
    as a flash while the rail was still moving (Shifat 2026-12-21 sidebar
-   jitter). Opacity only, never blur; visibility flips after the close
-   slide finishes so the dim never cuts out mid-motion. */
+   jitter). Zero fade (Shifat 2026-12-27/29): the dim is constant-opacity
+   (--shade-scrim alpha never animates) and scaleX-morphs from the drawer
+   edge instead — compositor-only like the rail, so weak phones don't
+   repaint the page under it. The sweep front is feathered over one
+   Space-5XL (spatial gradient, like the StateLayer soft edge): the layer
+   is that much wider than the viewport, so at scaleX(1) the feather sits
+   offscreen and the open dim is uniform; back-ease overshoot past
+   scaleX(1) likewise only covers past the right edge, invisible.
+   Visibility flips after the close morph finishes so the dim never cuts
+   out mid-motion. */
 .panel-scrim {
   position: fixed;
-  inset: 0;
+  inset: 0 auto 0 0;
+  width: calc(100% + var(--shade-space-5xl));
   z-index: var(--z-scrim);
-  background: var(--shade-scrim);
-  opacity: 0;
+  background: linear-gradient(
+    to right,
+    var(--shade-scrim) calc(100% - var(--shade-space-5xl)),
+    transparent 100%
+  );
+  transform: scaleX(0);
+  transform-origin: left center;
   visibility: hidden;
   pointer-events: none;
+  will-change: transform;
   transition:
-    opacity var(--shade-time-subtle-2) var(--ease-in-back-soft),
+    transform var(--shade-time-subtle-2) var(--ease-in-back-soft),
     visibility 0s linear var(--shade-time-subtle-2);
 }
 .panel-scrim.is-open {
-  opacity: 1;
+  transform: scaleX(1);
   visibility: visible;
   pointer-events: auto;
   transition:
-    opacity var(--shade-time-subtle-2) var(--ease-out-back-soft),
+    transform var(--shade-time-subtle-2) var(--ease-out-back-soft),
     visibility 0s;
 }
 

@@ -110,4 +110,13 @@ check("zero fade: no opacity animation in morph surfaces", () => {
   }
 });
 
+check("panel scrim: constant-opacity scaleX morph, never opacity fade", () => {
+  const scrim = styles.slice(styles.indexOf(".panel-scrim {"), styles.indexOf("/* Drawer"));
+  assert.match(scrim, /background: linear-gradient\(\s*to right,\s*var\(--shade-scrim\)/, "scrim dim must stay the Shade token (feathered sweep front)");
+  assert.match(scrim, /transform: scaleX\(0\)/, "closed scrim must scale-morph from drawer edge");
+  assert.match(scrim, /\.panel-scrim\.is-open \{\s*transform: scaleX\(1\)/, "open scrim must morph to full cover");
+  assert.ok(!/opacity/.test(scrim), "scrim must not declare/animate opacity (zero fade)");
+  assert.match(scrim, /transition:\s*transform var\(--shade-time-subtle-2\)/, "scrim morph must share rail Shade time");
+});
+
 console.log(`morph-layout: ${n} checks passed`);
