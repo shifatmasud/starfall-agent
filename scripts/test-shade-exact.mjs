@@ -46,6 +46,17 @@ ok(index.includes("family=Cause"), "Cause not loaded");
 // Select chevron must adapt to theme (mask + token color, no dark-only hex).
 ok(css.includes("%23AAAAAA") && css.includes("%23555555") && css.includes('[data-shade-theme="light"] select'),
    "select chevron not exact Content 2 in both themes");
+// Light semantic Content exact from Shade-DS 1ff5878 (WCAG 4.5 on Surface:
+// Success 5.24, Warning 5.73); old #1E8E3E/#E67C00 must never return.
+// design-lint semantic-contrast + explicit src/theme.ts root guard it too.
+ok(theme.includes('Success: { Surface: { 1: "#E6F4EA" }, Content: { 1: "#137333" } }'),
+   "light Success Content not exact Shade-DS #137333");
+ok(theme.includes('Warning: { Surface: { 1: "#FFF8E1" }, Content: { 1: "#935200" } }'),
+   "light Warning Content not exact Shade-DS #935200");
+ok(!theme.includes("#1E8E3E") && !theme.includes("#E67C00"),
+   "pre-contrast light semantic Content returned");
+ok(JSON.parse(read("design-lint.config.json")).roots.includes("src/theme.ts"),
+   "design-lint roots lost explicit src/theme.ts (semantic-contrast unscanned)");
 // Mask fade stops from Space tokens, not invented px.
 ok(!css.includes("#000 18px") && !css.includes("100% - 14px"), "mask stops invented px");
 if (bad) { console.error(`test-shade-exact: ${bad} failure(s)`); process.exit(1); }

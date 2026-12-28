@@ -1,6 +1,7 @@
 {
   "roots": [
-    "src"
+    "src",
+    "src/theme.ts"
   ],
   "tokenFiles": [
     "src/theme.ts",
