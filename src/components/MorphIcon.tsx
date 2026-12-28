@@ -67,7 +67,7 @@ export function MorphIcon({
 
   return (
     <span className={className} style={slotStyle} aria-hidden="true">
-      <AnimatePresence mode="sync" initial={false}>
+      <AnimatePresence initial={false}>
         <motion.span
           key={iconKey}
           style={layerStyle}

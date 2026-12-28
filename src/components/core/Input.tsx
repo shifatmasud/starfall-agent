@@ -7,7 +7,8 @@
  * - Imports adapted to ./sub-components/theme-shim and ../../services/soundService
  *   (exact Shade-DS Theme.tsx tokens + sound service, already in Starfall).
  * - label optional (Starfall rows already label; no duplicate uppercase label),
- *   plus placeholder/ariaLabel/autoComplete/onKeyDown/wrapperStyle passthrough.
+ *   plus variant row + placeholder/ariaLabel/autoComplete/onKeyDown/onPaste/
+ *   wrapperStyle passthrough (Shade-DS row variant, 66d1aa2).
  * - Exact focus glow, getBorder1px resting border, typing/press/release
  *   sounds, Height.M, Body.M unchanged. Callers pass Surface[2] fill +
  *   Radius.L via upstream style prop so the field reads on Starfall's
@@ -19,6 +20,7 @@ import { playSound, playTypingSound } from '../../services/soundService';
 
 interface InputProps {
   label?: string;
+  variant?: 'boxed' | 'row';
   value: string;
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   type?: string;
@@ -28,22 +30,25 @@ interface InputProps {
   ariaLabel?: string;
   autoComplete?: string;
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
+  onPaste?: (e: React.ClipboardEvent<HTMLInputElement>) => void;
 }
 
-const Input: React.FC<InputProps> = ({ label, value, onChange, type = 'text', style, wrapperStyle, placeholder, ariaLabel, autoComplete, onKeyDown }) => {
+const Input: React.FC<InputProps> = ({ label, variant = 'boxed', value, onChange, type = 'text', style, wrapperStyle, placeholder, ariaLabel, autoComplete, onKeyDown, onPaste }) => {
   const { theme } = useTheme();
 
   const baseInputStyle: React.CSSProperties = {
     width: '100%',
-    height: theme.height['Height.M'],
+    ...(variant === 'row'
+      ? { flex: 1, minWidth: 0, minHeight: theme.space['Space.5XL'], height: 'auto' as const }
+      : { height: theme.height['Height.M'] }),
     padding: `0 ${theme.space['Space.M']}`,
-    borderRadius: theme.radius['Radius.S'],
+    borderRadius: variant === 'row' ? theme.radius['Radius.L'] : theme.radius['Radius.S'],
     /* 
      * SHADE DSL REWRITE: Replaced 1px solid border with getBorder1px box shadow glow.
-     * To undo: replace the spread below with: border: `${theme.border['Border.Width.Main']} ${theme.border['Border.Style.Main']} ${theme.Color.Base.Surface[3]}`
+     * Plain CSS border is never used; Theme helper only.
      */
     ...theme.border.getBorder1px(theme.Color.Base.Surface[3]),
-    backgroundColor: theme.Color.Base.Surface[1],
+    backgroundColor: variant === 'row' ? theme.Color.Base.Surface[2] : theme.Color.Base.Surface[1],
     color: theme.Color.Base.Content[1],
     ...theme.Type.Readable.Body.M,
     outline: 'none',
@@ -69,6 +74,7 @@ const Input: React.FC<InputProps> = ({ label, value, onChange, type = 'text', st
         aria-label={ariaLabel ?? label}
         autoComplete={autoComplete}
         onKeyDown={onKeyDown}
+        onPaste={onPaste}
         onChange={(e) => {
           onChange(e);
           playTypingSound();

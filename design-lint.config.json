@@ -1,12 +1,12 @@
 {
   "roots": ["src"],
   "tokenFiles": ["src/theme.ts", "src/tokens.ts"],
-  "canonicalDirs": ["src/components/core"],
+  "canonicalDirs": ["src/components/core", "components/Core"],
   "allowlist": [
     {
       "rule": "reuse",
       "path": "src/App.tsx",
-      "reason": "Existing token-styled inputs only: rail search (.rail-search), hidden file picker, settings-input rows (MCP link/key/relay, memory edit) and tool checkboxes. Core Input is a boxed field and would degrade these rows; check-tokens.mjs already sanctions this surface. Migrate only with a Shade row-input component."
+      "reason": "Only sanctioned raw fields remain: rail search input (.rail-search pill), hidden file picker (type=file, display:none), composer textarea (auto-grow, file paste/drop), and tool permission checkboxes. All settings text/password/relay/memory-edit fields use ShadeInput variant=row."
     },
     {
       "rule": "reuse",
@@ -20,8 +20,8 @@
     },
     {
       "rule": "tokens-border",
-      "path": "src/components/core",
-      "reason": "Canonical Shade-DS exact copies: quoted border:'none' resets (allowed reset form), the theme-shim border token object, and an Input.tsx explanatory comment. No painted plain CSS border; real borders use Theme helpers."
+      "path": "src/components/core/sub-components/theme-shim.ts",
+      "reason": "Theme token object definition only: border: { getBorder1px, getOutline2px } exposes the Theme helpers; it paints no plain CSS border. All other core files pass tokens-border under v2 reset-aware rules."
     },
     {
       "rule": "typography-tokens",

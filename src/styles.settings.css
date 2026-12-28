@@ -309,25 +309,6 @@
   gap: var(--shade-space-s);
 }
 
-.settings-card .settings-input, .settings-disclosure-body .settings-input {
-  flex: 1;
-  min-width: 0;
-  min-height: var(--shade-space-5xl);
-  padding: 0 var(--shade-space-m);
-  border-radius: var(--shade-radius-l);
-  /* Fill only (control identification), no border. */
-  background: var(--shade-base-surface-2);
-  color: var(--shade-base-content-1);
-  font-family: var(--shade-font-data);
-  font-size: var(--shade-body-l-size);
-  border: none;
-}
-
-.settings-card .settings-input:focus-visible, .settings-disclosure-body .settings-input:focus-visible {
-  outline: var(--shade-outline-2px-focus);
-  outline-offset: var(--shade-outline-offset);
-}
-
 .settings-disclosure-body select {
   min-height: var(--shade-space-5xl);
   border-radius: var(--shade-radius-l);
@@ -478,8 +459,6 @@
 }
 .connector-actions > button { flex: 1 1 0; }
 
-.settings-input::placeholder { font-family: var(--shade-font-readable); }
-
 /* Connect Vercel: three quiet steps, space + contrast only. */
 .cloud-steps {
   list-style: none;
@@ -514,12 +493,6 @@
   .settings-input-row { flex-wrap: wrap; }
   .settings-input-row .mono { flex: 1 1 100%; }
 }
-textarea.settings-input {
-  padding-top: var(--shade-space-s);
-  padding-bottom: var(--shade-space-s);
-  resize: vertical;
-}
-
 /* Account Preferences: Sound + Theme only (bare minimum). */
 .settings-theme-row{display:flex;align-items:center;justify-content:space-between;gap:var(--shade-space-m);min-height:var(--shade-space-6xl);padding:var(--shade-space-m)}
 .settings-theme-segmented{flex:1;min-width:min(var(--layout-segmented-min),100%);max-width:var(--layout-card-max)}

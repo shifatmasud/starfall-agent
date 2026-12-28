@@ -1827,8 +1827,7 @@ select {
   height: var(--shade-height-m);
   min-height: var(--shade-space-5xl);
   padding: var(--shade-space-s) var(--shade-space-l);
-  /* Standalone: Radius L, same as adjacent buttons. Inputs nested in
-     XL cards use .settings-input (inner = XL - Space M) instead. */
+  /* Standalone: Radius L, same as adjacent buttons. */
   border-radius: var(--shade-radius-l);
   border: none;
   background: var(--shade-base-surface-2);

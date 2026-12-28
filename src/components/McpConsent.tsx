@@ -63,7 +63,7 @@ export function McpConsent() {
     } catch { /* invalid redirect: stay, server would reject it too */ }
   };
   return (
-    <MotionConfig transition={gentleSpring}>
+    <MotionConfig transition={gentleSpring} reducedMotion="user">
       <main className="auth-gate">
         <motion.section className="auth-gate-card" initial={{ scale: 0.98 }}
           animate={{ scale: 1 }} transition={appearTransition}

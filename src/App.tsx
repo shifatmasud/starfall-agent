@@ -4340,7 +4340,7 @@ export default function App() {
 
 
   return (
-    <MotionConfig transition={gentleSpring}>
+    <MotionConfig transition={gentleSpring} reducedMotion="user">
     <div className="shell">
       <div
         className={`panel-scrim ${panelOpen ? "is-open" : ""}`}
@@ -5007,12 +5007,13 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           </div>
                         ) : null; })()}
                         <div className="settings-input-row">
-                          <input
+                          <ShadeInput
+                            variant="row"
                             type="text"
-                            className="settings-input"
                             value={server.url}
                             placeholder="Remote MCP server link (https://…)"
-                            aria-label={`${server.name} link`}
+                            ariaLabel={`${server.name} link`}
+                            wrapperStyle={{ flex: 1, minWidth: 0 }}
                             onChange={(e) => updateServer(server.id, { url: e.target.value })}
                             onPaste={(e) => {
                               const pasted = e.clipboardData.getData("text").trim();
@@ -5027,15 +5028,16 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                         </div>
                         <div className="settings-input-row">
                           <span className="mono" aria-hidden="true">Authorization: Bearer</span>
-                          <input
+                          <ShadeInput
+                            variant="row"
                             type="password"
-                            className="settings-input"
                             value={server.token}
                             placeholder={server.serverSide && !server.token
                               ? "Saved on server — paste to replace"
                               : "Paste your key only (if this server needs one)"}
-                            aria-label={`${server.name} Authorization Bearer key`}
+                            ariaLabel={`${server.name} Authorization Bearer key`}
                             autoComplete="off"
+                            wrapperStyle={{ flex: 1, minWidth: 0 }}
                             onChange={(e) => updateServer(server.id, { token: e.target.value })}
                           />
                         </div>
@@ -5162,13 +5164,14 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               </div>
                             )}
                             <div className="settings-input-row">
-                              <input
+                              <ShadeInput
+                                variant="row"
                                 type="text"
-                                className="settings-input"
                                 value={server.proxyUrl}
                                 placeholder="Relay link (optional, builders)"
-                                aria-label={`${server.name} relay link`}
+                                ariaLabel={`${server.name} relay link`}
                                 autoComplete="off"
+                                wrapperStyle={{ flex: 1, minWidth: 0 }}
                                 onChange={(e) => updateServer(server.id, { proxyUrl: e.target.value })}
                               />
                             </div>
@@ -5473,11 +5476,12 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                       </div>
                                       {editMemId === r.id ? (
                                         <div className="field-row">
-                                          <input
+                                          <ShadeInput
+                                            variant="row"
                                             type="text"
-                                            className="settings-input"
                                             value={editMemText}
-                                            aria-label="Edit memory"
+                                            ariaLabel="Edit memory"
+                                            wrapperStyle={{ flex: 1, minWidth: 0 }}
                                             onChange={(e) => setEditMemText(e.target.value)}
                                           />
                                           <div className="row btn-row-action">

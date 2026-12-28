@@ -32,7 +32,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     <div id="boot" role="status" aria-label="Loading Starfall"><div className="boot-stage"><picture><source media="(prefers-reduced-motion: reduce)" srcSet="/loader-static.webp?v=4b5543b5" /><img className="boot-img" src="/loader.webp?v=ba76f841" width={168} height={168} alt="" fetchPriority="high" decoding="sync" /></picture></div></div>
   );
   return (
-    <MotionConfig transition={gentleSpring}>
+    <MotionConfig transition={gentleSpring} reducedMotion="user">
       <main className="auth-gate">
         <section className="auth-gate-card" aria-labelledby="auth-gate-title">
           <svg className="auth-gate-star" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
