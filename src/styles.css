@@ -1194,7 +1194,7 @@ button[data-success] svg { flex: none; display: block; }
   position: relative;
 }
 /* Soft scroll fade instead of hard clip on overflowing multiline text (RCA-04) */
-/* #000 here is an alpha mask value (not a painted UI color) */
+/* black here is an alpha mask value (not a painted UI color) */
 .composer-input-wrap.has-scroll-fade textarea {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, var(--shade-base-content-1) var(--shade-space-l), var(--shade-base-content-1) calc(100% - var(--shade-space-m)), transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0, var(--shade-base-content-1) var(--shade-space-l), var(--shade-base-content-1) calc(100% - var(--shade-space-m)), transparent 100%);
@@ -1336,7 +1336,7 @@ button[data-success] svg { flex: none; display: block; }
   pointer-events: none;
   animation: mwb-glow-spin calc(var(--shade-time-4x) * 20) linear infinite;
 }
-/* Wide halo (-12px inset, 16px blur, 0.55 opacity) — balanced soft bleed into #121212 */
+/* Wide halo (-12px inset, 16px blur, 0.55 opacity) — balanced soft bleed into the dark surface */
 .mwb-scale::before {
   inset: calc(-1 * var(--shade-space-m));
   filter: blur(var(--shade-space-l));
@@ -2047,8 +2047,8 @@ select {
 }
 
 /* ---- Light-mode contrast (exact Shade-DS tokens only) ----
-   Light Success Content 1 (#1E8E3E on white = 4.21:1) and Warning
-   Content 1 (#E67C00 on white = 2.9:1) fail AA for small text, so light
+   Light Success Content 1 (4.21:1 on white) and Warning
+   Content 1 (2.9:1 on white) fail AA for small text, so light
    small status text uses exact Base Content 1; status color stays on
    borders/dots/tracks (containers + 1px custom borders). Dark values
    already pass, untouched. */
