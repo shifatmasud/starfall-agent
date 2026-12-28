@@ -116,8 +116,8 @@ check("memory actions order: Edit (secondary) before Forget (destructive)", () =
 check("empty Save/Add cannot look enabled", () => {
   assert.match(app, /disabled=\{!newMemText\.trim\(\)\}/);
 });
-check("touch targets stay Height.M (44px)", () => {
-  assert.match(styles, /\.btn-tap \{ min-height: var\(--shade-height-m\); \}/);
+check("touch targets at least 48x48 (Space.5XL)", () => {
+  assert.match(styles, /\.btn-tap \{ min-height: var\(--shade-space-5xl\); min-width: var\(--shade-space-5xl\); \}/); // touch target >=48x48 (Shifat 2026-12-28)
   assert.match(theme, /Height: \{ XS: 32, S: 40, M: 44/);
 });
 check("no plain CSS borders in settings (Shade custom 1px only)", () => {
@@ -385,8 +385,8 @@ check("hover StateLayer grow/shrink = scale only, zero opacity animation", () =>
 
 // --- Button min-size auto + soft ripple (Shifat 2026-12-28) ---
 check("button Height tokens are minimums, size auto, content wraps never cutoff", () => {
-  assert.match(button, /minHeight: theme\.height\['Height\.M'\]/);
-  assert.match(button, /minWidth: theme\.height\['Height\.M'\]/);
+  assert.match(button, /minHeight: theme\.space\['Space\.5XL'\], minWidth: theme\.space\['Space\.5XL'\]/);
+  assert.match(button, /minWidth: theme\.space\['Space\.5XL'\]/);
   assert.match(button, /width: 'auto'/);
   assert.ok(!/whiteSpace: 'nowrap'/.test(button), "button content still nowrap");
   assert.match(button, /overflowWrap: 'anywhere'/);

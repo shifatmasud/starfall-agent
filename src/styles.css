@@ -132,7 +132,7 @@ input, textarea, select { font-size: inherit; line-height: inherit; }
 
 /* ---- Layout-only helpers for Shade-DS Button ---- */
 .btn-auto { width: auto; flex: none; }
-.btn-tap { min-height: var(--shade-height-m); }
+.btn-tap { min-height: var(--shade-space-5xl); min-width: var(--shade-space-5xl); }
 /* Button icons never flex-shrink: inner content is a width:100% flex row,
    so a wide label (Forget) crushed the 16px trash svg to ~5px while the
    pencil survived — exact icon alignment RCA 2026-12-22. */
@@ -248,21 +248,21 @@ button[data-success] svg { flex: none; display: block; }
   align-items: center;
   justify-content: space-between;
   gap: var(--shade-space-s);
-  min-height: var(--shade-height-m);
+  min-height: var(--shade-space-5xl);
   padding: 0 var(--shade-space-xs) var(--shade-space-xs) var(--shade-space-m);
 }
 .panel-close {
   flex: none;
   width: auto;
   height: auto;
-  min-width: var(--shade-height-m);
-  min-height: var(--shade-height-m);
+  min-width: var(--shade-space-5xl);
+  min-height: var(--shade-space-5xl);
 }
 
 /* Panel New button left-aligned to exact same icon column as nav rows (RCA-06, RCA-07, RCA-20) */
 .rail-btn {
   width: 100%;
-  min-height: var(--shade-height-m);
+  min-height: var(--shade-space-5xl);
   flex: none;
 }
 .rail-btn-inner {
@@ -289,7 +289,7 @@ button[data-success] svg { flex: none; display: block; }
   display: flex;
   align-items: center;
   gap: var(--shade-space-s);
-  min-height: var(--shade-height-m);
+  min-height: var(--shade-space-5xl);
   padding: 0 var(--shade-space-l);
   border-radius: var(--shade-radius-l);
   background: var(--shade-base-surface-2);
@@ -367,7 +367,7 @@ button[data-success] svg { flex: none; display: block; }
 .rail-chat-open {
   flex: 1;
   min-width: 0;
-  min-height: var(--shade-height-m);
+  min-height: var(--shade-space-5xl);
   padding: 0 var(--shade-space-s) 0 var(--shade-space-l);
   border: none;
   background: transparent;
@@ -385,8 +385,8 @@ button[data-success] svg { flex: none; display: block; }
   flex: none;
   width: auto;
   height: auto;
-  min-width: var(--shade-height-m);
-  min-height: var(--shade-height-m);
+  min-width: var(--shade-space-5xl);
+  min-height: var(--shade-space-5xl);
   display: inline-grid;
   place-items: center;
   border: none;
@@ -405,7 +405,7 @@ button[data-success] svg { flex: none; display: block; }
   display: flex;
   align-items: center;
   gap: var(--shade-space-s);
-  min-height: var(--shade-height-m);
+  min-height: var(--shade-space-5xl);
   padding: 0 var(--shade-space-l);
   border-radius: var(--shade-radius-l);
   background: var(--shade-base-surface-2);
@@ -449,7 +449,7 @@ button[data-success] svg { flex: none; display: block; }
   align-items: center;
   gap: var(--shade-space-m);
   width: 100%;
-  min-height: var(--shade-height-m);
+  min-height: var(--shade-space-5xl);
   padding: 0 var(--shade-space-l);
   border: none;
   border-radius: var(--shade-radius-l);
@@ -634,8 +634,8 @@ button[data-success] svg { flex: none; display: block; }
   flex: none;
   width: auto;
   height: auto;
-  min-width: var(--shade-height-m);
-  min-height: var(--shade-height-m);
+  min-width: var(--shade-space-5xl);
+  min-height: var(--shade-space-5xl);
   margin-left: calc(-1 * var(--shade-space-m));
 }
 .brand-name {
@@ -677,7 +677,7 @@ button[data-success] svg { flex: none; display: block; }
 }
 .toast {
   max-width: min(var(--shade-panel-width), 100%);
-  min-height: var(--shade-height-s);
+  min-height: var(--shade-space-5xl);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -711,7 +711,7 @@ button[data-success] svg { flex: none; display: block; }
 }
 .toast-action {
   flex: none;
-  min-height: var(--shade-height-m);
+  min-height: var(--shade-space-5xl);
 }
 
 /* ---- Main stage & conversation ---- */
@@ -844,7 +844,7 @@ button[data-success] svg { flex: none; display: block; }
 .msg-actions {
   display: flex;
   align-items: center;
-  min-height: var(--shade-height-m);
+  min-height: var(--shade-space-5xl);
   margin-top: var(--shade-space-2xs);
   white-space: normal;
 }
@@ -852,10 +852,10 @@ button[data-success] svg { flex: none; display: block; }
   flex: none;
   width: auto;
   height: auto;
-  min-width: var(--shade-height-m);
-  min-height: var(--shade-height-m);
-  min-width: var(--shade-height-m);
-  min-height: var(--shade-height-m);
+  min-width: var(--shade-space-5xl);
+  min-height: var(--shade-space-5xl);
+  min-width: var(--shade-space-5xl);
+  min-height: var(--shade-space-5xl);
   margin-left: calc(-1 * var(--shade-space-m));
 }
 .msg.streaming { opacity: var(--shade-opacity-high); }
@@ -983,7 +983,7 @@ button[data-success] svg { flex: none; display: block; }
 .output-file {
   display: inline-flex;
   align-items: center;
-  min-height: var(--shade-height-m);
+  min-height: var(--shade-space-5xl);
   padding: 0 var(--shade-space-m);
   border-radius: var(--shade-radius-child-xl-m);
   background: var(--shade-base-surface-2);
@@ -1103,10 +1103,10 @@ button[data-success] svg { flex: none; display: block; }
   flex: none;
   width: auto;
   height: auto;
-  min-width: var(--shade-height-m);
-  min-height: var(--shade-height-m);
-  min-width: var(--shade-height-m);
-  min-height: var(--shade-height-m);
+  min-width: var(--shade-space-5xl);
+  min-height: var(--shade-space-5xl);
+  min-width: var(--shade-space-5xl);
+  min-height: var(--shade-space-5xl);
 }
 .attach-remove svg {
   transition: transform var(--shade-time-2x) var(--ease-out);
@@ -1149,8 +1149,8 @@ button[data-success] svg { flex: none; display: block; }
   flex: none;
   width: auto;
   height: auto;
-  min-width: var(--shade-height-m);
-  min-height: var(--shade-height-m);
+  min-width: var(--shade-space-5xl);
+  min-height: var(--shade-space-5xl);
 }
 
 .composer-input-wrap {
@@ -1207,8 +1207,8 @@ button[data-success] svg { flex: none; display: block; }
   flex: none;
   width: auto;
   height: auto;
-  min-width: var(--shade-height-m);
-  min-height: var(--shade-height-m);
+  min-width: var(--shade-space-5xl);
+  min-height: var(--shade-space-5xl);
 }
 .composer-btn {
   flex: none;
@@ -1416,8 +1416,8 @@ button[data-success] svg { flex: none; display: block; }
   flex: none;
   width: auto;
   height: auto;
-  min-width: var(--shade-height-m);
-  min-height: var(--shade-height-m);
+  min-width: var(--shade-space-5xl);
+  min-height: var(--shade-space-5xl);
   margin-left: calc(-1 * var(--shade-space-m));
 }
 .settings-title {
@@ -1638,7 +1638,7 @@ button[data-success] svg { flex: none; display: block; }
   border: none;
   font: inherit;
   text-align: left;
-  min-height: var(--shade-height-m);
+  min-height: var(--shade-space-5xl);
   padding: 0 var(--shade-space-s) 0 0;
   display: inline-flex;
   align-items: center;
@@ -1791,7 +1791,7 @@ select {
   flex: 1 1 auto;
   min-width: 0;
   height: var(--shade-height-m);
-  min-height: var(--shade-height-m);
+  min-height: var(--shade-space-5xl);
   padding: var(--shade-space-s) var(--shade-space-l);
   /* Standalone: Radius L, same as adjacent buttons. Inputs nested in
      XL cards use .settings-input (inner = XL - Space M) instead. */
@@ -1873,7 +1873,7 @@ select {
   gap: var(--shade-space-m);
   align-items: center;
   width: 100%;
-  min-height: var(--shade-height-m);
+  min-height: var(--shade-space-5xl);
   padding: var(--shade-space-xs) var(--shade-space-s);
   font-size: var(--shade-body-m-size);
   line-height: var(--shade-body-m-lh);
@@ -1999,7 +1999,7 @@ select {
     justify-content: space-between;
   }
   .topbar {
-    min-height: var(--shade-height-s);
+    min-height: var(--shade-space-5xl);
     padding: var(--shade-space-s) 0 0;
   }
   .stage-canvas.is-empty {
@@ -2095,10 +2095,10 @@ p, .settings-row-helper, .settings-intro, .rail-chats-empty {
 @media (pointer: coarse) {
   .rail-item, .rail-chat-row, .settings-row-btn,
   .settings-disclosure-trigger, .composer-add, .panel-close {
-    min-height: var(--shade-height-m);
+    min-height: var(--shade-space-5xl);
   }
   .composer-add, .panel-close {
-    min-width: var(--shade-height-m);
+    min-width: var(--shade-space-5xl);
   }
 }
 
