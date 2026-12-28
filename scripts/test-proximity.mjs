@@ -28,7 +28,9 @@ assert.match(settings, /\.settings-row-btn,\n\.settings-choice-row,\n\.settings-
 assert.match(settings, /\.settings-card \{[^}]*gap: var\(--shade-space-s\);/s);
 assert.match(rule(settings, ".settings-card-actions"), /margin-top: var\(--shade-space-xs\)/);
 // No double-counted void after a disclosure header or into a subblock.
-assert.match(rule(settings, ".settings-disclosure-body"), /padding: var\(--shade-space-xs\) 0 0/);
+// Inline M cancels the expandable card's negative margin (full-area
+// StateLayer covers trigger padding; body content stays on page edge).
+assert.match(rule(settings, ".settings-disclosure-body"), /padding: var\(--shade-space-xs\) var\(--shade-space-m\) 0/);
 assert.match(rule(settings, ".settings-subblock"), /padding-top: var\(--shade-space-s\)/);
 // Record cards: XL between cards, never tighter than card padding.
 assert.match(settings, /\.settings-record-item \+ \.settings-record-item \{ margin-top: var\(--shade-space-xl\); \}/);
