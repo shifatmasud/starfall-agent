@@ -248,11 +248,14 @@ button[data-success] svg { flex: none; display: block; }
   display: flex;
   flex-direction: column;
   gap: 0;
+  /* Even tighter (Shifat 2026-12-29): Space S rail gutter, XS top.
+     Rows stay 48px touch (Space 5XL); tightness comes from optical
+     insets/gaps around them, never from shrinking the target. */
   padding:
-    calc(var(--shade-space-s) + env(safe-area-inset-top))
-    var(--shade-space-m)
-    calc(var(--shade-space-l) + env(safe-area-inset-bottom))
-    calc(var(--shade-space-m) + env(safe-area-inset-left));
+    calc(var(--shade-space-xs) + env(safe-area-inset-top))
+    var(--shade-space-s)
+    calc(var(--shade-space-s) + env(safe-area-inset-bottom))
+    calc(var(--shade-space-s) + env(safe-area-inset-left));
   background: var(--shade-base-surface-1);
   border: none;
   /* Rail never scrolls: history scrolls, controls+avatar pin bottom. */
@@ -284,7 +287,8 @@ button[data-success] svg { flex: none; display: block; }
   justify-content: space-between;
   gap: var(--shade-space-s);
   min-height: var(--shade-space-5xl);
-  padding: 0 var(--shade-space-xs) 0 var(--shade-space-m);
+  padding: 0 0 0 var(--shade-space-m);
+  margin-right: calc(-1 * var(--shade-space-2xs));
 }
 .panel-close {
   flex: none;
@@ -305,7 +309,7 @@ button[data-success] svg { flex: none; display: block; }
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: var(--shade-space-m);
+  gap: var(--shade-space-s);
   font-size: var(--shade-label-l-size);
   line-height: var(--shade-label-l-lh);
   font-weight: var(--shade-label-l-weight);
@@ -314,7 +318,7 @@ button[data-success] svg { flex: none; display: block; }
 
 /* Past chats (Recents): familiar sidebar pattern, quiet Shade-DS.
    Search, time groups, active highlight, delete on the row. */
-.rail-chat-head { flex:none; display:flex; align-items:center; justify-content:space-between; gap:var(--shade-space-s); min-height:var(--shade-space-5xl); margin-top:var(--shade-space-s); padding:0 var(--shade-space-xs) 0 var(--shade-space-l); }
+.rail-chat-head { flex:none; display:flex; align-items:center; justify-content:space-between; gap:var(--shade-space-s); min-height:var(--shade-space-5xl); margin-top:var(--shade-space-xs); padding:0 0 0 var(--shade-space-m); margin-right:calc(-1 * var(--shade-space-2xs)); }
 .rail-chat-title { font-size:var(--shade-title-m-size); line-height:var(--shade-title-m-lh); font-weight:var(--shade-title-m-weight); color:var(--shade-base-content-1); }
 /* Proximity grouping (Shifat 2026-12-29): + and search are one
    related pair, so their glyphs sit Space L apart — the same inset
@@ -340,12 +344,12 @@ button[data-success] svg { flex: none; display: block; }
 }
 .rail-search {
   position: relative;
-  margin-top: var(--shade-space-xs);
+  margin-top: var(--shade-space-2xs);
   display: flex;
   align-items: center;
   gap: var(--shade-space-s);
   min-height: var(--shade-space-5xl);
-  padding: 0 var(--shade-space-s) 0 var(--shade-space-xl);
+  padding: 0 var(--shade-space-s) 0 var(--shade-space-m);
   border-radius: var(--shade-radius-full); /* design-lint-ignore: search pill exception (Shifat 2026-12-29) */
   background: var(--shade-base-surface-2);
   color: var(--shade-base-content-1);
@@ -365,13 +369,13 @@ button[data-success] svg { flex: none; display: block; }
 .rail-search input::placeholder { color: var(--shade-base-content-2); }
 .rail-chats-empty {
   margin: 0;
-  padding: 0 var(--shade-space-l);
+  padding: 0 var(--shade-space-m);
   font-size: var(--shade-body-s-size);
   line-height: var(--shade-body-s-lh);
   color: var(--shade-base-content-muted);
 }
 .rail-chat-list {
-  margin-top: var(--shade-space-xs);
+  margin-top: var(--shade-space-2xs);
   flex: 1;
   min-height: 0;
   display: flex;
@@ -395,11 +399,11 @@ button[data-success] svg { flex: none; display: block; }
 .rail-chat-open {
   display: flex;
   align-items: center;
-  gap: var(--shade-space-m);
+  gap: var(--shade-space-s);
   flex: 1;
   min-width: 0;
   min-height: var(--shade-space-5xl);
-  padding: var(--shade-space-s) var(--shade-space-l);
+  padding: var(--shade-space-xs) var(--shade-space-m);
   border: none;
   background: transparent;
   color: inherit;
@@ -446,7 +450,7 @@ button[data-success] svg { flex: none; display: block; }
   align-items: center;
   gap: var(--shade-space-s);
   min-height: var(--shade-space-5xl);
-  padding: 0 var(--shade-space-l);
+  padding: 0 var(--shade-space-m);
   border-radius: var(--shade-radius-l);
   background: var(--shade-base-surface-2);
   font-size: var(--shade-label-m-size);
@@ -477,10 +481,10 @@ button[data-success] svg { flex: none; display: block; }
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--shade-space-m);
+  gap: var(--shade-space-s);
   width: 100%;
   min-height: var(--shade-space-5xl);
-  padding: 0 var(--shade-space-l);
+  padding: 0 var(--shade-space-m);
   border: none;
   border-radius: var(--shade-radius-l);
   background: transparent;
@@ -550,7 +554,7 @@ button[data-success] svg { flex: none; display: block; }
   margin-top: auto;
   display: flex;
   flex-direction: column;
-  gap: var(--shade-space-xs);
+  gap: 0;
 }
 .rail-bottom {
   border: none;
@@ -1988,14 +1992,14 @@ select {
     height: 100dvh;
     width: var(--layout-rail-width);
     flex: none;
-    padding: var(--shade-space-l);
+    padding: var(--shade-space-s);
     transform: none;
     visibility: visible;
     will-change: auto;
     transition: none;
   }
   .rail-head {
-    padding: 0 var(--shade-space-s) var(--shade-space-s) var(--shade-space-l);
+    padding: 0 0 0 var(--shade-space-m);
   }
 
   /* Element-level override: token vars are inline on <html>, so a :root
