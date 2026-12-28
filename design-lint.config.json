@@ -1,7 +1,14 @@
 {
-  "roots": ["src"],
-  "tokenFiles": ["src/theme.ts", "src/tokens.ts"],
-  "canonicalDirs": ["src/components/core", "components/Core"],
+  "roots": [
+    "src"
+  ],
+  "tokenFiles": [
+    "src/theme.ts",
+    "src/tokens.ts"
+  ],
+  "canonicalDirs": [
+    "src/components/core"
+  ],
   "allowlist": [
     {
       "rule": "reuse",
@@ -17,11 +24,6 @@
       "rule": "reuse",
       "path": "src/components/primitives.tsx",
       "reason": "RowButton is the one sanctioned raw-button primitive (design-system lint 2026-12-24): full-width rows/disclosure headers reuse it with token classes + shared HoverPillRows StateLayer; check-tokens.mjs fails raw buttons anywhere else outside core."
-    },
-    {
-      "rule": "tokens-border",
-      "path": "src/components/core/sub-components/theme-shim.ts",
-      "reason": "Theme token object definition only: border: { getBorder1px, getOutline2px } exposes the Theme helpers; it paints no plain CSS border. All other core files pass tokens-border under v2 reset-aware rules."
     },
     {
       "rule": "typography-tokens",
