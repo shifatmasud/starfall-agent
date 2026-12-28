@@ -1696,11 +1696,6 @@ button[data-success] svg { flex: none; display: block; }
   gap: var(--shade-space-s);
   width: 100%;
 }
-.account-action-btn {
-  flex: 1 1 0;
-  min-width: 0;
-  width: 100%;
-}
 .account-confirm-row {
   display: flex;
   flex-direction: column;

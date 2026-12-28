@@ -10,6 +10,7 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const app = read("src/App.tsx");
 const accordion = read("src/components/core/Accordion.tsx");
 const toggle = read("src/components/core/Toggle.tsx");
+const segmented = read("src/components/core/SegmentedTab.tsx");
 const select = read("src/components/core/Select.tsx");
 const greeting = read("src/components/HomeGreeting.tsx");
 const css = read("src/styles.css") + read("src/styles.settings.css");
@@ -56,5 +57,19 @@ assert.match(app, /<h1 className="sr-only">Starfall<\/h1>/, "shell h1");
 // Gestalt borders: Content 3 only in consumer CSS (focus ring exempt).
 assert.doesNotMatch(css, /border-1px-content2/, "no Content-2 borders");
 assert.match(css, /border-1px-content3/, "Content-3 borders used");
+
+// Tab container div + theme toggle same color (2026-12-29): segmented
+// track (incl. Theme System/Light/Dark) and switch track both Base
+// Surface[3]; adjacent controls read as one group, never off.
+assert.match(segmented, /backgroundColor: theme\.Color\.Base\.Surface\[3\]/, "tab container Surface3");
+assert.match(toggle, /backgroundColor: theme\.Color\.Base\.Surface\[3\]/, "toggle track Surface3 = tab container");
+assert.match(app, /ariaLabel="Theme" layoutId="theme"/, "theme segmented present");
+
+// Sign out / Delete account CTAs: canonical Button exact, pill shape
+// (Button default Radius.Full), no bespoke radius/class/typography.
+assert.match(app, /label="Sign out"/, "sign out canonical label");
+assert.match(app, /label="Delete account data"/, "delete canonical label");
+assert.doesNotMatch(app, /account-action-btn/, "no bespoke account CTA class");
+assert.doesNotMatch(css, /\.account-action-btn/, "no bespoke account CTA CSS");
 
 console.log("test-a11y-gestalt: ok");

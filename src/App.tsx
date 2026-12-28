@@ -6252,8 +6252,8 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               <MorphPresence open={Boolean(github.entryUrl)}>
                               {github.entryUrl ? (
                                 <Button transition={gentleSpring} type="button" variant="secondary" size="M"
-                                  customRadius={btnRadius} className="btn-tap account-action-btn"
-                                  style={{ width: "100%", ...BTN_M_STYLE }}
+                                 
+                                  style={{ width: "100%" }}
                                   onClick={() => window.location.assign(`${github.entryUrl}/api/auth/cloudflare?next=provision`)}>
                                   <span>Update Starfall</span>
                                 </Button>
@@ -6263,13 +6263,13 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   type="button"
                                   variant="secondary"
                                   size="M"
-                                  customRadius={btnRadius}
-                                  className="btn-tap account-action-btn"
-                                  style={{ width: "100%", ...BTN_M_STYLE }}
+                                  label="Sign out"
+                                  icon={<SignOut weight="regular" aria-hidden="true" />}
+                                 
+                                 
+                                  style={{ width: "100%" }}
                                   onClick={() => void fetch("/api/auth/logout", { method: "POST" }).then(() => { setCachedGreeting(null); try { localStorage.removeItem(STORAGE_KEYS.greetingName); } catch { /* private mode */ } setGithub({ configured: true, user: null }); window.location.hash=""; window.location.reload(); })}
                                 >
-                                  <SignOut size={16} weight="regular" aria-hidden="true" />
-                                  <span>Sign out</span>
                                 </Button>
                               <MorphSwap activeKey={confirmDeleteAccount ? "confirm" : "action"}>
                               {!confirmDeleteAccount ? (
@@ -6277,13 +6277,13 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   type="button"
                                   variant="destructive"
                                   size="M"
-                                  customRadius={btnRadius}
-                                  className="btn-tap account-action-btn"
-                                  style={{ width: "100%", ...BTN_M_STYLE }}
+                                  label="Delete account data"
+                                  icon={<Trash weight="regular" aria-hidden="true" />}
+                                 
+                                 
+                                  style={{ width: "100%" }}
                                   onClick={() => setConfirmDeleteAccount(true)}
                                 >
-                                  <Trash size={16} weight="regular" aria-hidden="true" />
-                                  <span>Delete account data</span>
                                 </Button>
                               ) : (
                                 <motion.div layout className="account-confirm-row">
@@ -6293,9 +6293,9 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                       type="button"
                                       variant="tertiary"
                                       size="M"
-                                      customRadius={btnRadius}
-                                      className="btn-tap account-action-btn"
-                                      style={{ width: "100%", ...BTN_M_STYLE }}
+                                     
+                                     
+                                      style={{ width: "100%" }}
                                       onClick={() => setConfirmDeleteAccount(false)}
                                     >
                                       Keep
@@ -6304,9 +6304,9 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                       type="button"
                                       variant="destructive"
                                       size="M"
-                                      customRadius={btnRadius}
-                                      className="btn-tap account-action-btn"
-                                      style={{ width: "100%", ...BTN_M_STYLE }}
+                                     
+                                     
+                                      style={{ width: "100%" }}
                                       onClick={() => {
                                         void deleteAccountData()
                                           .then(async () => {
