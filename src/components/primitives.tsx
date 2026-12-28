@@ -15,8 +15,8 @@ import Toggle from "./core/Toggle";
  * token-styled classes (.settings-row-btn, .rail-chat-open, ...) and
  * the shared HoverPillRows StateLayer, so wrapping them in core Button
  * would add pill fill/padding/sound and degrade the row. This primitive
- * renders the identical <button> DOM; pill actions still use core
- * Button. check-tokens.mjs fails any raw <button> outside core/** and
+ * renders the identical button-element DOM; pill actions still use core
+ * Button. check-tokens.mjs fails any raw button element outside core/** and
  * this definition, so new rows reuse this instead of hand-rolling. */
 export const RowButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(
   function RowButton({ type = "button", ...rest }, ref) {
