@@ -4380,7 +4380,6 @@ export default function App() {
             variant="tertiary"
             size="M"
             customRadius="full"
-            customColor="var(--shade-base-content-2)"
             className="panel-close"
             onClick={() => closePanel(true)}
             aria-label="Close sidebar"
@@ -4396,10 +4395,10 @@ export default function App() {
           <motion.div layout="position" className="rail-chat-head">
             <motion.span layout="position" className="rail-chat-title">Chat</motion.span>
             <motion.span layout="position" className="rail-chat-actions">
-              <Button transition={gentleSpring} type="button" variant="tertiary" size="M" customRadius="full" customColor="var(--shade-base-content-1)" className="rail-icon-btn" aria-label="New chat" title="New chat" onClick={startNewChat} {...ROW_NO_SCALE}>
+              <Button transition={gentleSpring} type="button" variant="tertiary" size="M" customRadius="full" className="rail-icon-btn" aria-label="New chat" title="New chat" onClick={startNewChat} {...ROW_NO_SCALE}>
                 <Plus size={20} weight="regular" aria-hidden="true" />
               </Button>
-              <Button transition={gentleSpring} type="button" variant="tertiary" size="M" customRadius="full" customColor="var(--shade-base-content-1)" customFill={chatSearchOpen ? "var(--shade-base-surface-2)" : undefined} className="rail-icon-btn" aria-label="Search chats" title="Search chats" aria-expanded={chatSearchOpen} aria-controls="rail-chat-search" onClick={() => { setChatSearchOpen((v) => !v); if (chatSearchOpen) setChatSearch(""); }} {...ROW_NO_SCALE}>
+              <Button transition={gentleSpring} type="button" variant="tertiary" size="M" customRadius="full" className="rail-icon-btn" aria-label="Search chats" title="Search chats" aria-expanded={chatSearchOpen} aria-controls="rail-chat-search" onClick={() => { setChatSearchOpen((v) => !v); if (chatSearchOpen) setChatSearch(""); }} {...ROW_NO_SCALE}>
                 <MagnifyingGlass size={20} weight="regular" aria-hidden="true" />
               </Button>
             </motion.span>
@@ -4436,7 +4435,7 @@ export default function App() {
                       <motion.div layout className="rail-chat-confirm">
                         <motion.span layout="position">Delete this chat?</motion.span>
                         <Button transition={gentleSpring} type="button" variant="tertiary" size="S" customRadius={shadeTokens.Radius.L} className="btn-auto btn-tap" onClick={() => setConfirmDeleteChatId(null)}>Keep</Button>
-                        <Button transition={gentleSpring} type="button" variant="destructive" size="S" customRadius={shadeTokens.Radius.L} className="btn-auto btn-tap" onClick={() => deleteChat(chat.id)}>Delete</Button>
+                        <Button transition={gentleSpring} type="button" variant="primary" state="error" size="S" customRadius={shadeTokens.Radius.L} className="btn-auto btn-tap" onClick={() => deleteChat(chat.id)}>Delete</Button>
                       </motion.div>
                     ) : (
                       <motion.div layout data-hover-row className={`rail-chat-row ${isActive ? "is-active" : ""}`}>
@@ -4646,7 +4645,6 @@ export default function App() {
               variant="tertiary"
               size="M"
               customRadius="full"
-              customColor="var(--shade-base-content-2)"
               className="menu-btn"
               onClick={() => { unlockUiSounds(); setPanelOpen(true); playUiSound("panelOpen"); }}
               aria-label="Open sidebar"
@@ -4721,7 +4719,7 @@ export default function App() {
                             variant="tertiary"
                             size="M"
                             customRadius="full"
-                            customColor={copiedMsgId === m.id ? "var(--shade-success-content-1)" : "var(--shade-base-content-2)"}
+                            state={copiedMsgId === m.id ? "success" : "default"}
                             className="msg-action-btn"
                             onClick={() => void copyAssistantMessage(m.id, m.text)}
                             aria-label={copiedMsgId === m.id ? "Copied" : "Copy"}
@@ -4792,7 +4790,6 @@ export default function App() {
                         variant="tertiary"
                         size="S"
                         customRadius="full"
-                        customColor="var(--shade-base-content-2)"
                         className="attach-remove"
                         onClick={() => removeAttachment(a.id)}
                         aria-label={`Remove ${a.name}`}
@@ -4811,7 +4808,6 @@ export default function App() {
                     variant="tertiary"
                     size="M"
                     customRadius="full"
-                    customColor="var(--shade-base-content-2)"
                     className="composer-add"
                     onClick={() => fileInputRef.current?.click()}
                     aria-label="Add files"
@@ -4865,7 +4861,7 @@ export default function App() {
                   <AnimatePresence initial={false} mode="popLayout">
                   {!activeWorking && typed.trim() && (
                     <motion.span key="mic" {...morph} style={{ display: "inline-flex", flex: "none" }}>
-                    <Button transition={gentleSpring} type="button" variant="tertiary" size="M" customRadius="full" customColor="var(--shade-base-content-2)" className="composer-btn-mic" onClick={startTalking} aria-label="Talk" title="Talk">
+                    <Button transition={gentleSpring} type="button" variant="tertiary" size="M" customRadius="full" className="composer-btn-mic" onClick={startTalking} aria-label="Talk" title="Talk">
                       <Microphone size={18} weight="fill" aria-hidden="true" />
                     </Button>
                     </motion.span>
@@ -5149,7 +5145,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               </Button>
                               <Button transition={gentleSpring} 
                                 type="button"
-                                variant="destructive"
+                                variant="primary" state="error"
                                 size="M"
                                 customRadius={btnRadius}
                                 className="btn-auto btn-tap"
@@ -5197,7 +5193,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               <motion.div layout className="settings-card-actions">
                                 <Button transition={gentleSpring}
                                   type="button"
-                                  variant="destructive"
+                                  variant="primary" state="error"
                                   size="M"
                                   customRadius={btnRadius}
                                   className="btn-auto btn-tap"
@@ -5424,7 +5420,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           {mcpKeys.map(k=>(
                             <motion.div {...morph} className="settings-input-row" key={k.id}>
                               <motion.span layout="position" className="mono mcp-guide-url">{k.name} · {k.prefix}…</motion.span>
-                              <Button transition={gentleSpring} type="button" variant="destructive" size="M" customRadius={btnRadius} className="btn-auto btn-tap" style={BTN_M_STYLE}
+                              <Button transition={gentleSpring} type="button" variant="primary" state="error" size="M" customRadius={btnRadius} className="btn-auto btn-tap" style={BTN_M_STYLE}
                                 onClick={() => { void fetch("/api/mcp-server?action=keys/revoke",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:k.id})}).then(()=>loadMcpKeys()); }}>
                                 <span>Revoke</span>
                               </Button>
@@ -5591,7 +5587,6 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                             <Button transition={gentleSpring} 
                                               type="button"
                                               variant="secondary"
-                                              customFill="var(--shade-base-surface-3)"
                                               size="M"
                                               customRadius={btnRadius}
                                               className="btn-auto btn-tap"
@@ -5603,7 +5598,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                             </Button>
                                             <Button transition={gentleSpring} 
                                               type="button"
-                                              variant="destructive"
+                                              variant="primary" state="error"
                                               size="M"
                                               customRadius={btnRadius}
                                               className="btn-auto btn-tap"
@@ -5638,7 +5633,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               {!confirmForgetAll ? (
                                 <Button transition={gentleSpring} 
                                   type="button"
-                                  variant="destructive"
+                                  variant="primary" state="error"
                                   size="M"
                                   customRadius={btnRadius}
                                   className="btn-auto btn-tap"
@@ -5663,7 +5658,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   </Button>
                                   <Button transition={gentleSpring} 
                                     type="button"
-                                    variant="destructive"
+                                    variant="primary" state="error"
                                     size="M"
                                     customRadius={btnRadius}
                                     className="btn-auto btn-tap"
@@ -5927,7 +5922,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                         </Button>
                                         <Button transition={gentleSpring} 
                                           type="button"
-                                          variant="destructive"
+                                          variant="primary" state="error"
                                           size="M"
                                           customRadius={btnRadius}
                                           className="btn-auto btn-tap"
@@ -6006,7 +6001,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               </Button>
                               <Button transition={gentleSpring} 
                                 type="button"
-                                variant="destructive"
+                                variant="primary" state="error"
                                 size="M"
                                 customRadius={btnRadius}
                                 className="btn-auto btn-tap"
@@ -6156,7 +6151,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   onClick={() => window.open("https://chatgpt.com/settings/usage", "_blank", "noopener,noreferrer")}>
                                   Manage usage
                                 </Button>
-                                <Button transition={gentleSpring} type="button" variant="destructive" size="M"
+                                <Button transition={gentleSpring} type="button" variant="primary" state="error" size="M"
                                   customRadius={btnRadius} className="btn-auto btn-tap" style={BTN_M_STYLE}
                                   onClick={() => void fetch("/api/chatgpt", { method: "DELETE" })
                                     .then(() => { setChatgpt({ connected: false }); setKeyMsg("ChatGPT disconnected. Gemini is your lane again."); })}>
@@ -6272,7 +6267,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               {!confirmDeleteAccount ? (
                                 <Button transition={gentleSpring} 
                                   type="button"
-                                  variant="destructive"
+                                  variant="primary" state="error"
                                   size="M"
                                   label="Delete account data"
                                   icon={<Trash weight="regular" aria-hidden="true" />}
@@ -6299,7 +6294,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     </Button>
                                   <Button transition={gentleSpring} 
                                       type="button"
-                                      variant="destructive"
+                                      variant="primary" state="error"
                                       size="M"
                                      
                                      

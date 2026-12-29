@@ -109,9 +109,9 @@ check("all settings pages present", () => {
   for (const s of ["connectors", "mcp", "memory", "schedules", "key", "account", "install"])
     assert.ok(app.includes(`section === "${s}"`), `missing page ${s}`);
 });
-check("memory actions order: Edit (secondary) before Forget (destructive)", () => {
+check("memory actions order: Edit (secondary) before Forget (primary+error)", () => {
   const rec = app.slice(app.indexOf("settings-record-actions"), app.indexOf("settings-danger-row"));
-  assert.ok(rec.indexOf('variant="secondary"') < rec.indexOf('variant="destructive"'));
+  assert.ok(rec.indexOf('variant="secondary"') < rec.indexOf('state="error"'));
 });
 check("empty Save/Add cannot look enabled", () => {
   assert.match(app, /disabled=\{!newMemText\.trim\(\)\}/);
@@ -187,7 +187,11 @@ check("primary button variant = exact Shade Accent, no invented fill", () => {
   const btn = read("src/components/core/Button.tsx");
   assert.match(btn, /variant === 'primary'[\s\S]{0,120}theme\.Color\.Accent\.Surface\['1'\]/, "primary fill is Accent Surface 1");
   assert.match(btn, /variant === 'primary'[\s\S]{0,120}theme\.Color\.Accent\.Content\['1'\]/, "primary text is Accent Content 1");
-  assert.match(btn, /case 'primary':[\s\S]{0,160}Effect\.Shadow\.Drop\.1/, "primary shadow token");
+  assert.match(btn, /variant === 'primary'[\s\S]{0,120}Effect\.Shadow\.Drop\.1/, "primary shadow token");
+  // One Button (2026-12-29): 3 variants + Error/Success states only.
+  assert.match(btn, /ButtonVariant = 'primary' \| 'secondary' \| 'tertiary';/, "3 variants only");
+  assert.match(btn, /ButtonState = 'default' \| 'error' \| 'success';/, "error/success states");
+  assert.ok(!/customFill|customColor/.test(btn), "no bespoke color props");
   const theme = read("src/theme.ts");
   assert.match(theme, /Accent: \{\s*Surface: \{ 1: "#0f0f0f" \},\s*Content: \{ 1: "#f0f0f0" \}/, "light primary black on white");
   assert.match(theme, /Accent: \{\s*Surface: \{ 1: "#f0f0f0" \},\s*Content: \{ 1: "#0f0f0f" \}/, "dark primary white on black");

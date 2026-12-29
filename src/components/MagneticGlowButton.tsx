@@ -222,7 +222,6 @@ export const MagneticGlowButton = React.forwardRef<HTMLButtonElement, MagneticGl
               variant="tertiary"
               size="L"
               customRadius="full"
-              customColor="var(--shade-accent-content-1)"
               className={className ? `mwb-btn ${className}` : "mwb-btn"}
               disabled={disabled}
               whileHover={LOCK_SCALE}

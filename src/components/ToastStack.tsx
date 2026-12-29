@@ -97,7 +97,6 @@ export function ToastStack({
                 variant="tertiary"
                 size="M"
                 customRadius={shadeTokens.Radius.L - shadeTokens.Space.XS}
-                customColor="var(--shade-base-content-1)"
                 className="toast-action"
                 onClick={() => {
                   const run = toast.onAction;

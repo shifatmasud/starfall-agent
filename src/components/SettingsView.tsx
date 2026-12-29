@@ -493,7 +493,7 @@ export function SettingsView({
                       </Button>
                       <Button transition={gentleSpring}
                         type="button"
-                        variant="destructive"
+                        variant="primary" state="error"
                         size="M"
                         customRadius={shadeTokens.Radius.L}
                         onClick={() => void handleDisconnectUpsy()}
