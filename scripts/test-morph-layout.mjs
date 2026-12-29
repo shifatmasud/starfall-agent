@@ -128,4 +128,10 @@ check("panel scrim: constant-opacity scaleX morph, never opacity fade", () => {
   assert.match(scrim, /transition:\s*transform var\(--shade-time-subtle-2\)/, "scrim morph must share rail Shade time");
 });
 
+check("full width equal gaps: no width pin on page wrapper, no scrollbar-gutter reserve", () => {
+  const swap = primitives.slice(primitives.indexOf("export function MorphPageSwap"));
+  assert.ok(!/width:\s*"100%"/.test(swap), "MorphPageSwap width:100% breaks settings bleed compensation (right gap)");
+  assert.ok(!/scrollbar-gutter:\s*stable/.test(styles), "scrollbar-gutter reserve steals right-edge width (unequal gaps)");
+});
+
 console.log(`morph-layout: ${n} checks passed`);

@@ -209,7 +209,13 @@ export function MorphPageSwap({ activeKey, fill, children }: {
     <div
       key={activeKey}
       data-morph-page={activeKey}
-      style={{ flex: 1, minHeight: 0, minWidth: 0, width: "100%", display: "flex", flexDirection: "column" }}
+      /* No width:100% (Shifat 2026-12-30 right-gap RCA): inside
+         .settings-page the bleed-compensation rule gives this wrapper
+         negative inline margins + equal padding; width:100% pinned it
+         to the content box, so padding ate 2x Space L from the right
+         only and every Settings section stopped short of the right
+         gutter. Flex stretch fills full width with equal gaps. */
+      style={{ flex: 1, minHeight: 0, minWidth: 0, display: "flex", flexDirection: "column" }}
     >
       {children}
     </div>
@@ -262,7 +268,8 @@ export function SwitchRow({
   return (
     <motion.div
       layout
-      data-hover-row
+      /* No hover StateLayer on toggles (Shifat 2026-12-30): the switch
+         itself is the feedback; row hover grabbed attention. */
       className="switch-row"
       aria-disabled={disabled || undefined}
       onClick={() => { if (!disabled) onToggle(); }}

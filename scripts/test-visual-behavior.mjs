@@ -471,4 +471,10 @@ check("chat list hover = shared pill glide, one free layer, no retrigger", () =>
     "pill must glide via transform x/y");
 });
 
+check("no hover StateLayer on toggles or tabs (Shifat 2026-12-30)", () => {
+  assert.ok(!/data-hover-row[^>]*className="switch-row"|className="switch-row"[^>]*data-hover-row/.test(primitives),
+    "SwitchRow hover returned");
+  assert.ok(!/data-hover-row[^>]*settings-theme-row/.test(app), "theme tab row hover returned");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

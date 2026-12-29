@@ -19,9 +19,9 @@
 /* Layout tokens (--z-*, --page-gutter) are injected from src/theme.ts
    getShadeCssVars — single token source, no hand-declared :root values. */
 html {
-  /* Reserve scrollbar space always: settings scroll vs home fixed
-     otherwise shifts width mid-transition (jitter). */
-  scrollbar-gutter: stable;
+  /* No scrollbar-gutter reserve (Shifat 2026-12-30): shell is 100dvh
+     overflow hidden, html never scrolls; the reserve only stole
+     width from the right edge, breaking equal page gaps. */
 }
 /* Ultra-minimal scrollbar (Shifat 2026-12-21 20:52): the browser default
    thick gray bar + arrow buttons grabbed attention on the calm UI.
@@ -822,7 +822,7 @@ button[data-success] svg { flex: none; display: block; }
   margin-inline: calc(-1 * var(--shade-space-l));
   padding-inline: var(--shade-space-l);
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
+  /* No scrollbar-gutter reserve: equal left/right gaps (2026-12-30). */
   -webkit-overflow-scrolling: touch;
 }
 .thread-area.is-empty {
@@ -1440,7 +1440,7 @@ button[data-success] svg { flex: none; display: block; }
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
+  /* No scrollbar-gutter reserve: equal left/right gaps (2026-12-30). */
   -webkit-overflow-scrolling: touch;
   padding-bottom: calc(var(--shade-space-9xl) + env(safe-area-inset-bottom));
 }

@@ -6356,7 +6356,8 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               stateText={soundsOn ? "On" : "Off"}
                               onToggle={() => { const next = !soundsOn; setSoundsOn(next); setSoundsEnabled(next); }}
                             />
-                            <motion.div layout data-hover-row className="settings-theme-row" role="group" aria-label="Theme">
+                            {/* No hover StateLayer on tabs (Shifat 2026-12-30). */}
+                            <motion.div layout className="settings-theme-row" role="group" aria-label="Theme">
                               <motion.span layout="position" className="settings-row-text">
                                 <motion.span layout="position" className="settings-row-label">Theme</motion.span>
                                 <span className="settings-row-helper">System, light, or dark.</span>
