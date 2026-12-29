@@ -43,10 +43,10 @@ const TextArea: React.FC<TextAreaProps> = ({ value, onChange, onFocus, onBlur, s
     backgroundColor: theme.Color.Base.Surface[3],
     padding: theme.space['Space.M'],
     borderRadius: theme.radius['Radius.M'],
+    border: 'none',
     color: theme.Color.Base.Content[1],
     resize: 'none',
     outline: 'none',
-    ...theme.border.getBorder1px(theme.Color.Base.Surface[3]),
   };
 
   return (
@@ -67,12 +67,10 @@ const TextArea: React.FC<TextAreaProps> = ({ value, onChange, onFocus, onBlur, s
         playTypingSound();
       }}
       onFocus={(e) => {
-        e.currentTarget.style.boxShadow = theme.border.getBorder1px(theme.Color.Base.Content[1]).boxShadow;
         playSound('press');
         if (onFocus) onFocus();
       }}
       onBlur={(e) => {
-        e.currentTarget.style.boxShadow = theme.border.getBorder1px(theme.Color.Base.Surface[3]).boxShadow;
         playSound('release');
         if (onBlur) onBlur();
       }}

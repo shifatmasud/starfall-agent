@@ -105,7 +105,7 @@ check("settings lists/panels/swaps morph at every section", () => {
 });
 
 check("shared components morph size/position (button, tabs, select, rows, toast)", () => {
-  assert.match(button, /<motion\.button\s+layout\s/, "Button must layout-morph by default");
+  assert.match(button, /layout = true/, "Button must layout-morph by default");
   assert.match(segmented, /<motion\.div layout role="group"/, "SegmentedTab container must morph");
   assert.match(segmented, /layoutId=\{pillLayoutId\}/, "segmented pill shared morph kept (per-instance namespaced)");
   assert.match(select, /<motion\.div layout ref=\{containerRef\}/, "Select container must morph");

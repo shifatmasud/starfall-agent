@@ -1995,6 +1995,7 @@ select {
   .panel-scrim { display: none; }
   .toast-stack { left: var(--layout-rail-width); }
   /* Override Button.tsx inline display:inline-flex on desktop persistent rail (RCA-16) */
+  .panel-close { display: none !important; }
   .topbar-left { display: none; }
 
   .rail {

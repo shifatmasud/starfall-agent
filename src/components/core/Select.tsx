@@ -25,7 +25,6 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion';
 import { useTheme } from './sub-components/theme-shim';
 import { playSound } from '../../services/soundService';
-import { shadeTokens } from '../../theme';
 import { stateLayerGrowTransition, stateLayerMoveTransition, stateLayerShrinkTransition } from '../../motion';
 
 /**
@@ -314,7 +313,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
       initial={{ scale: 0.98 }}
       animate={{ scale: 1 }}
       exit={{ scale: 0.98 }}
-      transition={{ duration: shadeTokens.Time['2x'] / 1000, ease: [0.23, 1, 0.32, 1] }}
+      transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
       onMouseMove={handleMouseMove}
       onTouchMove={handleTouchMove}
       onTouchEnd={() => {

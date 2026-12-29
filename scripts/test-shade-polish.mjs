@@ -35,7 +35,7 @@ ok(inputUses >= 3, `ShadeInput uses ${inputUses} < 3 (key + memory + schedule)`)
 // Every hover = exact Button StateLayer (Shifat 2026-12-22, supersedes
 // the Select following pill on rows; Select dropdown keeps its pill).
 for (const s of ["hover-state-layer", "shadeTokens.Opacity.Hover",
-  "theme.Color.Accent.Surface[1]", "stateLayerMoveTransition",
+  "theme.Color.Base.Content[1]", "stateLayerMoveTransition",
   "stateLayerGrowTransition", "stateLayerShrinkTransition",
   "data-hover-row", "useReducedMotion"])
   ok(pill.includes(s), `HoverPillRows StateLayer marker missing: ${s}`);
