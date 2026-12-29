@@ -392,9 +392,12 @@ button[data-success] svg { flex: none; display: block; }
   color: var(--shade-base-content-1);
 }
 
-.rail-chat-row.is-active {
-  background: var(--shade-base-surface-2);
-  color: var(--shade-base-content-1);
+.rail-chat-row.is-active { color: var(--shade-base-content-1); }
+.rail-chat-row.is-active::before {
+  content: ""; position: absolute; left: 0; right: 0;
+  top: var(--shade-space-xs); bottom: var(--shade-space-xs);
+  border-radius: var(--shade-radius-l);
+  background: var(--shade-base-surface-2); pointer-events: none;
 }
 .rail-chat-open {
   display: flex;
@@ -402,8 +405,9 @@ button[data-success] svg { flex: none; display: block; }
   gap: var(--shade-space-s);
   flex: 1;
   min-width: 0;
-  min-height: var(--shade-space-5xl);
-  padding: var(--shade-space-xs) var(--shade-space-m);
+  position: relative;
+  min-height: var(--shade-space-3xl);
+  padding: 0 var(--shade-space-m);
   border: none;
   background: transparent;
   color: inherit;
@@ -473,8 +477,9 @@ button[data-success] svg { flex: none; display: block; }
   flex-direction: column;
 }
 /* One clean list (Shifat 2026-12-29): no group labels, no group
-   breaks — every nav row is one 48px touch row in a single tight
-   Gestalt rhythm (item->item text 28, no flex gap). Settings page
+   breaks — visual pitch Space 3XL (40) with Space XS pill inset
+   (32px hover/active), invisible hit extension back to 48. Text
+   gap 20, no flex gap. Settings page
    keeps its group headings; the rail is just the clean list. */
 .rail-item {
   isolation: isolate;
@@ -483,7 +488,7 @@ button[data-success] svg { flex: none; display: block; }
   align-items: center;
   gap: var(--shade-space-s);
   width: 100%;
-  min-height: var(--shade-space-5xl);
+  min-height: var(--shade-space-3xl);
   padding: 0 var(--shade-space-m);
   border: none;
   border-radius: var(--shade-radius-l);
@@ -499,9 +504,17 @@ button[data-success] svg { flex: none; display: block; }
 .rail-item:hover { color: var(--shade-base-content-1); }
 .rail-item.active { background: transparent; color: var(--shade-base-content-1); }
 .rail-item.active:hover { background: transparent; }
+/* Tight visual pitch, full touch: invisible Space XS extension
+   above/below each 40px row restores the 48px hit target. */
+.rail-item::after, .rail-chat-open::after {
+  content: ""; position: absolute; left: 0; right: 0;
+  top: calc(-1 * var(--shade-space-xs));
+  bottom: calc(-1 * var(--shade-space-xs));
+}
 .rail-active-bg {
   position: absolute;
-  inset: 0;
+  left: 0; right: 0;
+  top: var(--shade-space-xs); bottom: var(--shade-space-xs);
   z-index: 0;
   border-radius: var(--shade-radius-l);
   background: var(--shade-base-surface-2);

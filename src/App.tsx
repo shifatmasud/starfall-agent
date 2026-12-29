@@ -4425,7 +4425,7 @@ export default function App() {
                 : "Past chats stay on this device. Sign in to sync them."}
             </motion.p>
           ) : (
-            <HoverPillRows initial={morph.initial} animate={morph.animate} exit={morph.exit} className="rail-chat-list" role="list" aria-label="Past chats" pillRadius={`${shadeTokens.Radius.L}px`}>
+            <HoverPillRows initial={morph.initial} animate={morph.animate} exit={morph.exit} className="rail-chat-list" role="list" aria-label="Past chats" pillRadius={`${shadeTokens.Radius.L}px`} pillInsetY={shadeTokens.Space.XS}>
               <AnimatePresence initial={false} mode="popLayout">
               {visibleChatSessions.map((chat) => {
                 const isActive = chat.id === activeChatId && route.page === "main";
@@ -4472,7 +4472,7 @@ export default function App() {
         </motion.div>
 
         <motion.div layout="position" className="rail-controls">
-        <HoverPillRows as="nav" scrubBlocksScroll className="rail-nav" aria-label="Sections" pillRadius={`${shadeTokens.Radius.M}px`}>
+        <HoverPillRows as="nav" scrubBlocksScroll className="rail-nav" aria-label="Sections" pillRadius={`${shadeTokens.Radius.M}px`} pillInsetY={shadeTokens.Space.XS}>
           <motion.a layout
             data-hover-row className={`rail-item ${route.page === "settings" && (route.section === "connectors" || route.section === "upsy") ? "active" : ""}`}
             href="#/settings/connectors"

@@ -39,6 +39,8 @@ interface HoverPillRowsProps {
   role?: string;
   'aria-label'?: string;
   pillRadius?: string | number;
+  /** Visual pill inset from row top/bottom (sidebar tight rows); hit row unchanged. */
+  pillInsetY?: number;
   /** Sidebar/selectors: scroll blocked while scrubbing (touch-action none). */
   scrubBlocksScroll?: boolean;
   children: React.ReactNode;
@@ -57,7 +59,7 @@ interface HoverLayer {
 // instead of dying and retriggering at every group boundary.
 const HoverLayerContext = createContext<HoverLayer | null>(null);
 
-function useHoverLayer(pillRadius?: string | number): HoverLayer & { containerRef: React.RefObject<HTMLElement | null> } {
+function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer & { containerRef: React.RefObject<HTMLElement | null> } {
   const { theme } = useTheme();
   const reducedMotion = useReducedMotion();
   const containerRef = useRef<HTMLElement | null>(null);
@@ -91,11 +93,12 @@ function useHoverLayer(pillRadius?: string | number): HoverLayer & { containerRe
     const c = containerRef.current!;
     const cr = c.getBoundingClientRect();
     const r = el.getBoundingClientRect();
+    const inset = Math.min(pillInsetY, Math.max(0, (r.height - 1) / 2));
     return {
-      top: r.top - cr.top + c.scrollTop,
+      top: r.top - cr.top + c.scrollTop + inset,
       left: r.left - cr.left + c.scrollLeft,
       width: r.width,
-      height: r.height,
+      height: r.height - inset * 2,
       radius: pillRadius != null ? String(pillRadius)
         : getComputedStyle(el).borderRadius || '0px',
     };
@@ -281,10 +284,10 @@ export const HoverLayerGroup: React.FC<{
 };
 
 export const HoverPillRows: React.FC<HoverPillRowsProps> = ({
-  as = 'div', className, role, 'aria-label': ariaLabel, pillRadius, scrubBlocksScroll, initial, animate, exit, children,
+  as = 'div', className, role, 'aria-label': ariaLabel, pillRadius, pillInsetY, scrubBlocksScroll, initial, animate, exit, children,
 }) => {
   const shared = useContext(HoverLayerContext);
-  const own = useHoverLayer(pillRadius);
+  const own = useHoverLayer(pillRadius, pillInsetY);
   return React.createElement(
     motion[as] as React.ElementType,
     {

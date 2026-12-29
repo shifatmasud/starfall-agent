@@ -37,7 +37,7 @@ assert.match(settings, /\.settings-record-item \+ \.settings-record-item \{ marg
 // AI selector rows separate at L, label->control stays XS.
 assert.match(settings, /\.ai-settings \{[^}]*gap: var\(--shade-space-l\)/);
 // Sidebar nav one clean list (Shifat 2026-12-29): no group labels,
-// no group breaks — item->item text 28 throughout (48px touch rows,
+// no group breaks — item->item text 20 throughout (40px pitch, 48px hit,
 // no flex gap), so proximity reads as one list, never groups.
 assert.doesNotMatch(styles, /\.rail-nav-label/);
 assert.doesNotMatch(rule(styles, ".rail-nav"), /gap:/);
@@ -54,17 +54,20 @@ assert.match(rule(styles, ".rail-chat-actions"), /gap:0/);
 assert.match(styles, /\.rail-chat-actions \.rail-icon-btn \+ \.rail-icon-btn \{ margin-left:calc\(-1 \* var\(--shade-space-m\)\); \}/);
 assert.match(styles, /\n\.rail-icon-btn \{[^}]*min-width:var\(--shade-space-5xl\); min-height:var\(--shade-space-5xl\)/);
 
-// Even tighter sidebar (Shifat 2026-12-29): 48px touch rows are the
-// floor, so tightness is optical — Space S rail gutter, one 20px
+// Even tighter sidebar (Shifat 2026-12-29): Space S rail gutter, one 20px
 // inset column (S+M) for logo/Chat/chat names/nav icons, icon->label
 // Space S, section margins XS/2XS, controls gap 0.
 assert.match(rule(styles, ".rail"), /calc\(var\(--shade-space-xs\) \+ env\(safe-area-inset-top\)\)\s+var\(--shade-space-s\)\s+calc\(var\(--shade-space-s\) \+ env\(safe-area-inset-bottom\)\)/);
 assert.match(styles, /\.rail \{[^}]*padding: var\(--shade-space-s\);/s);
 assert.match(rule(styles, ".rail-head"), /padding: 0 0 0 var\(--shade-space-m\);/);
 assert.match(rule(styles, ".rail-chat-head"), /margin-top:var\(--shade-space-xs\); padding:0 0 0 var\(--shade-space-m\);/);
-assert.match(styles, /\n\.rail-item \{[^}]*gap: var\(--shade-space-s\);[^}]*min-height: var\(--shade-space-5xl\);[^}]*padding: 0 var\(--shade-space-m\);/s);
-assert.match(styles, /\n\.rail-chat-open \{[^}]*gap: var\(--shade-space-s\);[^}]*min-height: var\(--shade-space-5xl\);[^}]*padding: var\(--shade-space-xs\) var\(--shade-space-m\);/s);
+assert.match(styles, /\n\.rail-item \{[^}]*gap: var\(--shade-space-s\);[^}]*min-height: var\(--shade-space-3xl\);[^}]*padding: 0 var\(--shade-space-m\);/s);
+assert.match(styles, /\n\.rail-chat-open \{[^}]*gap: var\(--shade-space-s\);[^}]*min-height: var\(--shade-space-3xl\);[^}]*padding: 0 var\(--shade-space-m\);/s);
 assert.match(rule(styles, ".rail-chat-list"), /margin-top: var\(--shade-space-2xs\);/);
 assert.match(rule(styles, ".rail-controls"), /gap: 0;/);
 
+// Tight rows (Shifat 2026-12-29): pitch Space 3XL, hover/active pill
+// inset Space XS (32 high), invisible hit extension back to 48.
+assert.match(styles, /\.rail-item::after, \.rail-chat-open::after \{[^}]*top: calc\(-1 \* var\(--shade-space-xs\)\);/s);
+assert.match(styles, /\.rail-active-bg \{[^}]*top: var\(--shade-space-xs\); bottom: var\(--shade-space-xs\);/s);
 console.log("proximity scale ok");
