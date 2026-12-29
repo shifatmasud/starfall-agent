@@ -95,23 +95,23 @@ export function McpConsent() {
                     client+redirect, so the POST skips the vault read
                     and cannot queue behind the busy owner DO. */}
                 {q.get("sf_consent") && <input type="hidden" name="sf_consent" value={q.get("sf_consent")!} />}
-                <Button type="submit" variant="primary" size="M" transition={gentleSpring}
-                  customRadius={shadeTokens.Radius.L} className="btn-tap auth-gate-btn"
+                <Button fullWidth type="submit" variant="primary" size="M"
+                 
                   disabled={connecting}>
                   {connecting ? "Connecting…" : "Connect"}
                 </Button>
               </form>
             ) : (
-              <Button type="button" variant="primary" size="M" transition={gentleSpring}
-                customRadius={shadeTokens.Radius.L} className="btn-tap auth-gate-btn"
+              <Button fullWidth type="button" variant="primary" size="M"
+               
                 disabled={connecting}
                 onClick={() => { setConnecting(true); window.location.assign(
                   `/api/auth/cloudflare?return=${encodeURIComponent(authorizeUrl)}`); }}>
                 {connecting ? "Connecting…" : <>Sign in &amp; connect</>}
               </Button>
             )}
-            <Button type="button" variant="secondary" size="M" transition={gentleSpring}
-              customRadius={shadeTokens.Radius.L} className="btn-tap auth-gate-btn"
+            <Button fullWidth type="button" variant="secondary" size="M"
+             
               onClick={cancel}>
               Cancel
             </Button>
