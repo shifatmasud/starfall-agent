@@ -4943,13 +4943,11 @@ export default function App() {
                 window.location.assign("/api/auth/cloudflare");
               };
               const connectVercelButton = (
-                <Button transition={gentleSpring}
+                <Button
                   type="button"
                   variant="primary"
                   size="M"
-                  customRadius={btnRadius}
-                  className="btn-tap"
-                  style={{ width: "100%", ...BTN_M_STYLE }}
+                  style={{ width: "100%" }}
                   onClick={startConnectVercel}
                 >
                   Sign in with Cloudflare

@@ -186,7 +186,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
       case 'primary':
         return `${theme.effects['Effect.Shadow.Drop.1']}, ${emptyShadow}`;
       case 'destructive':
-        return theme.border.getBorder1px(theme.Color.Error.Content['1']).boxShadow;
+        return `${emptyShadow}, ${emptyShadow}`;
       case 'outline':
       case 'secondary':
       case 'tertiary':
@@ -352,6 +352,17 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
           zIndex: -1,
         }}
       />
+
+      {/* Shade custom border layer: destructive/outline border must paint
+          above fill layers and inside ancestor overflow clips, where the
+          getBorder1px box-shadow was invisible on device. */}
+      {(variant === 'destructive' || variant === 'outline') && (
+        <div aria-hidden="true" style={{
+          position: 'absolute', inset: 0, borderRadius: 'inherit',
+          boxShadow: `inset 0 0 0 1px ${variant === 'destructive' ? theme.Color.Error.Content['1'] : theme.Color.Base.Content['3']}`,
+          pointerEvents: 'none',
+        }} />
+      )}
 
       {/* Content Container - Rendered with zero-layout-shift preservation */}
       <motion.div layout="position" style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: 0, maxWidth: '100%' }}>

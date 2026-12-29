@@ -3,7 +3,6 @@ import { motion, MotionConfig } from "framer-motion";
 import { MorphPresence } from "./primitives";
 import { Button } from "./core/Button";
 import { gentleSpring } from "../motion";
-import { shadeTokens } from "../theme";
 
 type AuthState = { configured?: boolean; user?: unknown; mode?: string; entryUrl?: string } | null;
 
@@ -47,8 +46,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
               : "Sign in to your private cloud."}
           </motion.p>
           <MorphPresence open={Boolean(auth && !failed)}>
-            <Button type="button" variant="primary" size="M" transition={gentleSpring}
-              customRadius={shadeTokens.Radius.L} className="btn-tap auth-gate-btn"
+            <Button type="button" variant="primary" size="M" style={{ width: "100%" }}
               onClick={() => window.location.assign(entry ? "/api/auth/cloudflare?next=provision"
                 : auth?.entryUrl && !auth?.configured ? `${auth.entryUrl}/api/auth/cloudflare?next=provision`
                 : "/api/auth/cloudflare")}>
@@ -56,15 +54,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
             </Button>
           </MorphPresence>
           <MorphPresence open={Boolean(auth && !failed && entry)}>
-            <Button type="button" variant="tertiary" size="M" transition={gentleSpring}
-              customRadius={shadeTokens.Radius.L} className="btn-tap auth-gate-btn"
+            <Button type="button" variant="tertiary" size="M" style={{ width: "100%" }}
               onClick={() => window.location.assign("/api/auth/cloudflare?next=provision")}>
               I already have my Starfall
             </Button>
           </MorphPresence>
           <MorphPresence open={failed}>
-            <Button type="button" variant="primary" size="M" transition={gentleSpring}
-              customRadius={shadeTokens.Radius.L} className="btn-tap auth-gate-btn"
+            <Button type="button" variant="primary" size="M" style={{ width: "100%" }}
               onClick={() => window.location.reload()}>Try again</Button>
           </MorphPresence>
         </motion.section>
