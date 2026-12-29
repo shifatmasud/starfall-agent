@@ -28,6 +28,7 @@ import { playSound } from '../../services/soundService';
 import StateLayer from './sub-components/StateLayer';
 import RippleLayer from './sub-components/RippleLayer';
 import SuccessLayer from './sub-components/SuccessLayer';
+import { SwapText } from './SwapText';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'outline' | 'destructive';
 export type ButtonSize = 'S' | 'M' | 'L';
@@ -363,7 +364,12 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
           }}
         >
           {icon && renderIcon(icon)}
-          {children || (label && <span>{label}</span>)}
+          {/* Text swap masked slide up (Shifat 2026-12-30): string
+              labels slide through SwapText's mask; node children
+              (icons, LabelSlot) carry their own swap. */}
+          {typeof children === 'string'
+            ? <SwapText text={children} />
+            : children || (label && <SwapText text={label} />)}
         </div>
       </motion.div>
 

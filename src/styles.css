@@ -53,21 +53,14 @@ html {
   height: 0;
 }
 *::-webkit-scrollbar-thumb {
-  /* Native thumb height follows the content ratio and can span almost
-     the whole track (Settings). Paint only a short centered pill —
-     at most Space 8XL tall (2 x Space 4XL, Shifat 2026-12-21 21:05:
-     even shorter) — so it reads calm in the eyes, while the native
-     drag target and scroll position behavior stay exact. Shorter
-     native thumbs simply paint in full. */
+  /* Position truth (Shifat 2026-12-30): paint the FULL native thumb.
+     The old centered short-pill gradient misreported position — at
+     scroll top on a long page (MCP) the pill floated mid-track.
+     Full thumb = position and size exact 1:1 on every page
+     (thread, Settings/MCP, rail list, composer, dropdown);
+     calm comes from the subtle Content-3 opacity, not a fake size. */
   --scrollbar-thumb-current: var(--shade-scrollbar-thumb);
-  background: linear-gradient(
-    to bottom,
-    transparent 0 calc(50% - var(--shade-space-4xl)),
-    var(--scrollbar-thumb-current)
-      calc(50% - var(--shade-space-4xl))
-      calc(50% + var(--shade-space-4xl)),
-    transparent calc(50% + var(--shade-space-4xl)) 100%
-  );
+  background: var(--scrollbar-thumb-current);
   border-radius: var(--shade-radius-s);
 }
 *::-webkit-scrollbar-thumb:hover {
@@ -449,29 +442,6 @@ button[data-success] svg { flex: none; display: block; }
   .rail-chat-delete { opacity: 1; }
   .rail-chat-date { visibility: hidden; }
 }
-.rail-chat-confirm {
-  display: flex;
-  align-items: center;
-  gap: var(--shade-space-s);
-  min-height: var(--shade-space-5xl);
-  padding: 0 var(--shade-space-m);
-  border-radius: var(--shade-radius-l);
-  background: var(--shade-base-surface-2);
-  font-size: var(--shade-label-m-size);
-  color: var(--shade-base-content-1);
-}
-.rail-chat-confirm button {
-  border: none;
-  background: transparent;
-  font-size: var(--shade-label-m-size);
-  font-weight: var(--shade-label-m-weight);
-  font-family: var(--shade-font-readable);
-  color: var(--shade-base-content-2);
-  cursor: pointer;
-  padding: var(--shade-space-xs);
-}
-.rail-chat-confirm .rail-chat-confirm-yes { color: var(--shade-error-content-1); }
-
 .rail-nav {
   display: flex;
   flex-direction: column;
@@ -1405,9 +1375,9 @@ button[data-success] svg { flex: none; display: block; }
 }
 
 
-/* Page morph wrapper (main <-> settings MorphPageSwap, one page at a time):
-   fills the stage like the stage-canvas it swaps with. */
-.page-morph {
+/* Page stage wrapper (main <-> settings, one page at a time, instant
+   jump cut — no page transition morph, Shifat 2026-12-30). */
+.page-stage {
   flex: 1;
   min-height: 0;
   width: 100%;
@@ -1591,19 +1561,6 @@ button[data-success] svg { flex: none; display: block; }
   /* Optical: switch centred on the title line, not floating mid-block. */
   padding-top: calc((var(--shade-title-m-lh) - var(--shade-space-xl) - var(--shade-space-xs)) / 2);
 }
-.switch-state {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  font-size: var(--shade-label-m-size);
-  line-height: 1;
-  font-weight: var(--shade-label-m-weight);
-  letter-spacing: var(--shade-label-m-ls);
-  color: var(--shade-base-content-muted);
-  min-width: var(--shade-space-xl);
-  text-align: right;
-}
-
 /* ---- Account focal profile card & action groups ---- */
 .account-profile {
   display: flex;
@@ -2080,19 +2037,6 @@ select {
   opacity: calc(var(--shade-opacity-medium) + var(--shade-opacity-light));
 }
 
-/* Page morph: compositor-only props, no layout/paint thrash on weak phones. */
-::view-transition-old(root),
-::view-transition-new(root) {
-  will-change: transform, opacity, filter;
-  backface-visibility: hidden;
-}
-/* Pause ambient animations (glow spin/pulse) while page morph runs:
-   they repaint under the transition snapshot and steal weak-GPU frames. */
-:root:active-view-transition *,
-:root:active-view-transition *::before,
-:root:active-view-transition *::after {
-  animation-play-state: paused !important;
-}
 
 /* Crash screen (edge cases): calm, centered, token-only, generous
    spacing — a failure is a quiet room with one way out, never a

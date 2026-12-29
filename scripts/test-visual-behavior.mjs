@@ -318,7 +318,7 @@ check("hover always starts new from new touch drag point", () => {
 check("settings single StateLayer moves across every grouped list", () => {
   assert.match(hoverRows, /export const HoverLayerGroup/, "no shared layer group");
   assert.match(hoverRows, /createContext/, "nested lists cannot share layer");
-  assert.match(settingsView, /<HoverLayerGroup className="settings-groups settings-scroll">/, "settings groups not under one layer");
+  assert.match(settingsView, /<HoverLayerGroup className="settings-groups">/, "settings groups not under one layer");
   assert.equal((settingsView.match(/<HoverLayerGroup/g) ?? []).length, 1, "exactly one settings layer");
   assert.match(hoverRows, /relatedTarget/, "leaving one group for another must not shrink/retrigger");
   // Phone: vertical drag must scrub, not scroll-steal (pointercancel).

@@ -3,5 +3,5 @@ export {
   gentleSpring, dragSpring, easeOutBack, easeInBack, easeOutBackSoft, easeInBackSoft,
   easeOut, easeIn, appearTransition, departTransition, stateLayerGrowTransition,
   stateLayerShrinkTransition, stateLayerMoveTransition, accordionOpenTransition,
-  accordionCloseTransition, layoutTransition,
+  accordionCloseTransition, layoutTransition, textSwapTransition,
 } from "./designTokens.js";

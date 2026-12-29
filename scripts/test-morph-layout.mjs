@@ -48,10 +48,10 @@ check("accordion expand morphs ancestors/siblings (nested propagation)", () => {
   assert.match(app, /<AccordionBody open=\{moreConnectorsOpen\} id="custom-connectors-body" collapseGap=/, "custom connectors gap-compensated");
 });
 
-check("rail: search, chat list, delete confirm, install, account morph", () => {
+check("rail: search, chat list, install, account morph", () => {
   assert.match(app, /<MorphPresence open=\{chatSearchOpen\} id="rail-chat-search">/, "search open must height-morph, list shifts smoothly");
   assert.match(app, /<motion\.div \{\.\.\.morph\} key=\{chat\.id\} role="listitem">/, "chat rows must be morph items");
-  assert.match(app, /activeKey=\{confirmDeleteChatId === chat\.id \? "confirm" : "row"\}/, "delete confirm must swap-morph");
+  assert.doesNotMatch(app, /Delete this chat\?|onfirmDeleteChatId/, "chat delete: no second confirmation (Shifat 2026-12-30)");
   assert.match(app, /<motion\.a \{\.\.\.morph\}/, "install nav row must morph in/out");
   assert.match(app, /layoutId="rail-active-bg"/, "rail active pill shared-element morph kept");
 });
@@ -68,9 +68,10 @@ check("thread/composer: messages, streaming, confirm, attachments, mic morph", (
   assert.ok(!styles.includes("@keyframes chip-enter"), "CSS chip-enter keyframes fight Framer layout transform");
 });
 
-check("page/section switches morph, greeting<->thread morphs", () => {
+check("page switches instant jump cut, no page morphs (Shifat 2026-12-30)", () => {
   assert.match(app, /<motion\.div key="main" layout className=\{`stage-canvas/, "main page morph missing");
-  assert.match(app, /<motion\.div key="settings" layout className="page-morph"/, "settings page morph missing");
+  assert.match(app, /<div key="settings" className="page-stage">/, "settings page stage instant");
+  assert.doesNotMatch(styles, /::view-transition/, "no view-transition page morph");
   assert.match(app, /<HomeGreeting key="greeting"/, "greeting swap morph missing");
   // Page-swap double-page fix (2026-12-29): exactly one page mounted.
   // popLayout/sync keep both pages fully opaque passing through each
@@ -81,8 +82,8 @@ check("page/section switches morph, greeting<->thread morphs", () => {
   assert.match(settingsView, /<MorphPageSwap fill activeKey=\{detail \?\? "list"\}>/, "settings list<->detail must use MorphPageSwap");
   assert.ok(!/mode="popLayout">\s*\{!isSettings/.test(app), "page swap must not popLayout (double opaque pages)");
   assert.ok(!/mode="sync"/.test(app + settingsView + primitives), "page swap must not sync (double opaque pages)");
-  assert.match(settingsView, /layoutId=\{`settings-icon-\$\{detail\}`\}/, "settings row icon must morph into header");
-  assert.match(settingsView, /layoutId=\{`settings-label-\$\{detail\}`\}/, "settings row label must morph into header");
+  assert.doesNotMatch(settingsView, /settings-icon-|settings-label-/, "no shared-element page morph into header");
+  assert.match(settingsView, /<SwapText text=\{DETAIL_TITLES\[detail\]\} \/>/, "settings title masked slide swap");
 });
 
 check("settings lists/panels/swaps morph at every section", () => {

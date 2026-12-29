@@ -465,11 +465,13 @@ export const getShadeCssVars = (resolved = "dark") => {
 
     // Layout tokens (centralized 2026-12-21): z ladder + page gutter were
     // hand-declared in styles.css :root; values identical, now token-owned.
-    // Z: composer 20 < sticky 30 < scrim 40 < toast 45 < rail drawer 50.
+    // Z: composer 20 < sticky 30 < scrim 40 < rail drawer 50 < toast 60
+    // (toast above rail: Undo after chat delete must stay tappable
+    // while the drawer is open, Shifat 2026-12-30).
     "--z-composer": "20",
     "--z-sticky": "30",
     "--z-scrim": "40",
-    "--z-toast": "45",
+    "--z-toast": "60",
     "--z-rail": "50",
     // Generous side padding: Space XL phone (desktop Space 3XL via media
     // query in styles.css, which can only override, never redefine tokens).
@@ -556,6 +558,10 @@ export const accordionOpenTransition = { height: { duration: shadeTokens.Time["3
 export const accordionCloseTransition = { height: { duration: shadeTokens.Time.Subtle[2] / 1000, ease: easeInBackSoft } };
 export const layoutTransition = gentleSpring;
 export const selectTransition = { duration: shadeTokens.Time["2x"] / 1000, ease: easeSelect };
+/* Text swap (Shifat 2026-12-30): masked slide up only — old text exits
+   up through the mask, new text enters from below, opacity constant.
+   No fade, no blur, no instant swap (reduced-motion excepted). */
+export const textSwapTransition = { duration: shadeTokens.Time["2x"] / 1000, ease: easeOut };
 export const checkTransition = { duration: 0.45, ease: easeCheck, delay: 0.05 };
 
 /* Component springs formerly raw literals in core (exact same values). */

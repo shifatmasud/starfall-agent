@@ -25,7 +25,7 @@
 // - src/components/primitives.tsx: RowButton is the one reusable
 //   raw-button primitive (raw-button rule only).
 // - @media / matchMedia breakpoints: CSS cannot use var() there.
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const COLOR_ALLOW = new Set(["src/designTokens.js"]);
@@ -159,6 +159,25 @@ for (const file of walk("src")) {
     ) {
       fail(file, i, "raw <button>/<select> — use core Button/Select or primitives RowButton", line);
     }
+  }
+}
+/* Text swap masked slide up + chat delete no second confirmation
+   (Shifat 2026-12-30): SwapText is the one swap primitive, wired
+   into Button/LabelSlot/SwitchRow/Toast; the chat confirm row
+   must never return (trash deletes, Undo toast is the net).
+   Real repo only — ds-lint self-test fixtures have no App.tsx. */
+if (existsSync("src/App.tsx")) {
+  const read = (f) => { try { return readFileSync(f, "utf8"); } catch { return ""; } };
+  const swap = read("src/components/core/SwapText.tsx");
+  if (!swap.includes('overflow: "hidden"') || !swap.includes('y: "110%"') || !swap.includes('y: "-110%"') || !swap.includes("opacity: 1")) {
+    fail("src/components/core/SwapText.tsx", 0, "SwapText must mask-slide up at constant opacity", "mask/y/opacity marker missing");
+  }
+  for (const f of ["src/components/core/Button.tsx", "src/components/primitives.tsx", "src/components/ToastStack.tsx"]) {
+    if (!read(f).includes("SwapText")) fail(f, 0, "text swap must use SwapText masked slide", "SwapText missing");
+  }
+  const app = read("src/App.tsx");
+  if (app.includes("Delete this chat?") || app.includes("onfirmDeleteChatId")) {
+    fail("src/App.tsx", 0, "chat thread: no second delete confirmation", "confirm row returned");
   }
 }
 if (bad) {

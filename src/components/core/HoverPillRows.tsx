@@ -17,6 +17,10 @@
  * Touch scrub: drag over rows moves the same layer, lift/leave/
  * scroll-cancel shrinks it, tap opens, drag never navigates,
  * vertical scroll never blocked (passive, no preventDefault).
+ * Scroll coupling (Shifat 2026-12-30): mouse/pen hover stays glued
+ * 1:1 while scrolling — the layer re-targets the row under the
+ * stationary pointer every scroll frame with zero move transition
+ * (no lag, no vanish); pointer row-to-row glide keeps its 300ms.
  * Layout morph (2026-12-29): containers carry native `layout`, so a
  * list/group morphs size+position when rows are added, removed,
  * reordered, filtered or expanded, and ancestors morph with it.
@@ -75,6 +79,9 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
   // clipped to the card radius, never stuck at the button-row size.
   const [activeEl, setActiveEl] = useState<HTMLElement | null>(null);
   const scrubRef = useRef<ScrubState | null>(null);
+  const lastPointerRef = useRef<{ x: number; y: number; type: string } | null>(null);
+  const [scrollCoupled, setScrollCoupled] = useState(false);
+  const scrollEndRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rectRef = useRef<Rect | null>(null);
   // Pointer in container coords; circle centre follows it exactly
   // like Button StateLayer (motion values, no re-render per move).
@@ -117,6 +124,7 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
       if ((e.target as HTMLElement).closest?.('button, a, input, select, textarea, [role="button"]')) leave();
       return;
     }
+    lastPointerRef.current = { x: e.clientX, y: e.clientY, type: e.pointerType };
     trackPointer(e.clientX, e.clientY);
     if (next !== rowRef.current) {
       rowRef.current = next; setActiveEl(next);
@@ -128,6 +136,7 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
   const handlePointerMove = (e: React.PointerEvent) => {
     if (e.pointerType === 'touch') { handleTouchMove(e); return; }
     if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+    lastPointerRef.current = { x: e.clientX, y: e.clientY, type: e.pointerType };
     trackPointer(e.clientX, e.clientY);
   };
 
@@ -209,13 +218,32 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeEl, visible]);
 
+  /* Scroll-coupled hover: every scroll frame, re-target the row
+     now under the stationary pointer and snap the layer to it
+     (scrollCoupled zeroes the move transition below), so the pill
+     tracks content 1:1 instead of vanishing or lagging behind. */
+  const handleScroll = () => {
+    const last = lastPointerRef.current;
+    if (!last || last.type === 'touch') { leave(); return; }
+    if (!visible && !rowRef.current) return;
+    setScrollCoupled(true);
+    if (scrollEndRef.current) clearTimeout(scrollEndRef.current);
+    scrollEndRef.current = setTimeout(() => setScrollCoupled(false), shadeTokens.Time['1x']);
+    trackPointer(last.x, last.y);
+    const row = rowAt(last.x, last.y);
+    if (!row) { leave(); return; }
+    rowRef.current = row; setActiveEl(row);
+    const r = measure(row); rectRef.current = r; setRect(r);
+    setVisible(true);
+  };
+
   const layer = rect ? (
     <motion.span
       key={`hover-state-layer-${generation}`}
       aria-hidden="true"
       initial={false}
       animate={{ x: rect.left, y: rect.top }}
-      transition={reducedMotion ? { duration: 0 } : {
+      transition={reducedMotion || scrollCoupled ? { duration: 0 } : {
         x: stateLayerMoveTransition, y: stateLayerMoveTransition,
       }}
       style={{
@@ -254,7 +282,7 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
       onPointerMove: handlePointerMove,
       onPointerUp: handleTouchEnd,
       onPointerCancel: handleTouchEnd,
-      onScrollCapture: () => leave(),
+      onScrollCapture: handleScroll,
       onFocusCapture: handleFocus,
     },
   };

@@ -64,7 +64,12 @@ console.log("test-button-hierarchy: ok");
 // Action order (Shifat 2026-12-22): Primary top/left first, then
 // Secondary, Tertiary, Destructive last in every action group.
 const before=(a,b,msg)=>assert.ok(app.indexOf(a)>-1&&app.indexOf(a)<app.indexOf(b),msg);
-before('onClick={() => setConfirmDeleteChatId(null)}>Keep','onClick={() => deleteChat(chat.id)}>Delete','chat Keep before Delete');
+// Chat thread only: no second delete confirmation (Shifat 2026-12-30).
+// Trash deletes immediately; Undo toast is the safety net. Account and
+// forget-all Keep-before-destructive order below stays.
+assert.doesNotMatch(app,/Delete this chat\?|onfirmDeleteChatId/,"no chat delete confirm row");
+assert.match(app,/onClick=\{\(\) => deleteChat\(chat\.id\)\}/,"trash deletes chat directly");
+assert.match(app,/actionLabel: "Undo"/,"chat delete Undo toast");
 before('onClick={() => setConfirmForgetAll(false)}','Yes, forget all','forget Keep before destructive');
 before('onClick={() => setConfirmDeleteAccount(false)}','Yes, delete','account Keep before destructive');
 assert.match(app,/variant="primary"[\s\S]{0,900}LabelSlot active=\{keyBusy[\s\S]{0,500}variant="secondary"[\s\S]{0,500}Get free key/,'AI key Save primary first, Get secondary');

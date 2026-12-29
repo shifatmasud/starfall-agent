@@ -6,6 +6,7 @@ import {
 } from "../theme";
 import { HOME_STATUS_KEY, homeStatusOrbState, type ToastItem } from "../toasts";
 import { Button } from "./core/Button";
+import { SwapText } from "./core/SwapText";
 
 /**
  * Libraries.dev Thinking Orbs (MIT, Jakub Antalik, thinking-orbs@0.3.2),
@@ -87,7 +88,7 @@ export function ToastStack({
               </motion.span>
             )}
             </AnimatePresence>
-            <motion.span layout="position" className="toast-text">{toast.text}</motion.span>
+            <motion.span layout="position" className="toast-text"><SwapText text={toast.text} wrap /></motion.span>
             <AnimatePresence initial={false} mode="popLayout">
             {toast.actionLabel && toast.onAction && (
               <motion.span key="action" layout initial={reducedMotion ? false : { scale: 0.9 }} animate={{ scale: 1, transition: appearTransition }} exit={{ scale: 0.9, transition: departTransition }} style={{ display: "inline-flex", flex: "none" }}>

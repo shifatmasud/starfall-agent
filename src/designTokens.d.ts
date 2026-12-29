@@ -33,6 +33,7 @@ export const accordionCloseTransition: AnyTokens;
 export const layoutTransition: AnyTokens;
 export const selectTransition: AnyTokens;
 export const checkTransition: AnyTokens;
+export const textSwapTransition: AnyTokens;
 export function getBorder1px(color: string): { border: "none"; boxShadow: string };
 export function getBorder1pxEdge(color: string, edge: BorderEdge): { border: "none"; boxShadow: string };
 export function getOutline2px(color: string): AnyTokens;

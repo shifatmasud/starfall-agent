@@ -12,6 +12,7 @@ import { Link as LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { Plug } from "@phosphor-icons/react/dist/csr/Plug";
 import { UserCircle } from "@phosphor-icons/react/dist/csr/UserCircle";
 import { Button } from "./core/Button";
+import { SwapText } from "./core/SwapText";
 import { MorphPageSwap, MorphSwap, RowButton, useMorphItemProps } from "./primitives";
 import { McpIcon } from "./McpIcon";
 import { HoverLayerGroup, HoverPillRows } from "./core/HoverPillRows";
@@ -229,8 +230,8 @@ export function SettingsView({
 
   return (
     <LayoutGroup id="settings">
-    <motion.div layout className="settings-page settings-list-first" aria-labelledby="settings-title">
-      <motion.div layout className="settings-header">
+    <div className="settings-page settings-list-first" aria-labelledby="settings-title">
+      <div className="settings-header">
         <Button 
           type="button"
           variant="tertiary"
@@ -241,8 +242,7 @@ export function SettingsView({
         >
           <ArrowLeft size={20} weight="regular" aria-hidden="true" />
         </Button>
-        <motion.h2
-          layout
+        <h2
           id="settings-title"
           ref={headingRef}
           className="settings-title"
@@ -251,27 +251,27 @@ export function SettingsView({
           {detail === null ? (
             <>
               <GearSix className="settings-title-icon" size={22} weight="bold" aria-hidden="true" />
-              <motion.span layout>Settings</motion.span>
+              <SwapText text="Settings" />
             </>
           ) : (
             <>
-              {/* Shared-element morph: the tapped row's icon + label
-                  glide into the detail header (and back to the list). */}
-              <motion.span layoutId={`settings-icon-${detail}`} className="settings-title-icon" style={{ display: "inline-flex" }}>
+              {/* Page instant, no morphs (Shifat 2026-12-30): icon
+                  swaps instantly, title text masked-slides via
+                  SwapText. No shared-element page morph. */}
+              <span className="settings-title-icon" style={{ display: "inline-flex" }}>
                 {DETAIL_ICONS[detail]}
-              </motion.span>
-              <motion.span layoutId={`settings-label-${detail}`}>{DETAIL_TITLES[detail]}</motion.span>
+              </span>
+              <SwapText text={DETAIL_TITLES[detail]} />
             </>
           )}
-        </motion.h2>
-      </motion.div>
+        </h2>
+      </div>
 
-      {/* One settings page at a time (list <-> detail): sequential
-          MorphPageSwap, never both opaque passing through each other,
-          never an instant conditional jumpcut. */}
+      {/* One settings page at a time (list <-> detail): instant
+          jump cut, no page transition morph (Shifat 2026-12-30). */}
       <MorphPageSwap fill activeKey={detail ?? "list"}>
       {detail === null ? (
-        <HoverLayerGroup className="settings-groups settings-scroll">
+        <HoverLayerGroup className="settings-groups">
           <motion.section layout className="settings-group" aria-labelledby="sg-connections">
             <motion.h3 layout="position" id="sg-connections" className="settings-group-heading">{SETTINGS_GROUPS[0].label}</motion.h3>
             <HoverPillRows as="ul" scrubBlocksScroll className="settings-row-list">
@@ -283,9 +283,9 @@ export function SettingsView({
                   onClick={() => openDetail("connectors")}
                 >
                   <motion.span layout="position" className="settings-row-lead">
-                    <motion.span layoutId={detail === null ? "settings-icon-connectors" : undefined} className="settings-row-icon"><Plug size={20} weight="bold" aria-hidden="true" /></motion.span>
+                    <motion.span className="settings-row-icon"><Plug size={20} weight="bold" aria-hidden="true" /></motion.span>
                     <motion.span layout="position" className="settings-row-text">
-                      <motion.span layoutId={detail === null ? "settings-label-connectors" : undefined} className="settings-row-label">Connectors</motion.span>
+                      <motion.span className="settings-row-label">Connectors</motion.span>
                       <span className="settings-row-helper">Upsy, pods and links.</span>
                     </motion.span>
                   </motion.span>
@@ -303,9 +303,9 @@ export function SettingsView({
                   onClick={() => openDetail("mcp")}
                 >
                   <motion.span layout="position" className="settings-row-lead">
-                    <motion.span layoutId={detail === null ? "settings-icon-mcp" : undefined} className="settings-row-icon"><McpIcon size={20} aria-hidden="true" /></motion.span>
+                    <motion.span className="settings-row-icon"><McpIcon size={20} aria-hidden="true" /></motion.span>
                     <motion.span layout="position" className="settings-row-text">
-                      <motion.span layoutId={detail === null ? "settings-label-mcp" : undefined} className="settings-row-label">MCP</motion.span>
+                      <motion.span className="settings-row-label">MCP</motion.span>
                       <span className="settings-row-helper">Let other agents use Starfall.</span>
                     </motion.span>
                   </motion.span>
@@ -329,9 +329,9 @@ export function SettingsView({
                   onClick={() => openDetail("memory")}
                 >
                   <motion.span layout="position" className="settings-row-lead">
-                    <motion.span layoutId={detail === null ? "settings-icon-memory" : undefined} className="settings-row-icon"><Brain size={20} weight="bold" aria-hidden="true" /></motion.span>
+                    <motion.span className="settings-row-icon"><Brain size={20} weight="bold" aria-hidden="true" /></motion.span>
                     <motion.span layout="position" className="settings-row-text">
-                      <motion.span layoutId={detail === null ? "settings-label-memory" : undefined} className="settings-row-label">Memory</motion.span>
+                      <motion.span className="settings-row-label">Memory</motion.span>
                       <span className="settings-row-helper">Facts Starfall remembers.</span>
                     </motion.span>
                   </motion.span>
@@ -349,9 +349,9 @@ export function SettingsView({
                   onClick={() => openDetail("schedules")}
                 >
                   <motion.span layout="position" className="settings-row-lead">
-                    <motion.span layoutId={detail === null ? "settings-icon-schedules" : undefined} className="settings-row-icon"><Clock size={20} weight="bold" aria-hidden="true" /></motion.span>
+                    <motion.span className="settings-row-icon"><Clock size={20} weight="bold" aria-hidden="true" /></motion.span>
                     <motion.span layout="position" className="settings-row-text">
-                      <motion.span layoutId={detail === null ? "settings-label-schedules" : undefined} className="settings-row-label">Schedules</motion.span>
+                      <motion.span className="settings-row-label">Schedules</motion.span>
                       <span className="settings-row-helper">Tasks Starfall runs later.</span>
                     </motion.span>
                   </motion.span>
@@ -375,9 +375,9 @@ export function SettingsView({
                   onClick={() => openDetail("key")}
                 >
                   <motion.span layout="position" className="settings-row-lead">
-                    <motion.span layoutId={detail === null ? "settings-icon-key" : undefined} className="settings-row-icon"><Key size={20} weight="bold" aria-hidden="true" /></motion.span>
+                    <motion.span className="settings-row-icon"><Key size={20} weight="bold" aria-hidden="true" /></motion.span>
                     <motion.span layout="position" className="settings-row-text">
-                      <motion.span layoutId={detail === null ? "settings-label-key" : undefined} className="settings-row-label">AI key</motion.span>
+                      <motion.span className="settings-row-label">AI key</motion.span>
                       <span className="settings-row-helper">Gemini voice key.</span>
                     </motion.span>
                   </motion.span>
@@ -395,9 +395,9 @@ export function SettingsView({
                   onClick={() => openDetail("account")}
                 >
                   <motion.span layout="position" className="settings-row-lead">
-                    <motion.span layoutId={detail === null ? "settings-icon-account" : undefined} className="settings-row-icon"><UserCircle size={20} weight="bold" aria-hidden="true" /></motion.span>
+                    <motion.span className="settings-row-icon"><UserCircle size={20} weight="bold" aria-hidden="true" /></motion.span>
                     <motion.span layout="position" className="settings-row-text">
-                      <motion.span layoutId={detail === null ? "settings-label-account" : undefined} className="settings-row-label">Account</motion.span>
+                      <motion.span className="settings-row-label">Account</motion.span>
                       <span className="settings-row-helper">Profile, theme, sound.</span>
                     </motion.span>
                   </motion.span>
@@ -417,9 +417,9 @@ export function SettingsView({
                     onClick={() => openDetail("install")}
                   >
                     <motion.span layout="position" className="settings-row-lead">
-                      <motion.span layoutId={detail === null ? "settings-icon-install" : undefined} className="settings-row-icon"><DownloadSimple size={20} weight="bold" aria-hidden="true" /></motion.span>
+                      <motion.span className="settings-row-icon"><DownloadSimple size={20} weight="bold" aria-hidden="true" /></motion.span>
                       <motion.span layout="position" className="settings-row-text">
-                        <motion.span layoutId={detail === null ? "settings-label-install" : undefined} className="settings-row-label">Install app</motion.span>
+                        <motion.span className="settings-row-label">Install app</motion.span>
                         <span className="settings-row-helper">Add Starfall to your home screen.</span>
                       </motion.span>
                     </motion.span>
@@ -434,7 +434,7 @@ export function SettingsView({
           </motion.section>
         </HoverLayerGroup>
       ) : detail === "upsy" ? (
-        <motion.div key={detail} layout className="settings-detail-stack settings-scroll" ref={disclosureScopeRef}>
+        <motion.div key={detail} layout className="settings-detail-stack" ref={disclosureScopeRef}>
           {/* ONE Upsy connector, server-side only: one state, one pill,
               one Connect. No client token, no second step. */}
           <motion.section layout className="settings-card">
@@ -504,10 +504,10 @@ export function SettingsView({
           </motion.section>
         </motion.div>
       ) : (
-        <motion.div key={detail} layout className="settings-detail-stack settings-scroll">{renderSectionContent(detail)}</motion.div>
+        <motion.div key={detail} layout className="settings-detail-stack">{renderSectionContent(detail)}</motion.div>
       )}
       </MorphPageSwap>
-    </motion.div>
+    </div>
     </LayoutGroup>
   );
 }

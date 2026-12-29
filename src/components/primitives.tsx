@@ -17,6 +17,7 @@ import { forwardRef, useState, type ButtonHTMLAttributes, type ReactNode } from 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Accordion from "./core/Accordion";
 import Toggle from "./core/Toggle";
+import { SwapText } from "./core/SwapText";
 import { shadeTokens } from "../theme";
 
 
@@ -238,13 +239,19 @@ export function MoreDisclosure({ label, bodyClassName = "more-body", children }:
 }
 
 export function LabelSlot({ active, candidates }: { active: string; candidates: string[] }) {
+  /* Ghost candidates reserve the widest label (zero layout shift);
+     the visible label swaps masked slide up via SwapText
+     (Shifat 2026-12-30: no fade, blur, or instant text swap). */
   return (
-    <motion.span layout className="label-slot">
+    <motion.span layout className="label-slot" style={{ position: "relative" }}>
       {candidates.map((text) => (
-        <span key={text} className={text === active ? undefined : "is-ghost"} aria-hidden={text !== active || undefined}>
+        <span key={text} className="is-ghost" aria-hidden="true">
           {text}
         </span>
       ))}
+      <span style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}>
+        <SwapText text={active} />
+      </span>
     </motion.span>
   );
 }
@@ -253,18 +260,15 @@ export function SwitchRow({
   label,
   description,
   checked,
-  stateText,
   disabled,
   onToggle,
 }: {
   label: string;
   description?: string;
   checked: boolean;
-  stateText?: string;
   disabled?: boolean;
   onToggle: () => void;
 }) {
-  const morph = useMorphItemProps();
   return (
     <motion.div
       layout
@@ -278,12 +282,9 @@ export function SwitchRow({
         <span className="switch-label">{label}</span>
         {description && <span className="switch-desc">{description}</span>}
       </span>
+      {/* No On/Off text beside toggles (Shifat 2026-12-30): the
+          switch position is the state. */}
       <motion.span layout className="switch-meta" style={{ position: "relative" }}>
-        <AnimatePresence initial={false} mode="popLayout">
-          {stateText && (
-            <motion.span key={stateText} {...morph} className="switch-state">{stateText}</motion.span>
-          )}
-        </AnimatePresence>
         <Toggle ariaLabel={label} isOn={checked} disabled={disabled} onToggle={onToggle} />
       </motion.span>
     </motion.div>

@@ -346,7 +346,6 @@ export default function App() {
   const [threadVersion, setThreadVersion] = useState(0);
   const [chatSearch, setChatSearch] = useState("");
   const [chatSearchOpen, setChatSearchOpen] = useState(false);
-  const [confirmDeleteChatId, setConfirmDeleteChatId] = useState<string | null>(null);
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
   const [railSection, setRailSection] = useState<SettingsSection | null>(() => route.page === "settings" ? route.section : null);
   const [upsyConnected, setUpsyConnected] = useState(false);
@@ -706,7 +705,13 @@ export default function App() {
   // previous section clipped the first row (2026-12-25 Connectors
   // screenshot: Upsy label cut under the header).
   useEffect(()=>{
-    if(route.page==="settings") settingsContentRef.current?.scrollTo({top:0});
+    /* Scrollbar position (Shifat 2026-12-30): the scroller is
+       .settings-page, not .settings-body — resetting the body did
+       nothing, so MCP (and every section) opened at the previous
+       section's retained scroll position. Reset the real scroller. */
+    if(route.page==="settings") {
+      settingsContentRef.current?.closest(".settings-page")?.scrollTo({top:0});
+    }
   },[route.page,(route as {section?:string}).section]);
   const prevRouteRef = useRef<Route | null>(null);
   const returnFocusRef = useRef(false);
@@ -3443,7 +3448,6 @@ export default function App() {
     threadDirtyRef.current = true;
     queueCloudSync(["memory"]);
     setThreadVersion((v) => v + 1);
-    setConfirmDeleteChatId(null);
     setMessages([]);
     setUserText("");
     setAgentText("");
@@ -3471,7 +3475,6 @@ export default function App() {
     setMessages(toChatMsgs(threadAllRef.current, msgIdRef.current, chatId));
     msgIdRef.current += visibleThreadMessages(threadAllRef.current, chatId).length;
     setUserText(""); setAgentText(""); setTyped("");
-    setConfirmDeleteChatId(null);
     threadDirtyRef.current = true;
     queueCloudSync(["memory"]);
     navigate({ page: "main" });
@@ -3479,9 +3482,14 @@ export default function App() {
     composerRef.current?.focus();
   };
 
+  /* Chat thread only: no second delete confirmation (Shifat
+     2026-12-30). The trash tap deletes immediately; the Undo toast
+     is the safety net instead of a confirm row. Account-data and
+     forget-all confirmations stay — those are not chat threads. */
   const deleteChat = (chatId: string) => {
-    const next = deleteChatMessages(currentThreadAll(), chatId, Date.now(), deviceId());
-    setConfirmDeleteChatId(null);
+    const before = currentThreadAll();
+    const title = chatSessions(before).find((c) => c.id === chatId)?.title;
+    const next = deleteChatMessages(before, chatId, Date.now(), deviceId());
     if (chatId === activeChatRef.current) {
       const remaining = chatSessions(next);
       applyThread(next, threadAccountRef.current, remaining[0]?.id ?? newChatId());
@@ -3493,7 +3501,25 @@ export default function App() {
     activeChatStampRef.current = Date.now();
     threadDirtyRef.current = true;
     queueCloudSync(["memory"]);
-    setStatus("Chat deleted.");
+    log("Chat deleted.", "chat", {
+      key: "chat-deleted",
+      text: title ? `Deleted “${title}”` : "Chat deleted.",
+      tone: "neutral",
+      actionLabel: "Undo",
+      onAction: () => {
+        /* Bump restored timestamps so the undo wins the sync merge
+           against the delete tombstones already queued. */
+        const nowMs = Date.now();
+        const restored = before.map((m) => (m.chatId === chatId && !m.deleted
+          ? { ...m, updatedAt: nowMs }
+          : m));
+        applyThread(restored, threadAccountRef.current, chatId);
+        activeChatStampRef.current = nowMs;
+        threadDirtyRef.current = true;
+        queueCloudSync(["memory"]);
+        log("Chat restored.", "chat");
+      },
+    });
   };
 
   // Full avatar image, never just initials: provider/GitHub/Gravatar
@@ -4418,37 +4444,27 @@ export default function App() {
                 const isActive = chat.id === activeChatId && route.page === "main";
                 return (
                   <motion.div {...morph} key={chat.id} role="listitem">
-                    <MorphSwap activeKey={confirmDeleteChatId === chat.id ? "confirm" : "row"}>
-                    {confirmDeleteChatId === chat.id ? (
-                      <motion.div layout className="rail-chat-confirm">
-                        <motion.span layout="position">Delete this chat?</motion.span>
-                        <Button type="button" variant="tertiary" size="S" onClick={() => setConfirmDeleteChatId(null)}>Keep</Button>
-                        <Button type="button" variant="destructive" size="S" onClick={() => deleteChat(chat.id)}>Delete</Button>
-                      </motion.div>
-                    ) : (
-                      <motion.div layout data-hover-row className={`rail-chat-row ${isActive ? "is-active" : ""}`}>
-                        <RowButton
-                          type="button"
-                          className="rail-chat-open"
-                          aria-current={isActive ? "page" : undefined}
-                          title={chat.title}
-                          onClick={() => openChat(chat.id)}
-                        >
-                          <motion.span layout="position" className="rail-chat-name">{chat.title}</motion.span>
-                          <motion.span layout="position" className="rail-chat-date">{chatDateLabel(chat.updatedAt)}</motion.span>
-                        </RowButton>
-                        <RowButton
-                          type="button"
-                          className="rail-chat-delete"
-                          aria-label={`Delete chat: ${chat.title}`}
-                          title="Delete chat"
-                          onClick={() => setConfirmDeleteChatId(chat.id)}
-                        >
-                          <Trash size={15} weight="regular" aria-hidden="true" />
-                        </RowButton>
-                      </motion.div>
-                    )}
-                    </MorphSwap>
+                    <motion.div layout data-hover-row className={`rail-chat-row ${isActive ? "is-active" : ""}`}>
+                      <RowButton
+                        type="button"
+                        className="rail-chat-open"
+                        aria-current={isActive ? "page" : undefined}
+                        title={chat.title}
+                        onClick={() => openChat(chat.id)}
+                      >
+                        <motion.span layout="position" className="rail-chat-name">{chat.title}</motion.span>
+                        <motion.span layout="position" className="rail-chat-date">{chatDateLabel(chat.updatedAt)}</motion.span>
+                      </RowButton>
+                      <RowButton
+                        type="button"
+                        className="rail-chat-delete"
+                        aria-label={`Delete chat: ${chat.title}`}
+                        title="Delete chat"
+                        onClick={() => deleteChat(chat.id)}
+                      >
+                        <Trash size={15} weight="regular" aria-hidden="true" />
+                      </RowButton>
+                    </motion.div>
                   </motion.div>
                 );
               })}
@@ -4872,7 +4888,7 @@ export default function App() {
             </motion.div>
           </motion.div>
           ) : (
-          <motion.div key="settings" layout className="page-morph">
+          <div key="settings" className="page-stage">
           <Suspense fallback={null}>
           <HoverLayerGroup className="settings-hover-group">
           <SettingsView
@@ -5868,7 +5884,6 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                       ? "Not supported in this browser."
                                       : "Get alerts when a scheduled task runs."}
                                   checked={notifPerm === "granted"}
-                                  stateText={notifPerm === "granted" ? "On" : notifPerm === "denied" ? "Blocked" : notifPerm === "unsupported" ? "N/A" : "Off"}
                                   disabled={notifPerm === "unsupported"}
                                   onToggle={() => void requestNotifications()}
                                 />
@@ -6238,7 +6253,6 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               label="Sound"
                               description="Tones for talk and actions."
                               checked={soundsOn}
-                              stateText={soundsOn ? "On" : "Off"}
                               onToggle={() => { const next = !soundsOn; setSoundsOn(next); setSoundsEnabled(next); }}
                             />
                             {/* No hover StateLayer on tabs (Shifat 2026-12-30). */}
@@ -6317,7 +6331,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
           />
           </HoverLayerGroup>
           </Suspense>
-          </motion.div>
+          </div>
           )}
           </MorphPageSwap>
         </motion.main>
