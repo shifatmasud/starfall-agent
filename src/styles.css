@@ -1435,12 +1435,19 @@ button[data-success] svg { flex: none; display: block; }
   display: flex;
   flex-direction: column;
   gap: var(--shade-space-l);
-}
-/* Only the settings content scrolls; the settings header stays fixed. */
-.settings-page > :not(.settings-header) {
-  flex: 1;
-  min-height: 0;
+  /* One page scroll (Shifat 2026-12-30): the whole Settings page,
+     header included, is the only scroller. No nested inner scroll. */
   overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: calc(var(--shade-space-9xl) + env(safe-area-inset-bottom));
+}
+.settings-page > :not(.settings-header) {
+  flex: none;
+  min-height: auto;
+  overflow: visible;
   /* Horizontal scrollbar RCA (Shifat 2026-12-21 20:39): row lists and
      disclosure triggers pull Space M into the gutter on both sides
      (negative margins) so text aligns to the page edge while hover
@@ -1449,15 +1456,8 @@ button[data-success] svg { flex: none; display: block; }
      auto, so a horizontal scrollbar appeared and row chevrons clipped.
      Bleed compensation (negative margin + equal padding) lets the
      negative-margin rows fit inside the clip exactly; layout unchanged. */
-  overflow-x: hidden;
   margin-inline: calc(-1 * var(--shade-space-l));
   padding-inline: var(--shade-space-l);
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  -webkit-overflow-scrolling: touch;
-  /* Reserve a full action-toast height so scroll-end content is never
-     covered by the bottom-center toast stack (overlap RCA 2026-12-22). */
-  padding-bottom: calc(var(--shade-space-9xl) + env(safe-area-inset-bottom));
 }
 /* Single header row, optically balanced gaps, bold high-contrast headline */
 .settings-header {
