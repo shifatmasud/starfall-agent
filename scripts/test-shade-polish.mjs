@@ -22,7 +22,7 @@ ok(app.includes("<AnimatedCopyIcon isCopied={copiedMsgId === m.id}"), "copy butt
 
 // Exact upstream Input focus glow markers.
 for (const s of ["getBorder1px(theme.Color.Base.Surface[3])",
-  "0 0 1px 0px ${theme.Color.Base.Content[1]}, inset 0 0 1px 0px ${theme.Color.Base.Content[1]}",
+  "theme.border.getBorder1px(theme.Color.Base.Content[1]).boxShadow",
   "playTypingSound()", "playSound('press')", "playSound('release')",
   "theme.height['Height.M']", "theme.radius['Radius.S']",
   "transition: `box-shadow ${theme.time['Time.2x']} ease`"])
