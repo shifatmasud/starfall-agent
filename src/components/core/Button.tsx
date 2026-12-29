@@ -186,7 +186,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
       case 'primary':
         return `${theme.effects['Effect.Shadow.Drop.1']}, ${emptyShadow}`;
       case 'destructive':
-        return `0 0 1px 0px ${theme.Color.Error.Content['1']}, ${theme.effects['Effect.Shadow.Drop.1']}`;
+        return theme.border.getBorder1px(theme.Color.Error.Content['1']).boxShadow;
       case 'outline':
       case 'secondary':
       case 'tertiary':

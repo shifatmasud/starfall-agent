@@ -641,7 +641,7 @@ const Select = <T extends string = string>({ label, value, onChange, options, st
           playSound('tick');
           if (isOpen) handleClose(); else openMenu();
         }}
-        whileHover={{ boxShadow: `0 0 1px 0px ${theme.Color.Base.Content[2]}, inset 0 0 1px 0px ${theme.Color.Base.Content[2]}` }}
+        whileHover={{ boxShadow: theme.border.getBorder1px(theme.Color.Base.Content[2]).boxShadow }}
         whileTap={{ scale: 0.995 }}
         type="button"
       >
