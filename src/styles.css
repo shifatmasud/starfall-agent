@@ -1379,8 +1379,8 @@ button[data-success] svg { flex: none; display: block; }
     background: conic-gradient(from 0deg in oklch, var(--mwb-gemini-stops));
   }
 }
-.mwb-mover:has(.mwb-btn:disabled) .mwb-scale::before,
-.mwb-mover:has(.mwb-btn:disabled) .mwb-scale::after {
+.mwb-mover:has(button:disabled) .mwb-scale::before,
+.mwb-mover:has(button:disabled) .mwb-scale::after {
   opacity: calc(var(--shade-opacity-subtle) / 2);
   animation-play-state: paused;
 }
@@ -1391,7 +1391,7 @@ button[data-success] svg { flex: none; display: block; }
   background: var(--shade-accent-surface-1);
   pointer-events: none;
 }
-.mwb-btn {
+.mwb-visual > button {
   position: relative;
   z-index: 1;
 }

@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import { motion, MotionConfig } from "framer-motion";
 import { Button } from "./core/Button";
 import { MorphPresence } from "./primitives";
-import { gentleSpring, appearTransition } from "../motion";
-import { shadeTokens } from "../theme";
+import { appearTransition } from "../motion";
 
 /** MCP OAuth consent (Shifat, 2026-12-22): exact codebase Button only —
  * same primary/secondary, size M, Radius.L pattern as AuthGate/App.
@@ -64,7 +63,7 @@ export function McpConsent() {
     } catch { /* invalid redirect: stay, server would reject it too */ }
   };
   return (
-    <MotionConfig transition={gentleSpring} reducedMotion="user">
+    <MotionConfig reducedMotion="user">
       <main className="auth-gate">
         <motion.section layout className="auth-gate-card" initial={{ scale: 0.98 }}
           animate={{ scale: 1 }} transition={appearTransition}
@@ -95,23 +94,20 @@ export function McpConsent() {
                     client+redirect, so the POST skips the vault read
                     and cannot queue behind the busy owner DO. */}
                 {q.get("sf_consent") && <input type="hidden" name="sf_consent" value={q.get("sf_consent")!} />}
-                <Button type="submit" variant="primary" size="M" transition={gentleSpring}
-                  customRadius={shadeTokens.Radius.L} className="btn-tap auth-gate-btn"
+                <Button type="submit" variant="primary" size="M" fullWidth
                   disabled={connecting}>
                   {connecting ? "Connecting…" : "Connect"}
                 </Button>
               </form>
             ) : (
-              <Button type="button" variant="primary" size="M" transition={gentleSpring}
-                customRadius={shadeTokens.Radius.L} className="btn-tap auth-gate-btn"
+              <Button type="button" variant="primary" size="M" fullWidth
                 disabled={connecting}
                 onClick={() => { setConnecting(true); window.location.assign(
                   `/api/auth/cloudflare?return=${encodeURIComponent(authorizeUrl)}`); }}>
                 {connecting ? "Connecting…" : <>Sign in &amp; connect</>}
               </Button>
             )}
-            <Button type="button" variant="secondary" size="M" transition={gentleSpring}
-              customRadius={shadeTokens.Radius.L} className="btn-tap auth-gate-btn"
+            <Button type="button" variant="secondary" size="M" fullWidth
               onClick={cancel}>
               Cancel
             </Button>

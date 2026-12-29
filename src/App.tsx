@@ -232,17 +232,6 @@ const argsKey = (args: Record<string, unknown>) =>
 const LAYOUT_S = shadeTokens.Time["2x"] / 1000;
 const LAYOUT_TAB_S = shadeTokens.Time.Subtle[2] / 1000;
 
-const BTN_M_STYLE = {
-  fontSize: shadeTokens.Type.Readable.Label.L.fontSize,
-  lineHeight: shadeTokens.Type.Readable.Label.L.lineHeight,
-  fontWeight: shadeTokens.Type.Readable.Label.L.fontWeight,
-  letterSpacing: shadeTokens.Type.Readable.Label.L.letterSpacing,
-} as const;
-const ROW_NO_SCALE = {
-  whileHover: { scale: 1, y: 0 },
-  whileTap: { scale: 1, y: 0 },
-  animate: { scale: 1, y: 0 },
-} as const;
 
 
 
@@ -4331,7 +4320,7 @@ export default function App() {
 
 
   return (
-    <MotionConfig transition={gentleSpring} reducedMotion="user">
+    <MotionConfig reducedMotion="user">
     <LayoutGroup id="starfall">
     <div className="shell">
       {/* Skip link: first Tab stop jumps past the rail to the page.
@@ -4374,14 +4363,12 @@ export default function App() {
             </svg>
             <motion.span layout="position" className="brand-name">Starfall</motion.span>
           </motion.div>
-          <Button transition={gentleSpring} 
+          <Button 
             ref={panelCloseRef}
             type="button"
             variant="tertiary"
             size="M"
-            customRadius="full"
-            customColor="var(--shade-base-content-2)"
-            className="panel-close"
+            tone="muted"
             onClick={() => closePanel(true)}
             aria-label="Close sidebar"
             title="Close sidebar"
@@ -4396,10 +4383,10 @@ export default function App() {
           <motion.div layout="position" className="rail-chat-head">
             <motion.span layout="position" className="rail-chat-title">Chat</motion.span>
             <motion.span layout="position" className="rail-chat-actions">
-              <Button transition={gentleSpring} type="button" variant="tertiary" size="M" customRadius="full" customColor="var(--shade-base-content-1)" className="rail-icon-btn" aria-label="New chat" title="New chat" onClick={startNewChat} {...ROW_NO_SCALE}>
+              <Button type="button" variant="tertiary" size="M" aria-label="New chat" title="New chat" onClick={startNewChat} motion="none">
                 <Plus size={20} weight="regular" aria-hidden="true" />
               </Button>
-              <Button transition={gentleSpring} type="button" variant="tertiary" size="M" customRadius="full" customColor="var(--shade-base-content-1)" customFill={chatSearchOpen ? "var(--shade-base-surface-2)" : undefined} className="rail-icon-btn" aria-label="Search chats" title="Search chats" aria-expanded={chatSearchOpen} aria-controls="rail-chat-search" onClick={() => { setChatSearchOpen((v) => !v); if (chatSearchOpen) setChatSearch(""); }} {...ROW_NO_SCALE}>
+              <Button type="button" variant="tertiary" size="M"  selected={chatSearchOpen} aria-label="Search chats" title="Search chats" aria-expanded={chatSearchOpen} aria-controls="rail-chat-search" onClick={() => { setChatSearchOpen((v) => !v); if (chatSearchOpen) setChatSearch(""); }} motion="none">
                 <MagnifyingGlass size={20} weight="regular" aria-hidden="true" />
               </Button>
             </motion.span>
@@ -4435,8 +4422,8 @@ export default function App() {
                     {confirmDeleteChatId === chat.id ? (
                       <motion.div layout className="rail-chat-confirm">
                         <motion.span layout="position">Delete this chat?</motion.span>
-                        <Button transition={gentleSpring} type="button" variant="tertiary" size="S" customRadius={shadeTokens.Radius.L} className="btn-auto btn-tap" onClick={() => setConfirmDeleteChatId(null)}>Keep</Button>
-                        <Button transition={gentleSpring} type="button" variant="destructive" size="S" customRadius={shadeTokens.Radius.L} className="btn-auto btn-tap" onClick={() => deleteChat(chat.id)}>Delete</Button>
+                        <Button type="button" variant="tertiary" size="S" onClick={() => setConfirmDeleteChatId(null)}>Keep</Button>
+                        <Button type="button" variant="destructive" size="S" onClick={() => deleteChat(chat.id)}>Delete</Button>
                       </motion.div>
                     ) : (
                       <motion.div layout data-hover-row className={`rail-chat-row ${isActive ? "is-active" : ""}`}>
@@ -4640,14 +4627,13 @@ export default function App() {
         <h1 className="sr-only">Starfall</h1>
         <motion.header layout="position" className="topbar">
           <motion.div layout="position" className="topbar-left">
-            <Button transition={gentleSpring} 
+            <Button 
               ref={menuBtnRef}
               type="button"
               variant="tertiary"
               size="M"
-              customRadius="full"
-              customColor="var(--shade-base-content-2)"
-              className="menu-btn"
+              tone="muted"
+              inset="start"
               onClick={() => { unlockUiSounds(); setPanelOpen(true); playUiSound("panelOpen"); }}
               aria-label="Open sidebar"
               title="Open sidebar"
@@ -4716,13 +4702,12 @@ export default function App() {
                       })()}
                       {m.role === "assistant" && m.text && (
                         <motion.div layout className="msg-actions">
-                          <Button transition={gentleSpring} 
+                          <Button 
                             type="button"
                             variant="tertiary"
                             size="M"
-                            customRadius="full"
-                            customColor={copiedMsgId === m.id ? "var(--shade-success-content-1)" : "var(--shade-base-content-2)"}
-                            className="msg-action-btn"
+                            tone={copiedMsgId === m.id ? "success" : "muted"}
+                            inset="start"
                             onClick={() => void copyAssistantMessage(m.id, m.text)}
                             aria-label={copiedMsgId === m.id ? "Copied" : "Copy"}
                             title={copiedMsgId === m.id ? "Copied" : "Copy"}
@@ -4753,8 +4738,8 @@ export default function App() {
                 {pending && (<>
                   <motion.span layout="position">Allow <strong>{pending.tool.replaceAll("_", " ")}</strong> on {pending.server.name}?</motion.span>
                   <motion.div layout className="row">
-                    <Button transition={gentleSpring}  variant="primary" size="M" customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M} className="btn-auto btn-tap" style={BTN_M_STYLE} onClick={() => void confirmPending()}>Allow</Button>
-                    <Button transition={gentleSpring}  variant="tertiary" size="M" customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M} className="btn-auto btn-tap" style={BTN_M_STYLE} onClick={cancelPending}>Cancel</Button>
+                    <Button  variant="primary" size="M" onClick={() => void confirmPending()}>Allow</Button>
+                    <Button  variant="tertiary" size="M" onClick={cancelPending}>Cancel</Button>
                   </motion.div>
                 </>)}
               </MorphPresence>
@@ -4787,13 +4772,11 @@ export default function App() {
                         <span className="attach-name" title={a.name}>{a.name}</span>
                         <span className="attach-size">{formatFileSize(a.size)}</span>
                       </motion.span>
-                      <Button transition={gentleSpring} 
+                      <Button 
                         type="button"
                         variant="tertiary"
                         size="S"
-                        customRadius="full"
-                        customColor="var(--shade-base-content-2)"
-                        className="attach-remove"
+                        tone="muted"
                         onClick={() => removeAttachment(a.id)}
                         aria-label={`Remove ${a.name}`}
                         title={`Remove ${a.name}`}
@@ -4806,13 +4789,11 @@ export default function App() {
               </MorphPresence>
               <motion.div layout className="composer">
                 <motion.div layout="position" className="composer-add-slot">
-                  <Button transition={gentleSpring} 
+                  <Button 
                     type="button"
                     variant="tertiary"
                     size="M"
-                    customRadius="full"
-                    customColor="var(--shade-base-content-2)"
-                    className="composer-add"
+                    tone="muted"
                     onClick={() => fileInputRef.current?.click()}
                     aria-label="Add files"
                     title="Add files"
@@ -4865,7 +4846,7 @@ export default function App() {
                   <AnimatePresence initial={false} mode="popLayout">
                   {!activeWorking && typed.trim() && (
                     <motion.span key="mic" {...morph} style={{ display: "inline-flex", flex: "none" }}>
-                    <Button transition={gentleSpring} type="button" variant="tertiary" size="M" customRadius="full" customColor="var(--shade-base-content-2)" className="composer-btn-mic" onClick={startTalking} aria-label="Talk" title="Talk">
+                    <Button type="button" variant="tertiary" size="M" tone="muted" onClick={startTalking} aria-label="Talk" title="Talk">
                       <Microphone size={18} weight="fill" aria-hidden="true" />
                     </Button>
                     </motion.span>
@@ -4873,7 +4854,6 @@ export default function App() {
                   </AnimatePresence>
                   <MagneticGlowButton
                     type="button"
-                    className="composer-btn"
                     onPointerDown={() => { if (!typed.trim() && liveState === "off") void liveTokenPrewarmRef.current?.warm(); }}
                     onClick={activeWorking ? stopActive : typed.trim() ? sendTyped : startTalking}
                     aria-label={activeWorking ? "Stop" : typed.trim() ? "Send" : "Talk"}
@@ -4924,7 +4904,6 @@ export default function App() {
               showInstall: showInstallNav,
             }}
             renderSectionContent={(section) => {
-              const btnRadius = shadeTokens.Radius.L;
               // Pods in the main list; customs only under Custom
               // connectors — one card each, never duplicates.
               const isBuilderPreset = (s: McpServerConfig) => !catalogForServer(s);
@@ -4947,7 +4926,7 @@ export default function App() {
                   type="button"
                   variant="primary"
                   size="M"
-                  style={{ width: "100%" }}
+                  fullWidth
                   onClick={startConnectVercel}
                 >
                   Sign in with Cloudflare
@@ -5090,13 +5069,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               <AnimatePresence initial={false} mode="popLayout">
                               {Boolean(server.url) && (
                                 <motion.span key="connect" {...morph} style={{ display: "inline-flex" }}>
-                                <Button transition={gentleSpring}
+                                <Button
                                   type="button"
                                   variant="primary"
                                   size="M"
-                                  customRadius={btnRadius}
-                                  className="btn-auto btn-tap"
-                                  style={BTN_M_STYLE}
                                   onClick={() => void testMcp(server)}
                                 >
                                   {isPairing ? "Connecting…" : "Connect"}
@@ -5105,13 +5081,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               )}
                               {showOAuth && (
                                 <motion.span key="oauth" {...morph} style={{ display: "inline-flex" }}>
-                                <Button transition={gentleSpring} 
+                                <Button 
                                   type="button"
                                   variant="secondary"
                                   size="M"
-                                  customRadius={btnRadius}
-                                  className="btn-auto btn-tap"
-                                  style={BTN_M_STYLE}
                                   onClick={() => {
                                     savePendingIntent(window.localStorage, { serverId: server.id, text: typedRef.current, now: Date.now() });
                                     void startOAuth(server.id, server.url).catch((err) => {
@@ -5129,13 +5102,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             </motion.div>
                           ) : (
                             <motion.div layout className="settings-card-actions" style={{ marginTop: 0 }}>
-                              <Button transition={gentleSpring} 
+                              <Button 
                                 type="button"
                                 variant="secondary"
                                 size="M"
-                                customRadius={btnRadius}
-                                className="btn-auto btn-tap"
-                                style={BTN_M_STYLE}
                                 onClick={() => updateServer(server.id, { paused: !server.paused })}
                               >
                                 <MorphIcon iconKey={server.paused ? "play" : "pause"} size={16}>
@@ -5145,13 +5115,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 </MorphIcon>
                                 <LabelSlot active={server.paused ? "Resume" : "Pause"} candidates={["Pause", "Resume"]} />
                               </Button>
-                              <Button transition={gentleSpring} 
+                              <Button 
                                 type="button"
                                 variant="destructive"
                                 size="M"
-                                customRadius={btnRadius}
-                                className="btn-auto btn-tap"
-                                style={BTN_M_STYLE}
                                 onClick={() => {
                                   invalidateConnectionAttempt(server.id);
                                   void disconnectMcp(server.id);
@@ -5193,13 +5160,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             </motion.div>
                             <MorphPresence open={Boolean(server.serverSide)} collapseGap={shadeTokens.Space.M}>
                               <motion.div layout className="settings-card-actions">
-                                <Button transition={gentleSpring}
+                                <Button
                                   type="button"
                                   variant="destructive"
                                   size="M"
-                                  customRadius={btnRadius}
-                                  className="btn-auto btn-tap"
-                                  style={BTN_M_STYLE}
                                   onClick={() => void clearConnectorAuth(server.id)}
                                 >
                                   Remove saved key &amp; headers
@@ -5221,14 +5185,11 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             <MorphPresence open={isConnected} collapseGap={shadeTokens.Space.M}>
                               <motion.div layout className="settings-card-actions" style={{ marginTop: shadeTokens.Space.M }} role="group" aria-label={`${server.name} permissions`}>
                                 {ALL_SCOPES.map((scope: McpScope) => (
-                                  <Button transition={gentleSpring} 
+                                  <Button 
                                     type="button"
                                     key={scope}
                                     variant={server.scopes.includes(scope) ? "secondary" : "tertiary"}
                                     size="M"
-                                    customRadius={btnRadius}
-                                    className="btn-auto btn-tap"
-                                    style={BTN_M_STYLE}
                                     aria-pressed={server.scopes.includes(scope)}
                                     onClick={() => updateServer(server.id, {
                                       scopes: server.scopes.includes(scope)
@@ -5348,13 +5309,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 </HoverPillRows>
                               </MorphPresence>
                               <motion.div layout className="settings-card-actions">
-                                <Button transition={gentleSpring} 
+                                <Button 
                                   type="button"
                                   variant="secondary"
                                   size="M"
-                                  customRadius={btnRadius}
-                                  className="btn-auto btn-tap"
-                                  style={BTN_M_STYLE}
                                   onClick={() => {
                                     const created = newMcpServer();
                                     updateServers((list) => [...list, created]);
@@ -5392,7 +5350,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           <motion.h3 layout="position" className="settings-group-heading">Your MCP link</motion.h3>
                           <motion.div layout className="settings-input-row">
                             <motion.span layout="position" className="mono mcp-guide-url">{`${window.location.origin}/mcp`}</motion.span>
-                            <Button transition={gentleSpring} type="button" variant="secondary" size="M" customRadius={btnRadius} className="btn-auto btn-tap" style={BTN_M_STYLE} enableSuccess successLabel="Copied"
+                            <Button type="button" variant="secondary" size="M" enableSuccess successLabel="Copied"
                               onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/mcp`); setCopiedMcp(true); }}>
                               <AnimatedCopyIcon isCopied={copiedMcp} /><span>Copy link</span>
                             </Button>
@@ -5413,7 +5371,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             <pre className="mcp-guide-code">{JSON.stringify({mcpServers:{starfall:{url:`${window.location.origin}/mcp`,headers:{Authorization:`Bearer ${mcpKeyOnce}`}}}},null,2)}</pre>
                           </MorphPresence>
                           <motion.div layout className="settings-card-actions">
-                            <Button transition={gentleSpring} type="button" variant="primary" size="M" customRadius={btnRadius} className="btn-auto btn-tap" style={BTN_M_STYLE}
+                            <Button type="button" variant="primary" size="M"
                               onClick={() => { void fetch("/api/mcp-server?action=keys",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"API key"})}).then(r=>r.json()).then(j=>{setMcpKeyOnce(j.key??"");loadMcpKeys();}); }}>
                               <span>Create API key</span>
                             </Button>
@@ -5422,7 +5380,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           {mcpKeys.map(k=>(
                             <motion.div {...morph} className="settings-input-row" key={k.id}>
                               <motion.span layout="position" className="mono mcp-guide-url">{k.name} · {k.prefix}…</motion.span>
-                              <Button transition={gentleSpring} type="button" variant="destructive" size="M" customRadius={btnRadius} className="btn-auto btn-tap" style={BTN_M_STYLE}
+                              <Button type="button" variant="destructive" size="M"
                                 onClick={() => { void fetch("/api/mcp-server?action=keys/revoke",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:k.id})}).then(()=>loadMcpKeys()); }}>
                                 <span>Revoke</span>
                               </Button>
@@ -5496,13 +5454,11 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                         }
                                       }}
                                     />
-                                    <Button transition={gentleSpring} 
+                                    <Button 
                                       type="button"
                                       variant={newMemText.trim() ? "primary" : "secondary"}
                                       size="M"
-                                      customRadius={btnRadius}
-                                      className="btn-auto btn-tap btn-row-action"
-                                      style={BTN_M_STYLE}
+                                      align="start"
                                       disabled={!newMemText.trim()}
                                       enableSuccess={Boolean(newMemText.trim())}
                                       successLabel="Saved"
@@ -5552,13 +5508,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                             onChange={(e) => setEditMemText(e.target.value)}
                                           />
                                           <motion.div layout className="row btn-row-action">
-                                            <Button transition={gentleSpring} 
+                                            <Button 
                                               type="button"
                                               variant={editMemText.trim() && editMemText.trim() !== r.text.trim() ? "primary" : "secondary"}
                                               size="M"
-                                              customRadius={btnRadius}
-                                              className="btn-auto btn-tap"
-                                              style={BTN_M_STYLE}
                                               enableSuccess={Boolean(editMemText.trim() && editMemText.trim() !== r.text.trim())}
                                               successLabel="Saved"
                                               onClick={() => {
@@ -5569,13 +5522,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                               <Check size={16} weight="regular" aria-hidden="true" />
                                               <span>Save</span>
                                             </Button>
-                                            <Button transition={gentleSpring} 
+                                            <Button 
                                               type="button"
                                               variant="tertiary"
                                               size="M"
-                                              customRadius={btnRadius}
-                                              className="btn-auto btn-tap"
-                                              style={BTN_M_STYLE}
                                               onClick={() => setEditMemId(null)}
                                             >
                                               Cancel
@@ -5586,26 +5536,20 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                         <motion.div layout>
                                           <motion.p layout="position" className="settings-record-text">{r.text}</motion.p>
                                           <motion.div layout className="settings-card-actions settings-record-actions">
-                                            <Button transition={gentleSpring} 
+                                            <Button 
                                               type="button"
                                               variant="secondary"
-                                              customFill="var(--shade-base-surface-3)"
+                                              
                                               size="M"
-                                              customRadius={btnRadius}
-                                              className="btn-auto btn-tap"
-                                              style={BTN_M_STYLE}
                                               onClick={() => { setEditMemId(r.id); setEditMemText(r.text); }}
                                             >
                                               <PencilSimple size={18} weight="regular" aria-hidden="true" />
                                               <span>Edit</span>
                                             </Button>
-                                            <Button transition={gentleSpring} 
+                                            <Button 
                                               type="button"
                                               variant="destructive"
                                               size="M"
-                                              customRadius={btnRadius}
-                                              className="btn-auto btn-tap"
-                                              style={BTN_M_STYLE}
                                               onClick={() => void deleteMemory(r.id).then(touchMemory)}
                                             >
                                               <Trash size={18} weight="regular" aria-hidden="true" />
@@ -5634,13 +5578,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             <motion.div layout className="settings-danger-row">
                               <MorphSwap activeKey={confirmForgetAll ? "confirm" : "action"}>
                               {!confirmForgetAll ? (
-                                <Button transition={gentleSpring} 
+                                <Button 
                                   type="button"
                                   variant="destructive"
                                   size="M"
-                                  customRadius={btnRadius}
-                                  className="btn-auto btn-tap"
-                                  style={BTN_M_STYLE}
                                   onClick={() => setConfirmForgetAll(true)}
                                 >
                                   Forget everything
@@ -5648,24 +5589,18 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               ) : (
                                 <motion.div layout className="row">
                                   <motion.span layout className="pill">Forget all memories?</motion.span>
-                                  <Button transition={gentleSpring} 
+                                  <Button 
                                     type="button"
                                     variant="tertiary"
                                     size="M"
-                                    customRadius={btnRadius}
-                                    className="btn-auto btn-tap"
-                                    style={BTN_M_STYLE}
                                     onClick={() => setConfirmForgetAll(false)}
                                   >
                                     Keep
                                   </Button>
-                                  <Button transition={gentleSpring} 
+                                  <Button 
                                     type="button"
                                     variant="destructive"
                                     size="M"
-                                    customRadius={btnRadius}
-                                    className="btn-auto btn-tap"
-                                    style={BTN_M_STYLE}
                                     onClick={() => {
                                       void forgetEverything().then(touchMemory);
                                       setConfirmForgetAll(false);
@@ -5715,13 +5650,11 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     }
                                   }}
                                 />
-                                <Button transition={gentleSpring} 
+                                <Button 
                                   type="button"
                                   variant={schedWords.trim() ? "primary" : "secondary"}
                                   size="M"
-                                  customRadius={btnRadius}
-                                  className="btn-auto btn-tap btn-row-action"
-                                  style={BTN_M_STYLE}
+                                  align="start"
                                   enableSuccess={Boolean(schedWords.trim())}
                                   successLabel="Added"
                                   onClick={() => {
@@ -5737,13 +5670,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               {pendingSchedRun && (<>
                                 <motion.span layout="position">Run <strong>{pendingSchedRun.actionText}</strong>?</motion.span>
                                 <motion.div layout className="row">
-                                  <Button transition={gentleSpring} 
+                                  <Button 
                                     type="button"
                                     variant="primary"
                                     size="M"
-                                    customRadius={btnRadius}
-                                    className="btn-auto btn-tap"
-                                    style={BTN_M_STYLE}
                                     onClick={() => {
                                       const run = pendingSchedRun;
                                       setPendingSchedRun(null);
@@ -5752,13 +5682,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   >
                                     Allow
                                   </Button>
-                                  <Button transition={gentleSpring} 
+                                  <Button 
                                     type="button"
                                     variant="tertiary"
                                     size="M"
-                                    customRadius={btnRadius}
-                                    className="btn-auto btn-tap"
-                                    style={BTN_M_STYLE}
                                     onClick={() => setPendingSchedRun(null)}
                                   >
                                     Cancel
@@ -5777,13 +5704,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                       <motion.p layout="position" className="settings-record-text">{item.actionText}</motion.p>
                                       <motion.p layout="position" className="hint">Waited in your cloud since {new Date(item.at).toLocaleString()}. Risky steps never run silently.</motion.p>
                                       <motion.div layout className="settings-card-actions">
-                                        <Button transition={gentleSpring}
+                                        <Button
                                           type="button"
                                           variant="primary"
                                           size="M"
-                                          customRadius={btnRadius}
-                                          className="btn-auto btn-tap"
-                                          style={BTN_M_STYLE}
                                           onClick={() => {
                                             const schedule = memory.schedules.find((x) => x.id === item.scheduleId && !x.deleted);
                                             clearCloudConfirm(item.id);
@@ -5792,13 +5716,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                         >
                                           Allow
                                         </Button>
-                                        <Button transition={gentleSpring}
+                                        <Button
                                           type="button"
                                           variant="tertiary"
                                           size="M"
-                                          customRadius={btnRadius}
-                                          className="btn-auto btn-tap"
-                                          style={BTN_M_STYLE}
                                           onClick={() => clearCloudConfirm(item.id)}
                                         >
                                           Dismiss
@@ -5855,13 +5776,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                         {schedule.lastRunAt ? ` · last ${new Date(schedule.lastRunAt).toLocaleString()}` : ""}
                                       </motion.p>
                                       <motion.div layout className="settings-card-actions">
-                                        <Button transition={gentleSpring} 
+                                        <Button 
                                           type="button"
                                           variant="secondary"
                                           size="M"
-                                          customRadius={btnRadius}
-                                          className="btn-auto btn-tap"
-                                          style={BTN_M_STYLE}
                                           onClick={() => void upsertSchedule({
                                             ...schedule, enabled: !schedule.enabled, updatedAt: Date.now(),
                                             nextRunAt: !schedule.enabled ? computeNextRun({ ...schedule, enabled: true }) : schedule.nextRunAt,
@@ -5874,62 +5792,47 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                           </MorphIcon>
                                           <LabelSlot active={schedule.enabled ? "Pause" : "Resume"} candidates={["Pause", "Resume"]} />
                                         </Button>
-                                        <Button transition={gentleSpring} 
+                                        <Button 
                                           type="button"
                                           variant="secondary"
                                           size="M"
-                                          customRadius={btnRadius}
-                                          className="btn-auto btn-tap"
-                                          style={BTN_M_STYLE}
                                           onClick={() => void upsertSchedule({
                                             ...schedule, nextRunAt: Date.now() + 30 * 60_000, updatedAt: Date.now(),
                                           })}
                                         >
                                           Snooze 30m
                                         </Button>
-                                        <Button transition={gentleSpring} 
+                                        <Button 
                                           type="button"
                                           variant={schedule.trusted ? "secondary" : "tertiary"}
                                           size="M"
-                                          customRadius={btnRadius}
-                                          className="btn-auto btn-tap"
-                                          style={BTN_M_STYLE}
                                           aria-pressed={schedule.trusted}
                                           onClick={() => void upsertSchedule({ ...schedule, trusted: !schedule.trusted, updatedAt: Date.now() })}
                                         >
                                           Trusted
                                         </Button>
-                                        <Button transition={gentleSpring} 
+                                        <Button 
                                           type="button"
                                           variant={schedule.cloud !== false ? "secondary" : "tertiary"}
                                           size="M"
-                                          customRadius={btnRadius}
-                                          className="btn-auto btn-tap"
-                                          style={BTN_M_STYLE}
                                           aria-pressed={schedule.cloud !== false}
                                           onClick={() => void upsertSchedule({ ...schedule, cloud: schedule.cloud === false, updatedAt: Date.now() })}
                                         >
                                           <LabelSlot active={schedule.cloud !== false ? "Always-on" : "This device"} candidates={["Always-on", "This device"]} />
                                         </Button>
-                                        <Button transition={gentleSpring} 
+                                        <Button 
                                           type="button"
                                           variant="secondary"
                                           size="M"
-                                          customRadius={btnRadius}
-                                          className="btn-auto btn-tap"
-                                          style={BTN_M_STYLE}
                                           onClick={() => void runScheduleRef.current(schedule)}
                                         >
                                           <Play size={16} weight="regular" aria-hidden="true" />
                                           <span>Run now</span>
                                         </Button>
-                                        <Button transition={gentleSpring} 
+                                        <Button 
                                           type="button"
                                           variant="destructive"
                                           size="M"
-                                          customRadius={btnRadius}
-                                          className="btn-auto btn-tap"
-                                          style={BTN_M_STYLE}
                                           onClick={() => {
                                             announceDeletedSchedule(schedule);
                                             void upsertSchedule({ ...schedule, deleted: true, enabled: false, updatedAt: Date.now() });
@@ -5991,24 +5894,18 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             </motion.div>
                             <motion.p layout="position" className="settings-card-helper">{github?.user ? "Saved encrypted in your cloud. This device never holds it." : "Sign in with Cloudflare to save it encrypted in your cloud."}</motion.p>
                             <motion.div layout className="settings-card-actions">
-                              <Button transition={gentleSpring}
+                              <Button
                                 type="button"
                                 variant="secondary"
                                 size="M"
-                                customRadius={btnRadius}
-                                className="btn-auto btn-tap"
-                                style={BTN_M_STYLE}
                                 onClick={() => window.open("https://aistudio.google.com/apikey", "_blank", "noopener,noreferrer")}
                               >
                                 Get free key
                               </Button>
-                              <Button transition={gentleSpring} 
+                              <Button 
                                 type="button"
                                 variant="destructive"
                                 size="M"
-                                customRadius={btnRadius}
-                                className="btn-auto btn-tap"
-                                style={BTN_M_STYLE}
                                 onClick={() => void removeKey()}
                               >
                                 <Trash size={16} weight="regular" aria-hidden="true" />
@@ -6061,13 +5958,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               />
                             </motion.div>
                             <motion.div layout className="settings-card-actions">
-                              <Button transition={gentleSpring}
+                              <Button
                                 type="button"
                                 variant="primary"
                                 size="M"
-                                customRadius={btnRadius}
-                                className="btn-auto btn-tap"
-                                style={BTN_M_STYLE}
                                 disabled={keyBusy}
                                 enableSuccess={Boolean(keyInput.trim()) && !keyBusy}
                                 successLabel="Saved"
@@ -6075,13 +5969,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               >
                                 <LabelSlot active={keyBusy ? "Checking…" : "Save"} candidates={["Save", "Checking…"]} />
                               </Button>
-                              <Button transition={gentleSpring} 
+                              <Button 
                                 type="button"
                                 variant="secondary"
                                 size="M"
-                                customRadius={btnRadius}
-                                className="btn-auto btn-tap"
-                                style={BTN_M_STYLE}
                                 onClick={() => window.open("https://aistudio.google.com/apikey", "_blank", "noopener,noreferrer")}
                               >
                                 Get free key
@@ -6149,13 +6040,11 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             <MorphSwap activeKey={chatgpt?.connected ? "connected" : "connect"}>
                             {chatgpt?.connected ? (
                               <motion.div layout className="settings-card-actions" style={{ marginTop: 0 }}>
-                                <Button transition={gentleSpring} type="button" variant="secondary" size="M"
-                                  customRadius={btnRadius} className="btn-auto btn-tap" style={BTN_M_STYLE}
+                                <Button type="button" variant="secondary" size="M"
                                   onClick={() => window.open("https://chatgpt.com/settings/usage", "_blank", "noopener,noreferrer")}>
                                   Manage usage
                                 </Button>
-                                <Button transition={gentleSpring} type="button" variant="destructive" size="M"
-                                  customRadius={btnRadius} className="btn-auto btn-tap" style={BTN_M_STYLE}
+                                <Button type="button" variant="destructive" size="M"
                                   onClick={() => void fetch("/api/chatgpt", { method: "DELETE" })
                                     .then(() => { setChatgpt({ connected: false }); setKeyMsg("ChatGPT disconnected. Gemini is your lane again."); })}>
                                   Disconnect
@@ -6163,8 +6052,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               </motion.div>
                             ) : (
                               <motion.div layout className="settings-card-actions" style={{ marginTop: 0 }}>
-                              <Button transition={gentleSpring} type="button" variant="secondary" size="M"
-                                customRadius={btnRadius} className="btn-auto btn-tap" style={BTN_M_STYLE}
+                              <Button type="button" variant="secondary" size="M"
                                 onClick={() => {
                                   void fetch("/api/chatgpt/start", { method: "POST" })
                                     .then((r) => r.json()).then((d) => {
@@ -6185,8 +6073,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     wrapperStyle={{ flex: 1, minWidth: 0 }}
                                     style={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
                                     onChange={(e) => setChatgptPaste(e.target.value)} />
-                                  <Button transition={gentleSpring} type="button" variant="primary" size="M"
-                                    customRadius={btnRadius} className="btn-auto btn-tap btn-row-action" style={BTN_M_STYLE}
+                                  <Button type="button" variant="primary" size="M" align="start"
                                     disabled={!chatgptPaste.trim()}
                                     onClick={() => {
                                       void fetch("/api/chatgpt/complete", {
@@ -6246,15 +6133,15 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             <motion.div layout className="account-actions">
                               <MorphPresence open={Boolean(github.entryUrl)}>
                               {github.entryUrl ? (
-                                <Button transition={gentleSpring} type="button" variant="secondary" size="M"
+                                <Button type="button" variant="secondary" size="M"
                                  
-                                  style={{ width: "100%" }}
+                                  fullWidth
                                   onClick={() => window.location.assign(`${github.entryUrl}/api/auth/cloudflare?next=provision`)}>
                                   <span>Update Starfall</span>
                                 </Button>
                               ) : null}
                               </MorphPresence>
-                                <Button transition={gentleSpring}
+                                <Button
                                   type="button"
                                   variant="secondary"
                                   size="M"
@@ -6262,13 +6149,13 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   icon={<SignOut weight="regular" aria-hidden="true" />}
                                  
                                  
-                                  style={{ width: "100%" }}
+                                  fullWidth
                                   onClick={() => void fetch("/api/auth/logout", { method: "POST" }).then(() => { setCachedGreeting(null); try { localStorage.removeItem(STORAGE_KEYS.greetingName); } catch { /* private mode */ } setGithub({ configured: true, user: null }); window.location.hash=""; window.location.reload(); })}
                                 >
                                 </Button>
                               <MorphSwap activeKey={confirmDeleteAccount ? "confirm" : "action"}>
                               {!confirmDeleteAccount ? (
-                                <Button transition={gentleSpring} 
+                                <Button 
                                   type="button"
                                   variant="destructive"
                                   size="M"
@@ -6276,7 +6163,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   icon={<Trash weight="regular" aria-hidden="true" />}
                                  
                                  
-                                  style={{ width: "100%" }}
+                                  fullWidth
                                   onClick={() => setConfirmDeleteAccount(true)}
                                 >
                                 </Button>
@@ -6284,24 +6171,24 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 <motion.div layout className="account-confirm-row">
                                   <motion.span layout className="pill">Delete cloud data?</motion.span>
                                   <motion.div layout className="account-actions-pair">
-                                    <Button transition={gentleSpring} 
+                                    <Button 
                                       type="button"
                                       variant="tertiary"
                                       size="M"
                                      
                                      
-                                      style={{ width: "100%" }}
+                                      fullWidth
                                       onClick={() => setConfirmDeleteAccount(false)}
                                     >
                                       Keep
                                     </Button>
-                                  <Button transition={gentleSpring} 
+                                  <Button 
                                       type="button"
                                       variant="destructive"
                                       size="M"
                                      
                                      
-                                      style={{ width: "100%" }}
+                                      fullWidth
                                       onClick={() => {
                                         void deleteAccountData()
                                           .then(async () => {
@@ -6393,13 +6280,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           <MorphSwap activeKey={!installed && installEvent ? "install" : !installed && !isIos() ? "back" : "none"} collapseGap={shadeTokens.Space.S}>
                           {!installed && installEvent ? (
                             <motion.div layout className="settings-card-actions">
-                              <Button transition={gentleSpring} 
+                              <Button 
                                 type="button"
                                 variant="primary"
                                 size="M"
-                                customRadius={btnRadius}
-                                className="btn-auto btn-tap"
-                                style={BTN_M_STYLE}
                                 onClick={() => {
                                   void installEvent.prompt();
                                   void installEvent.userChoice.then(() => setInstallEvent(null));
@@ -6411,13 +6295,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             </motion.div>
                           ) : !installed && !isIos() ? (
                             <motion.div layout className="settings-card-actions">
-                              <Button transition={gentleSpring} 
+                              <Button 
                                 type="button"
                                 variant="tertiary"
                                 size="M"
-                                customRadius={btnRadius}
-                                className="btn-auto btn-tap"
-                                style={BTN_M_STYLE}
                                 onClick={() => navigate({ page: "main" })}
                               >
                                 <ArrowLeft size={16} weight="regular" aria-hidden="true" />

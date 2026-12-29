@@ -138,6 +138,10 @@ for (const file of walk("src")) {
         }
       }
     }
+    // Zero Button overrides (Shifat 2026-12-30): configure props only.
+    if (file.endsWith(".tsx") && /\b(customRadius|customFill|customColor)=/.test(line)) {
+      fail(file, i, "Button override prop — configure variant/size/tone/selected/fullWidth only", line);
+    }
     // Raw interactive elements: reuse Shade-DS components.
     if (
       file.endsWith(".tsx") &&

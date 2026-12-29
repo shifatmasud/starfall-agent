@@ -7,7 +7,8 @@
  * - Imports adapted to ./sub-components/* and ./sub-components/theme-shim (dark tokens).
  * - soundService: exact Shade-DS services/soundService.ts at ../../services/soundService;
  *   playSound('success' | 'tick' | 'whisper') calls restored verbatim.
- * - Named export `Button` added alongside default export, `customRadius` accepts number | 'full',
+ * - Named export `Button` added alongside default export. Zero overrides
+ *   (Shifat 2026-12-30): configure props only, pill always, borderless.
  *   and `ReturnType<typeof setTimeout>` replaces `NodeJS.Timeout` for browser tsconfig compatibility.
  * - Inline `width: '100%'` removed from `baseStyles` so buttons default to intrinsic `auto` width
  *   (fit content) instead of overriding CSS classes (`.btn-auto`, `.composer-btn`,
@@ -20,7 +21,8 @@
  * To undo: replace its entire contents with /components/staged/Button.tsx.
  */
 import React from 'react';
-import { motion, type MotionValue, useMotionValue, useReducedMotion } from 'framer-motion';
+import { motion, useMotionValue, useReducedMotion } from 'framer-motion';
+import { gentleSpring } from '../../motion';
 import { useTheme } from './sub-components/theme-shim';
 import { playSound } from '../../services/soundService';
 import StateLayer from './sub-components/StateLayer';
@@ -30,28 +32,24 @@ import SuccessLayer from './sub-components/SuccessLayer';
 export type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'outline' | 'destructive';
 export type ButtonSize = 'S' | 'M' | 'L';
 
-export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'style'> {
+  /** Configure only (Shifat 2026-12-30): no overrides — no custom
+   *  radius/fill/color, no style/className, no motion props. Pill
+   *  Radius.Full always, true borderless, gentle spring internal. */
   variant?: ButtonVariant;
   size?: ButtonSize;
   label?: string;
   successLabel?: string;
   icon?: React.ReactNode;
-  customFill?: string | MotionValue<string>;
-  customColor?: string | MotionValue<string>;
-  customRadius?: number | string | MotionValue<string>;
+  tone?: 'default' | 'muted' | 'success' | 'accent';
+  selected?: boolean;
+  fullWidth?: boolean;
+  align?: 'center' | 'start';
+  inset?: 'none' | 'start';
+  motion?: 'default' | 'none';
   disabled?: boolean;
   onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
-  style?: React.CSSProperties;
   enableSuccess?: boolean;
-  // Allow custom motion values
-  animate?: any;
-  /** Native layout morph (2026-12-29): size/position changes glide
-   *  instead of jumping when labels or siblings change. Default on;
-   *  callers in fixed slots may pass layout={false}. */
-  layout?: boolean | 'position' | 'size' | 'preserve-aspect';
-  whileHover?: any;
-  whileTap?: any;
-  transition?: any;
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
@@ -60,21 +58,17 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
   label,
   successLabel,
   icon,
-  customFill,
-  customColor,
-  customRadius,
+  tone = 'default',
+  selected = false,
+  fullWidth = false,
+  align = 'center',
+  inset = 'none',
+  motion: motionMode = 'default',
   disabled = false,
   onClick,
-  style,
   children,
   type = 'button',
   enableSuccess = false,
-  // standard motion attributes can be default or customized
-  animate,
-  layout = true,
-  whileHover,
-  whileTap,
-  transition,
   ...rest
 }, ref) => {
   const { theme } = useTheme();
@@ -163,7 +157,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
     ? theme.Color.Accent.Surface['1'] 
     : (variant === 'destructive' 
        ? theme.Color.Error.Surface['1'] 
-       : (variant === 'secondary' ? theme.Color.Base.Surface['2'] : 'transparent'));
+       : (variant === 'secondary' ? theme.Color.Base.Surface['3'] : selected ? theme.Color.Base.Surface['2'] : 'transparent'));
 
   const fallbackColor = variant === 'primary' 
     ? theme.Color.Accent.Content['1'] 
@@ -171,9 +165,11 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
        ? theme.Color.Error.Content['1'] 
        : theme.Color.Base.Content['1']);
 
-  const isOutlineOrTertiary = variant === 'outline' || variant === 'tertiary';
-  const resolvedFill = useResolvedMotionValue(isOutlineOrTertiary ? 'transparent' : customFill, fallbackBg);
-  const resolvedColor = useResolvedMotionValue(customColor, fallbackColor);
+  const toneColor = tone === 'muted' ? theme.Color.Base.Content['2']
+    : tone === 'success' ? theme.Color.Success.Content['1']
+    : tone === 'accent' ? theme.Color.Accent.Content['1'] : fallbackColor;
+  const resolvedFill = useResolvedMotionValue(undefined, fallbackBg);
+  const resolvedColor = useResolvedMotionValue(undefined, toneColor);
 
   const getButtonShadow = () => {
     // Standardize to 2 layers to prevent transition "snapping"
@@ -213,7 +209,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
         return {
           background: resolvedFill,
           color: resolvedColor,
-          ...theme.border.getBorder1px(theme.Color.Base.Content['3']),
+          border: 'none',
         };
       case 'destructive':
         return {
@@ -258,7 +254,10 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
   const baseStyles: React.CSSProperties = {
     position: 'relative',
     display: 'inline-flex',
-    width: 'auto',
+    width: fullWidth ? '100%' : 'auto',
+    flex: 'none',
+    alignSelf: align === 'start' ? 'flex-start' : undefined,
+    marginLeft: inset === 'start' ? `calc(-1 * ${theme.space['Space.M']})` : undefined,
     height: 'auto',
     maxWidth: '100%',
     boxSizing: 'border-box',
@@ -293,29 +292,21 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
     return iconProp;
   };
 
-  const resolvedRadius =
-    customRadius === undefined
-      ? theme.radius['Radius.Full']
-      : typeof customRadius === 'number'
-      ? `${customRadius}px`
-      : customRadius === 'full'
-      ? theme.radius['Radius.Full']
-      : customRadius;
+  const resolvedRadius = theme.radius['Radius.Full'];
 
   return (
     <motion.button
-      layout={layout}
+      layout
       ref={localRef}
       style={{
         ...baseStyles,
         borderRadius: resolvedRadius,
-        ...style,
         background: 'transparent', // We'll use a layered background for the mask slide
       }}
       disabled={disabled}
       type={type}
-      whileHover={disabled || reducedMotion ? undefined : (whileHover || { scale: 1.02, y: -1 })}
-      whileTap={disabled || reducedMotion ? undefined : (whileTap || { scale: 0.95, y: 1 })}
+      whileHover={disabled || reducedMotion || motionMode === 'none' ? undefined : { scale: 1.02, y: -1 }}
+      whileTap={disabled || reducedMotion || motionMode === 'none' ? undefined : { scale: 0.95, y: 1 }}
       animate={
         reducedMotion
           ? { scale: 1, y: 0, boxShadow: getButtonShadow() }
@@ -323,10 +314,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
               scale: isClicking ? 0.95 : (isTouchPress ? 1.05 : 1),
               y: isClicking ? 1 : (isTouchPress ? -2 : 0),
               boxShadow: getButtonShadow(),
-              ...(animate || {})
             }
       }
-      transition={reducedMotion ? { duration: 0 } : (transition || { type: 'spring', stiffness: 400, damping: 30 })}
+      transition={reducedMotion ? { duration: 0 } : gentleSpring}
       onClick={handleClick}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
@@ -353,16 +343,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
         }}
       />
 
-      {/* Shade custom border layer: destructive/outline border must paint
-          above fill layers and inside ancestor overflow clips, where the
-          getBorder1px box-shadow was invisible on device. */}
-      {(variant === 'destructive' || variant === 'outline') && (
-        <div aria-hidden="true" style={{
-          position: 'absolute', inset: 0, borderRadius: 'inherit',
-          boxShadow: `inset 0 0 0 1px ${variant === 'destructive' ? theme.Color.Error.Content['1'] : theme.Color.Base.Content['3']}`,
-          pointerEvents: 'none',
-        }} />
-      )}
+      {/* True borderless (Shifat 2026-12-30): no border layer, destructive included. */}
 
       {/* Content Container - Rendered with zero-layout-shift preservation */}
       <motion.div layout="position" style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: 0, maxWidth: '100%' }}>

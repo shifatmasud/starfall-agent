@@ -404,7 +404,7 @@ check("one preloader only: metallic 3D logo, no second AuthGate loader", () => {
 });
 check("composer primary button never moves between mic/send states", () => {
   const slot = app.slice(app.indexOf("composer-action-slot"), app.indexOf("</motion.div>", app.indexOf("composer-action-slot")));
-  assert.ok(slot.indexOf("composer-btn-mic") < slot.indexOf("composer-btn\""), "secondary mic must sit left of primary so primary stays flush right");
+  assert.ok(slot.indexOf("tone=\"muted\" onClick={startTalking}") < slot.indexOf("<MagneticGlowButton"), "secondary mic must sit left of primary so primary stays flush right");
   assert.match(styles, /\.composer-action-slot \{[^}]*flex: none;[^}]*justify-content: flex-end;/s, "action slot must reserve fixed width, primary pinned right");
 });
 check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
@@ -432,7 +432,7 @@ check("hover StateLayer grow/shrink = scale only, zero opacity animation", () =>
 check("button Height tokens are minimums, size auto, content wraps never cutoff", () => {
   assert.match(button, /minHeight: theme\.space\['Space\.5XL'\], minWidth: theme\.space\['Space\.5XL'\]/);
   assert.match(button, /minWidth: theme\.space\['Space\.5XL'\]/);
-  assert.match(button, /width: 'auto'/);
+  assert.match(button, /width: fullWidth \? '100%' : 'auto'/); // configure only, zero overrides
   assert.ok(!/whiteSpace: 'nowrap'/.test(button), "button content still nowrap");
   assert.match(button, /overflowWrap: 'anywhere'/);
 });
@@ -441,11 +441,9 @@ check("ripple is soft filled scale-only, no border ring layout animation", () =>
   assert.match(ripple, /initial=\{\{ scale: 0 \}\}/);
   assert.match(ripple, /radial-gradient/);
 });
-check("icon button classes use min size + auto", () => {
-  for (const cls of ["panel-close","menu-btn","composer-btn","settings-back"]) {
-    const m = styles.match(new RegExp("\\."+cls+" \\{[^}]*\\}"));
-    assert.ok(m && /min-width:/.test(m[0]) && /width: auto/.test(m[0]), cls+" still fixed size");
-  }
+check("icon buttons min size internal, zero override classes", () => {
+  assert.match(button, /minWidth: theme\.space\['Space\.5XL'\]/);
+  assert.ok(!/customRadius|customFill|customColor/.test(app), "Button override prop returned");
 });
 
 // --- Chat list shared pill glide (Shifat 2026-12-29) ---

@@ -1,7 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { gentleSpring } from "../motion";
 import { useMorphItemProps } from "./primitives";
-import { shadeTokens } from "../theme";
 import type { GenUiCard as GenUiCardData } from "../genui";
 import { Button } from "./core/Button";
 import { OutputView } from "./OutputView";
@@ -40,13 +38,10 @@ export function GenUiCard({
         <motion.div layout className="genui-actions">
           {card.actions.map((action, i) => (
             <Button
-              transition={gentleSpring}
               key={`${action.label}-${i}`}
               type="button"
               variant={action.kind}
               size="M"
-              customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M}
-              className="btn-auto btn-tap"
               onClick={() => {
                 if (action.url) {
                   window.open(action.url, "_blank", "noopener,noreferrer");

@@ -13,7 +13,6 @@ import { Plug } from "@phosphor-icons/react/dist/csr/Plug";
 import { UserCircle } from "@phosphor-icons/react/dist/csr/UserCircle";
 import { Button } from "./core/Button";
 import { MorphPageSwap, MorphSwap, RowButton, useMorphItemProps } from "./primitives";
-import { gentleSpring } from "../motion";
 import { McpIcon } from "./McpIcon";
 import { HoverLayerGroup, HoverPillRows } from "./core/HoverPillRows";
 import { shadeTokens } from "../theme";
@@ -232,12 +231,11 @@ export function SettingsView({
     <LayoutGroup id="settings">
     <motion.div layout className="settings-page settings-list-first" aria-labelledby="settings-title">
       <motion.div layout className="settings-header">
-        <Button transition={gentleSpring} 
+        <Button 
           type="button"
           variant="tertiary"
           size="M"
-          customRadius="full"
-          className="settings-back"
+          inset="start"
           onClick={detail === null ? onCloseSettings : backToList}
           aria-label={detail === null ? "Back to Starfall" : "Back to Settings list"}
         >
@@ -463,12 +461,11 @@ export function SettingsView({
                   </motion.p>
                   <MorphSwap activeKey={upsyStatus === "connected" ? "connected" : state.action === "connect" ? "connect" : "none"}>
                   {state.action === "connect" && (
-                    <Button transition={gentleSpring}
+                    <Button
                       type="button"
                       variant="primary"
                       size="M"
-                      customRadius={shadeTokens.Radius.L}
-                      style={{ width: "100%" }}
+                      fullWidth
                       disabled={busy}
                       onClick={handleConnectUpsy}
                     >
@@ -482,20 +479,18 @@ export function SettingsView({
                   )}
                   {upsyStatus === "connected" && (
                     <motion.div layout className="settings-card-actions">
-                      <Button transition={gentleSpring}
+                      <Button
                         type="button"
                         variant="secondary"
                         size="M"
-                        customRadius={shadeTokens.Radius.L}
                         onClick={() => void handleTestConnection()}
                       >
                         Test connection
                       </Button>
-                      <Button transition={gentleSpring}
+                      <Button
                         type="button"
                         variant="destructive"
                         size="M"
-                        customRadius={shadeTokens.Radius.L}
                         onClick={() => void handleDisconnectUpsy()}
                       >
                         Disconnect
