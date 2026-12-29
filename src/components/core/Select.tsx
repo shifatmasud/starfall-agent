@@ -360,7 +360,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
                       height: Math.hypot(Math.max(0, pillRect.width - 4), Math.max(0, pillRect.height - 4)) * 2,
                       x: '-50%', y: '-50%', borderRadius: '50%',
                       pointerEvents: 'none',
-                      backgroundColor: theme.Color.Base.Content[1],
+                      backgroundColor: theme.Color.Accent.Surface[1],
                       opacity: theme.opacity['Opacity.Hover'],
                     }}
                   />
@@ -403,7 +403,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
                       width: '4px',
                       height: '4px',
                       borderRadius: '50%',
-                      backgroundColor: theme.Color.Base.Content[1],
+                      backgroundColor: theme.Color.Accent.Surface[1],
                       zIndex: 2,
                       pointerEvents: 'none',
                     }}
@@ -449,7 +449,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
                       height: Math.hypot(Math.max(0, pillRect.width - 8), Math.max(0, pillRect.height - 4)) * 2,
                       x: '-50%', y: '-50%', borderRadius: '50%',
                       pointerEvents: 'none',
-                      backgroundColor: theme.Color.Base.Content[1],
+                      backgroundColor: theme.Color.Accent.Surface[1],
                       opacity: theme.opacity['Opacity.Hover'],
                     }}
                   />
