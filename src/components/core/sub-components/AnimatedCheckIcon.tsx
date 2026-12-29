@@ -5,6 +5,7 @@
  */
 import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
+import { Spring, checkTransition } from '../../../designTokens.js';
 
 interface AnimatedCheckIconProps {
   size?: number;
@@ -86,24 +87,11 @@ export const AnimatedCheckIcon: React.FC<AnimatedCheckIconProps> = ({
             x: 0,
             y: 0,
             transition: {
-              pathLength: { 
-                duration: 0.45, 
-                ease: [0.16, 1, 0.3, 1],
-                delay: 0.05
-              },
-              scale: { 
-                type: 'spring', 
-                stiffness: 600, 
-                damping: 18, 
-                mass: 0.5 
-              },
-              rotate: { 
-                type: 'spring', 
-                stiffness: 400, 
-                damping: 20 
-              },
-              x: { type: 'spring', stiffness: 500, damping: 20 },
-              y: { type: 'spring', stiffness: 500, damping: 20 }
+              pathLength: checkTransition,
+              scale: Spring.CheckDraw,
+              rotate: Spring.CheckPop,
+              x: Spring.CheckMove,
+              y: Spring.CheckMove
             }
           }
         }}

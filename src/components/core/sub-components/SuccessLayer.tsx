@@ -6,6 +6,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useTheme } from './theme-shim';
 import { AnimatedCheckIcon } from './AnimatedCheckIcon';
 import { useHost, useHostEvents, useHostStyles, useHostRect } from '../../../hooks/useHost';
+import { Spring } from '../../../designTokens.js';
 
 export interface SuccessLayerProps {
   isSuccess: boolean;
@@ -145,7 +146,7 @@ export default function SuccessLayer({
             initial={{ clipPath: `circle(0px at ${instance.x}% ${instance.y}%)` }}
             animate={{ clipPath: `circle(${safeRadius}px at ${instance.x}% ${instance.y}%)` }}
             exit={{ clipPath: `circle(0px at ${instance.x}% ${instance.y}%)` }}
-            transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 220, damping: 26, mass: 0.9 }}
+            transition={reducedMotion ? { duration: 0 } : Spring.Success}
             style={{
               position: 'absolute',
               inset: -1, // Overfill by 1px to prevent micro-gaps at button edges

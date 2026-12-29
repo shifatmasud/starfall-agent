@@ -1,10 +1,10 @@
 {
   "roots": [
     "src",
-    "src/theme.ts"
+    "src/designTokens.js"
   ],
   "tokenFiles": [
-    "src/theme.ts",
+    "src/designTokens.js",
     "src/tokens.ts"
   ],
   "canonicalDirs": [

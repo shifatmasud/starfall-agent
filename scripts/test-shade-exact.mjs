@@ -4,7 +4,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 const read = (p) => readFileSync(p, "utf8");
-const theme = read("src/theme.ts"), css = read("src/styles.css"),
+const theme = read("src/designTokens.js"), css = read("src/styles.css"),
   settings = read("src/styles.settings.css"), index = read("index.html"),
   shim = read("src/components/core/sub-components/theme-shim.ts");
 let bad = 0;
@@ -55,7 +55,7 @@ ok(theme.includes('Warning: { Surface: { 1: "#FFF8E1" }, Content: { 1: "#935200"
    "light Warning Content not exact Shade-DS #935200");
 ok(!theme.includes("#1E8E3E") && !theme.includes("#E67C00"),
    "pre-contrast light semantic Content returned");
-ok(JSON.parse(read("design-lint.config.json")).roots.includes("src/theme.ts"),
+ok(JSON.parse(read("design-lint.config.json")).roots.includes("src/designTokens.js"),
    "design-lint roots lost explicit src/theme.ts (semantic-contrast unscanned)");
 // Mask fade stops from Space tokens, not invented px.
 ok(!css.includes("#000 18px") && !css.includes("100% - 14px"), "mask stops invented px");

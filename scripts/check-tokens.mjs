@@ -1,6 +1,6 @@
 // Design-system lint (hardcoded purge Shifat 2026-12-23; extended
-// 2026-12-24): Shade-DS values live in src/theme.ts (+ motion.ts
-// springs) and UI is built from Shade-DS components. Fails CI
+// 2026-12-24): ALL values live in the one standalone src/designTokens.js
+// (theme.ts/motion.ts/tokens.ts are thin re-exports) and UI is built from Shade-DS components. Fails CI
 // (`npm run check`, part of `npm run verify`) on, outside token/theme
 // files:
 // - hardcoded colors: hex, rgb()/hsl(), CSS named colors
@@ -28,10 +28,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const COLOR_ALLOW = new Set([
-  "src/theme.ts",
-  "src/components/core/sub-components/theme-shim.ts",
-]);
+const COLOR_ALLOW = new Set(["src/designTokens.js"]);
 const PX_ALLOW = new Set([...COLOR_ALLOW, "src/components/PageRipple.tsx"]);
 const RAW_BUTTON_ALLOW = new Set(["src/components/primitives.tsx"]);
 const NAMED_COLORS =
@@ -116,7 +113,7 @@ for (const file of walk("src")) {
       /\bduration\s*:\s*(\d+(?:\.\d+)?)\b/.test(line) &&
       Number.parseFloat(line.match(/\bduration\s*:\s*(\d+(?:\.\d+)?)\b/)[1]) !== 0
     ) {
-      fail(file, i, "hardcoded duration — use a motion.ts token", line);
+      fail(file, i, "hardcoded duration — use a designTokens.js token", line);
     }
     if (
       !inCore &&
@@ -137,6 +134,17 @@ for (const file of walk("src")) {
           fail(file, i, "plain CSS border/outline — use getBorder1px/getOutline2px technique", line);
         }
       }
+    }
+    // One standalone designTokens.js (Shifat 2026-12-30): raw spring/ease
+    // literals anywhere else (core included) fail — import Spring/ease tokens.
+    if (/\b(stiffness|damping)\s*:\s*\d/.test(line) || /\bease\s*:\s*\[/.test(line)) {
+      fail(file, i, "raw spring/ease — use Spring/ease token from designTokens.js", line);
+    }
+    if (
+      /\bduration\s*:\s*(\d+(?:\.\d+)?)\b/.test(line) &&
+      Number.parseFloat(line.match(/\bduration\s*:\s*(\d+(?:\.\d+)?)\b/)[1]) !== 0
+    ) {
+      fail(file, i, "hardcoded duration — use transition token from designTokens.js", line);
     }
     // Zero Button overrides (Shifat 2026-12-30): configure props only.
     if (file.endsWith(".tsx") && /\b(customRadius|customFill|customColor)=/.test(line)) {

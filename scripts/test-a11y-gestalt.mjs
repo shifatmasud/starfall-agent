@@ -39,8 +39,8 @@ assert.doesNotMatch(accordion, /margin: `0 \$\{theme\.space\['Space\.L'\]\}/, "n
 // Toggle: 48 hit area, exact 40x24 visual track unchanged.
 assert.match(toggle, /minWidth: theme\.space\['Space\.5XL'\]/, "switch hit width 48");
 assert.match(toggle, /minHeight: theme\.space\['Space\.5XL'\]/, "switch hit height 48");
-assert.match(toggle, /width: '40px'/, "visual track width exact");
-assert.match(toggle, /height: '24px'/, "visual track height exact");
+assert.match(toggle, /width: ComponentSize\.Toggle\.Width/, "visual track width exact");
+assert.match(toggle, /height: ComponentSize\.Toggle\.Height/, "visual track height exact");
 assert.match(toggle, /role="switch"/, "switch role");
 assert.match(toggle, /aria-checked=\{isOn\}/, "switch checked state");
 

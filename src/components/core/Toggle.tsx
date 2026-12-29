@@ -16,6 +16,7 @@ import React, { useEffect } from 'react';
 import { motion, useMotionValue, useSpring, useTransform, AnimatePresence } from 'framer-motion';
 import { useTheme } from './sub-components/theme-shim';
 import { playSound } from '../../services/soundService';
+import { Spring, ComponentSize } from '../../designTokens.js';
 
 interface ToggleProps {
   label?: string;
@@ -31,7 +32,7 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
   const activeColor = theme.Color.Base.Content[1];
 
   const motionX = useMotionValue(isOn ? 16 : 0);
-  const springX = useSpring(motionX, { stiffness: 220, damping: 22, mass: 1 });
+  const springX = useSpring(motionX, Spring.Toggle);
 
   useEffect(() => {
     motionX.set(isOn ? 16 : 0);
@@ -55,12 +56,12 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
   };
 
   const trackStyle: React.CSSProperties = {
-    width: '40px',
-    height: '24px',
+    width: ComponentSize.Toggle.Width,
+    height: ComponentSize.Toggle.Height,
     borderRadius: theme.radius['Radius.Full'],
     display: 'flex',
     alignItems: 'center',
-    padding: '4px',
+    padding: ComponentSize.Toggle.Padding,
     cursor: disabled ? 'not-allowed' : 'pointer',
     flexShrink: 0,
     position: 'relative',
@@ -71,8 +72,8 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
   };
 
   const thumbStyle: React.CSSProperties = {
-    width: '16px',
-    height: '16px',
+    width: ComponentSize.Toggle.Knob,
+    height: ComponentSize.Toggle.Knob,
     borderRadius: '50%',
     backgroundColor: theme.Color.Base.Surface[1],
     boxShadow: theme.effects['Effect.Shadow.Drop.1'],
@@ -115,7 +116,7 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
             initial={{ clipPath: 'inset(0 100% 0 0)' }}
             animate={{ clipPath: 'inset(0 0% 0 0)' }}
             exit={{ clipPath: 'inset(0 0 0 100%)' }}
-            transition={{ type: 'spring', stiffness: 200, damping: 22 }}
+            transition={Spring.ToggleTrack}
             style={{
               position: 'absolute',
               inset: 0,
@@ -127,7 +128,7 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
       </AnimatePresence>
       <motion.div
         layout="size"
-        transition={{ type: 'spring', stiffness: 220, damping: 22 }}
+        transition={Spring.ToggleKnob}
         style={{
           ...thumbStyle,
           x: springX,

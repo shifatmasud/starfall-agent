@@ -18,7 +18,7 @@ const styles = read("src/styles.css");
 const settings = read("src/styles.settings.css");
 const memory = read("src/memory.ts");
 const segmented = read("src/components/core/SegmentedTab.tsx");
-const theme = read("src/theme.ts");
+const theme = read("src/designTokens.js");
 const hoverRows = read("src/components/core/HoverPillRows.tsx");
 const select = read("src/components/core/Select.tsx");
 const settingsView = read("src/components/SettingsView.tsx");
@@ -191,7 +191,7 @@ check("primary button variant = exact Shade Accent, no invented fill", () => {
   assert.match(btn, /variant === 'primary'[\s\S]{0,120}theme\.Color\.Accent\.Surface\['1'\]/, "primary fill is Accent Surface 1");
   assert.match(btn, /variant === 'primary'[\s\S]{0,120}theme\.Color\.Accent\.Content\['1'\]/, "primary text is Accent Content 1");
   assert.match(btn, /case 'primary':[\s\S]{0,160}Effect\.Shadow\.Drop\.1/, "primary shadow token");
-  const theme = read("src/theme.ts");
+  const theme = read("src/designTokens.js");
   assert.match(theme, /Accent: \{\s*Surface: \{ 1: "#0f0f0f" \},\s*Content: \{ 1: "#f0f0f0" \}/, "light primary black on white");
   assert.match(theme, /Accent: \{\s*Surface: \{ 1: "#f0f0f0" \},\s*Content: \{ 1: "#0f0f0f" \}/, "dark primary white on black");
 });
@@ -204,7 +204,7 @@ check("every hover = one free StateLayer layer, smooth move, grow/shrink, no ret
   // transition, Shade-DS Time["3x"] token, ease-out grow/move,
   // ease-in shrink — reused by StateLayer, HoverPillRows, Select.
   // No fast spring move, no hardcoded duration anywhere.
-  const motion = read("src/motion.ts");
+  const motion = read("src/designTokens.js");
   assert.match(motion, /stateLayerGrowTransition = \{ duration: shadeTokens\.Time\["3x"\] \/ 1000, ease: easeOut \}/);
   assert.match(motion, /stateLayerShrinkTransition = \{ duration: shadeTokens\.Time\["3x"\] \/ 1000, ease: easeIn \}/);
   assert.match(motion, /easeOut = \[0\.22, 1, 0\.36, 1\]/, "grow must ease out");

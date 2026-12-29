@@ -10,6 +10,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AnimatedCheckIcon } from './sub-components/AnimatedCheckIcon';
+import { Spring } from '../../designTokens.js';
 
 const copyPath = "M216,40H88a8,8,0,0,0-8,8V88H40a8,8,0,0,0-8,8v120a8,8,0,0,0,8,8H160a8,8,0,0,0,8-8V184h48a8,8,0,0,0,8-8V48A8,8,0,0,0,216,40Zm-56,168H48V104H160Zm48-48H176V96a8,8,0,0,0-8-8H96V56H208Z";
 
@@ -34,7 +35,7 @@ export const AnimatedCopyIcon: React.FC<AnimatedCopyIconProps> = ({ isCopied }) 
             initial={{ scale: 0.5 }}
             animate={{ scale: 1 }}
             exit={{ scale: 0.5 }}
-            transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+            transition={Spring.CopyIcon}
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
           >
             <AnimatedCheckIcon size={14} strokeWidth={32} />
@@ -49,7 +50,7 @@ export const AnimatedCopyIcon: React.FC<AnimatedCopyIconProps> = ({ isCopied }) 
             initial={{ scale: 0.5 }}
             animate={{ scale: 1 }}
             exit={{ scale: 0.5 }}
-            transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+            transition={Spring.CopyIcon}
             aria-hidden="true"
           >
             <path d={copyPath} />

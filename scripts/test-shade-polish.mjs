@@ -14,7 +14,7 @@ const css = read("src/styles.css") + read("src/styles.settings.css");
 
 // Exact upstream AnimatedCopyIcon markers.
 for (const s of ["M216,40H88a8,8,0,0,0-8,8V88H40", 'AnimatePresence mode="wait"',
-  "initial={{ scale: 0.5 }}", "stiffness: 500, damping: 30", // scale-only, zero opacity/blur (2026-12-29)
+  "initial={{ scale: 0.5 }}", "Spring.CopyIcon", // scale-only, zero opacity/blur (2026-12-29)
   "<AnimatedCheckIcon size={14} strokeWidth={32} />", "width: 14"])
   ok(copy.includes(s), `AnimatedCopyIcon exact marker missing: ${s}`);
 ok(app.includes('from "./components/core/AnimatedCopyIcon"'), "App does not import AnimatedCopyIcon");

@@ -7,8 +7,9 @@ import React, { useState, useRef, useMemo } from 'react';
 import { motion, AnimatePresence, useReducedMotion, type MotionValue } from 'framer-motion';
 import { useHost, useHostEvents, useHostRect } from '../../../hooks/useHost';
 import { stateLayerGrowTransition } from '../../../motion';
+import { Spring } from '../../../designTokens.js';
 
-const FORCED_SPRING = { type: 'spring', stiffness: 600, damping: 34 } as const;
+const FORCED_SPRING = Spring.Ripple;
 
 export interface Ripple {
   id: number;

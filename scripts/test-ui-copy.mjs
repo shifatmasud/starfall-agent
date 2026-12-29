@@ -27,7 +27,7 @@ for (const f of ["../src/styles.css", "../src/styles.settings.css"]) {
   const css = readFileSync(new URL(f, import.meta.url), "utf8");
   assert.doesNotMatch(css, /transition:[^;]*--shade-time-(1x|subtle-1)/, f);
 }
-const motion = readFileSync(new URL("../src/motion.ts", import.meta.url), "utf8");
+const motion = readFileSync(new URL("../src/designTokens.js", import.meta.url), "utf8");
 assert.match(motion, /departTransition = \{ duration: shadeTokens\.Time\.Subtle\[2\]/);
 assert.match(motion, /accordionOpenTransition = \{ height: \{ duration: shadeTokens\.Time\["3x"\]/);
 // Settings simplify 2026-12-22: cloud defaults on, toggle wall gone.

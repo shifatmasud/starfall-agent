@@ -53,7 +53,7 @@ const clean = run({
       <Button>Go</Button><RowButton className="settings-row-btn">Row</RowButton>
     </div>;`,
   "src/a.css": `.a { color: var(--shade-base-content-1); background: transparent; border: none; outline: var(--shade-outline-2px-focus); width: 100%; height: 100dvh; gap: 0.2em; font-family: var(--shade-font-readable); transition: opacity var(--shade-time-3x) var(--ease-out); }`,
-  "src/theme.ts": `export const c = "#FFFFFF"; export const b = { border: "none", outline: "2px solid #000000" };`,
+  "src/designTokens.js": `export const c = "#FFFFFF"; export const b = { border: "none", outline: "2px solid #000000" };`,
   "src/components/core/Button.tsx": `export const a = <button style={{ padding: 12, border: "none" }} />;`,
   "src/components/primitives.tsx": `export const RowButton = () => <button type="button" />;`,
 });

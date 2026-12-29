@@ -26,6 +26,7 @@ import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-mo
 import { useTheme } from './sub-components/theme-shim';
 import { playSound } from '../../services/soundService';
 import { stateLayerGrowTransition, stateLayerMoveTransition, stateLayerShrinkTransition } from '../../motion';
+import { Spring, ComponentSize, selectTransition } from '../../designTokens.js';
 
 /**
  * SHADE DSL ARCHITECTURE
@@ -245,7 +246,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
       overflow: 'hidden',
       padding: 0, // Removed padding for flush highlight
       visibility: rect ? 'visible' as const : 'hidden' as const,
-      minWidth: isGrid ? '240px' : '160px',
+      minWidth: isGrid ? ComponentSize.Select.MinWidthGrid : ComponentSize.Select.MinWidth,
       };
     })(),
     option: (isSelected: boolean) => ({
@@ -266,7 +267,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
     gridContainer: {
       display: 'grid',
       gridTemplateColumns: 'repeat(4, 1fr)',
-      gap: '1px', // Minimal gap for flush look
+      gap: ComponentSize.Select.Gap, // Minimal gap for flush look
       padding: 0,
       position: 'relative' as const,
     },
@@ -280,7 +281,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
       borderRadius: 0, // Flush with grid
       cursor: 'pointer',
       color: isSelected ? theme.Color.Base.Content[1] : theme.Color.Base.Content[2],
-      fontSize: '20px',
+      fontSize: ComponentSize.Select.IconL,
       zIndex: 1,
     }),
     floatingLabel: {
@@ -292,7 +293,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
       padding: `${theme.space['Space.2XS']} ${theme.space['Space.S']}`,
       borderRadius: theme.radius['Radius.S'],
       ...theme.Type.Expressive.Data,
-      fontSize: '10px',
+      fontSize: ComponentSize.Select.Caption,
       textTransform: 'uppercase' as const,
       boxShadow: theme.effects['Effect.Shadow.Drop.2'],
       whiteSpace: 'nowrap' as const,
@@ -313,7 +314,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
       initial={{ scale: 0.98 }}
       animate={{ scale: 1 }}
       exit={{ scale: 0.98 }}
-      transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+      transition={selectTransition}
       onMouseMove={handleMouseMove}
       onTouchMove={handleTouchMove}
       onTouchEnd={() => {
@@ -330,7 +331,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
       onMouseLeave={handleMouseLeave}
       onPointerLeave={handleMouseLeave}
     >
-      <div ref={scrollRef} id={`${instanceId}-listbox`} role="listbox" aria-label={listLabel ?? 'Options'} onScroll={handleListScroll} style={{ maxHeight: '240px', overflowY: 'auto', position: 'relative', touchAction: 'none' }}>
+      <div ref={scrollRef} id={`${instanceId}-listbox`} role="listbox" aria-label={listLabel ?? 'Options'} onScroll={handleListScroll} style={{ maxHeight: ComponentSize.Select.MaxHeight, overflowY: 'auto', position: 'relative', touchAction: 'none' }}>
         {isGrid ? (
           <div style={styles.gridContainer}>
             {pillRect && (
@@ -398,23 +399,23 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
                     layoutId={`select-active-dot-${instanceId}`}
                     style={{
                       position: 'absolute',
-                      bottom: '4px',
+                      bottom: ComponentSize.Select.DotOffset,
                       left: 'calc(50% - 2px)',
-                      width: '4px',
-                      height: '4px',
+                      width: ComponentSize.Select.Dot,
+                      height: ComponentSize.Select.Dot,
                       borderRadius: '50%',
                       backgroundColor: theme.Color.Base.Content[1],
                       zIndex: 2,
                       pointerEvents: 'none',
                     }}
-                    transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                    transition={Spring.SelectDot}
                   />
                 )}
                 <span style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   {option.icon ? (
                     <i className={`ph-bold ${option.icon}`} />
                   ) : (
-                    <span style={{ fontSize: '14px' }}>{option.label.slice(0, 2)}</span>
+                    <span style={{ fontSize: ComponentSize.Select.Label }}>{option.label.slice(0, 2)}</span>
                   )}
                 </span>
               </motion.div>
@@ -652,16 +653,16 @@ const Select = <T extends string = string>({ label, value, onChange, options, st
             initial={{ scale: 0.9 }}
             animate={{ scale: 1 }}
             exit={{ scale: 0.9 }}
-            transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+            transition={Spring.SelectChevron}
             style={{ display: 'flex', alignItems: 'center', gap: theme.space['Space.S'], color: currentOption ? theme.Color.Base.Content[1] : theme.Color.Base.Content[2], minWidth: 0 }}
           >
-            {currentIcon && <i className={`ph-bold ${currentIcon}`} style={{ fontSize: '18px' }} />}
+            {currentIcon && <i className={`ph-bold ${currentIcon}`} style={{ fontSize: ComponentSize.Select.IconM }} />}
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{currentLabel}</span>
           </motion.div>
         </AnimatePresence>
         <motion.span
           animate={{ rotate: isOpen ? 180 : 0 }}
-          transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+          transition={Spring.SelectIcon}
           style={{ display: 'flex', alignItems: 'center', flex: 'none' }}
         >
           <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">

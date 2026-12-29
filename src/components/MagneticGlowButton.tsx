@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Button, type ButtonProps } from "./core/Button";
 import { spawnPageRipple } from "./PageRipple";
+import { dragSpring } from "../designTokens.js";
 
 export interface MagneticGlowButtonProps extends ButtonProps {
   proximityRadius?: number;
@@ -9,8 +10,8 @@ export interface MagneticGlowButtonProps extends ButtonProps {
 
 const DEFAULT_PROXIMITY_RADIUS = 72;
 const DEFAULT_MAX_OFFSET = 6;
-const SPRING_STIFFNESS = 170; // gentle drag inertia (motion.ts dragSpring)
-const SPRING_DAMPING = 21;
+const SPRING_STIFFNESS = dragSpring.stiffness;
+const SPRING_DAMPING = dragSpring.damping;
 const SPRING_MAX_STEP = 0.008;
 
 function useMediaQuery(query: string): boolean {

@@ -12,10 +12,12 @@ const seg = read("src/components/core/SegmentedTab.tsx");
 const tog = read("src/components/core/Toggle.tsx");
 const prim = read("src/components/primitives.tsx");
 const app = read("src/App.tsx");
+const dt = read("src/designTokens.js");
+for (const s of ["Segmented: { type: \"spring\", stiffness: 400, damping: 30 }","Toggle: { Width: 40, Height: 24, Knob: 16"]) ok(dt.includes(s), `designTokens exact value missing: ${s}`);
 const css = read("src/styles.css") + read("src/styles.settings.css");
 
 // Exact upstream SegmentedTab markers.
-for (const s of ["layoutId", "stiffness: 400", "damping: 30", "playSound('tick')",
+for (const s of ["layoutId", "Spring.Segmented", "playSound('tick')",
   "theme.Color.Base.Surface[3]", "theme.Color.Base.Surface[1]", // track Surface3 vs card Surface2 figure-ground
   "theme.Type.Readable.Label.S", "theme.space['Space.2XS']",
   "calc(${theme.radius['Radius.M']} - ${theme.space['Space.2XS']})",
@@ -27,11 +29,11 @@ ok(seg.includes("aria-pressed"), "SegmentedTab aria-pressed missing");
 ok(seg.includes("theme.space['Space.5XL']"), "SegmentedTab 48px Space.5XL missing");
 
 // Exact upstream Toggle markers, monochrome only.
-for (const s of ["useMotionValue(isOn ? 16 : 0)", "stiffness: 220, damping: 22",
+for (const s of ["useMotionValue(isOn ? 16 : 0)", "Spring.Toggle",
   "useTransform(springX, [0, 8, 16], [1, 1.75, 1])",
   "clipPath: 'inset(0 100% 0 0)'", "clipPath: 'inset(0 0 0 100%)'",
-  "stiffness: 200, damping: 22", "playSound('toggle')",
-  "width: '40px'", "height: '24px'", "width: '16px'"])
+  "Spring.ToggleTrack", "playSound('toggle')",
+  "width: ComponentSize.Toggle.Width", "height: ComponentSize.Toggle.Height", "width: ComponentSize.Toggle.Knob"])
   ok(tog.includes(s), `Toggle exact marker missing: ${s}`);
 ok(tog.includes("theme.Color.Base.Content[1]"), "Toggle monochrome active token missing");
 ok(!tog.includes("Color.Active"), "Toggle purple Active token remains");

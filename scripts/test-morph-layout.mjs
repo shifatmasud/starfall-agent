@@ -18,7 +18,7 @@ const segmented = read("src/components/core/SegmentedTab.tsx");
 const select = read("src/components/core/Select.tsx");
 const toast = read("src/components/ToastStack.tsx");
 const styles = read("src/styles.css");
-const motion = read("src/motion.ts");
+const motion = read("src/designTokens.js");
 
 let n = 0;
 const check = (name, fn) => { fn(); n++; console.log(`ok ${n} - ${name}`); };

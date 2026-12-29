@@ -8,7 +8,7 @@ const ok = (c, m) => { if (!c) { console.error("FAIL", m); bad++; } };
 
 const select = read("src/components/core/Select.tsx");
 const textarea = read("src/components/core/TextArea.tsx");
-const shim = read("src/components/core/sub-components/theme-shim.ts");
+const shim = read("src/designTokens.js");
 const app = read("src/App.tsx");
 const pkg = read("package.json");
 
@@ -42,7 +42,7 @@ for (const s of ["theme.Type.Expressive.Data", "theme.space['Space.12XL']",
   ok(textarea.includes(s), `TextArea exact marker missing: ${s}`);
 for (const s of ["placeholder", "ariaLabel", "autoComplete", "rows", "className", "onKeyDown", "onPaste", "onDrop"])
   ok(textarea.includes(s), `TextArea passthrough missing: ${s}`);
-ok(shim.includes("Expressive"), "theme-shim missing Type.Expressive (Select floating label + TextArea)");
+ok(shim.includes("Expressive"), "designTokens getComponentTheme missing Type.Expressive (Select floating label + TextArea)");
 
 // Wiring: voice/model selectors use Shade Select, no native select left in key cards.
 ok(app.includes('from "./components/core/Select"'), "App does not import Shade Select");
