@@ -375,7 +375,7 @@ button[data-success] svg { flex: none; display: block; }
   color: var(--shade-base-content-muted);
 }
 .rail-chat-list {
-  margin-top: var(--shade-space-2xs);
+  margin-top: 0;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -395,7 +395,7 @@ button[data-success] svg { flex: none; display: block; }
 .rail-chat-row.is-active { color: var(--shade-base-content-1); }
 .rail-chat-row.is-active::before {
   content: ""; position: absolute; left: 0; right: 0;
-  top: var(--shade-space-xs); bottom: var(--shade-space-xs);
+  top: 0; bottom: 0;
   border-radius: var(--shade-radius-l);
   background: var(--shade-base-surface-2); pointer-events: none;
 }
@@ -406,7 +406,7 @@ button[data-success] svg { flex: none; display: block; }
   flex: 1;
   min-width: 0;
   position: relative;
-  min-height: var(--shade-space-3xl);
+  min-height: var(--shade-space-2xl);
   padding: 0 var(--shade-space-m);
   border: none;
   background: transparent;
@@ -476,11 +476,11 @@ button[data-success] svg { flex: none; display: block; }
   display: flex;
   flex-direction: column;
 }
-/* One clean list (Shifat 2026-12-29): no group labels, no group
-   breaks — visual pitch Space 3XL (40) with Space XS pill inset
-   (32px hover/active), invisible hit extension back to 48. Text
-   gap 20, no flex gap. Settings page
-   keeps its group headings; the rail is just the clean list. */
+/* One clean list, no gap rows (Shifat 2026-12-29): no group
+   labels, no group breaks, no gap — pitch Space 2XL (32),
+   hover/active pill fills the full row (inset 0), rows touch.
+   Text gap 12, invisible hit extension back to 48. Settings
+   page keeps its group headings; the rail is just the list. */
 .rail-item {
   isolation: isolate;
   position: relative;
@@ -488,7 +488,7 @@ button[data-success] svg { flex: none; display: block; }
   align-items: center;
   gap: var(--shade-space-s);
   width: 100%;
-  min-height: var(--shade-space-3xl);
+  min-height: var(--shade-space-2xl);
   padding: 0 var(--shade-space-m);
   border: none;
   border-radius: var(--shade-radius-l);
@@ -504,17 +504,17 @@ button[data-success] svg { flex: none; display: block; }
 .rail-item:hover { color: var(--shade-base-content-1); }
 .rail-item.active { background: transparent; color: var(--shade-base-content-1); }
 .rail-item.active:hover { background: transparent; }
-/* Tight visual pitch, full touch: invisible Space XS extension
-   above/below each 40px row restores the 48px hit target. */
+/* No-gap visual pitch, full touch: invisible Space S extension
+   above/below each 32px row restores the 48px hit target. */
 .rail-item::after, .rail-chat-open::after {
   content: ""; position: absolute; left: 0; right: 0;
-  top: calc(-1 * var(--shade-space-xs));
-  bottom: calc(-1 * var(--shade-space-xs));
+  top: calc(-1 * var(--shade-space-s));
+  bottom: calc(-1 * var(--shade-space-s));
 }
 .rail-active-bg {
   position: absolute;
   left: 0; right: 0;
-  top: var(--shade-space-xs); bottom: var(--shade-space-xs);
+  top: 0; bottom: 0;
   z-index: 0;
   border-radius: var(--shade-radius-l);
   background: var(--shade-base-surface-2);

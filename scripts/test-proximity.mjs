@@ -37,7 +37,7 @@ assert.match(settings, /\.settings-record-item \+ \.settings-record-item \{ marg
 // AI selector rows separate at L, label->control stays XS.
 assert.match(settings, /\.ai-settings \{[^}]*gap: var\(--shade-space-l\)/);
 // Sidebar nav one clean list (Shifat 2026-12-29): no group labels,
-// no group breaks — item->item text 20 throughout (40px pitch, 48px hit,
+// no group breaks — item->item text 12 throughout (32px pitch, 48px hit,
 // no flex gap), so proximity reads as one list, never groups.
 assert.doesNotMatch(styles, /\.rail-nav-label/);
 assert.doesNotMatch(rule(styles, ".rail-nav"), /gap:/);
@@ -61,13 +61,15 @@ assert.match(rule(styles, ".rail"), /calc\(var\(--shade-space-xs\) \+ env\(safe-
 assert.match(styles, /\.rail \{[^}]*padding: var\(--shade-space-s\);/s);
 assert.match(rule(styles, ".rail-head"), /padding: 0 0 0 var\(--shade-space-m\);/);
 assert.match(rule(styles, ".rail-chat-head"), /margin-top:var\(--shade-space-xs\); padding:0 0 0 var\(--shade-space-m\);/);
-assert.match(styles, /\n\.rail-item \{[^}]*gap: var\(--shade-space-s\);[^}]*min-height: var\(--shade-space-3xl\);[^}]*padding: 0 var\(--shade-space-m\);/s);
-assert.match(styles, /\n\.rail-chat-open \{[^}]*gap: var\(--shade-space-s\);[^}]*min-height: var\(--shade-space-3xl\);[^}]*padding: 0 var\(--shade-space-m\);/s);
-assert.match(rule(styles, ".rail-chat-list"), /margin-top: var\(--shade-space-2xs\);/);
+assert.match(styles, /\n\.rail-item \{[^}]*gap: var\(--shade-space-s\);[^}]*min-height: var\(--shade-space-2xl\);[^}]*padding: 0 var\(--shade-space-m\);/s);
+assert.match(styles, /\n\.rail-chat-open \{[^}]*gap: var\(--shade-space-s\);[^}]*min-height: var\(--shade-space-2xl\);[^}]*padding: 0 var\(--shade-space-m\);/s);
+assert.match(rule(styles, ".rail-chat-list"), /margin-top: 0;/);
 assert.match(rule(styles, ".rail-controls"), /gap: 0;/);
 
-// Tight rows (Shifat 2026-12-29): pitch Space 3XL, hover/active pill
-// inset Space XS (32 high), invisible hit extension back to 48.
-assert.match(styles, /\.rail-item::after, \.rail-chat-open::after \{[^}]*top: calc\(-1 \* var\(--shade-space-xs\)\);/s);
-assert.match(styles, /\.rail-active-bg \{[^}]*top: var\(--shade-space-xs\); bottom: var\(--shade-space-xs\);/s);
+// No-gap rows (Shifat 2026-12-29): pitch Space 2XL (32), hover/
+// active pill fills full row (inset 0, rows touch, zero gap),
+// invisible Space S hit extension back to 48.
+assert.match(styles, /\.rail-item::after, \.rail-chat-open::after \{[^}]*top: calc\(-1 \* var\(--shade-space-s\)\);/s);
+assert.match(styles, /\.rail-active-bg \{[^}]*top: 0; bottom: 0;/s);
+assert.doesNotMatch(styles, /pillInsetY/);
 console.log("proximity scale ok");
