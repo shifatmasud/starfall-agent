@@ -134,7 +134,7 @@ const shadeSharedTokens = {
   },
   Opacity: {
     Subtle: 0.1, Light: 0.2, Medium: 0.5, High: 0.8,
-    Disabled: 0.4, Hover: 0.08, Pressed: 0.12,
+    Disabled: 0.4, Hover: 0.04, Pressed: 0.08, /* StateLayer super-low subtle (Shifat 2026-12-30): Content at reduced opacity only */
   },
   Height: { XS: 32, S: 40, M: 44, L: 56, XL: 64, Half: 180 },
   Font: shadeFonts,

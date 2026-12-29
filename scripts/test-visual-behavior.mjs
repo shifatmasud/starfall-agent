@@ -79,7 +79,10 @@ check("accordion body unclips after opening (focus/success not cut)", () => {
 
 // --- Toast must not cover scroll-end content ---
 check("settings scroller reserves toast space at scroll end", () => {
-  assert.match(styles, /\.settings-page > :not\(\.settings-header\) \{[^}]*padding-bottom:\s*calc\(var\(--shade-space-9xl\)/s);
+  // One page scroll (Shifat 2026-12-30): .settings-page itself scrolls
+  // (header included) and reserves toast space; inner content never scrolls.
+  assert.match(styles, /\.settings-page \{[^}]*overflow-y:\s*auto[^}]*padding-bottom:\s*calc\(var\(--shade-space-9xl\)/s);
+  assert.match(styles, /\.settings-page > :not\(\.settings-header\) \{[^}]*overflow:\s*visible/s);
 });
 check("toast stack caps width to gutter, action toast left-aligned", () => {
   assert.match(styles, /\.toast \{[^}]*max-width:\s*min\(var\(--shade-panel-width\), 100%\)/s);
