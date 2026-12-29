@@ -35,6 +35,57 @@
       "rule": "shared-pill-glide",
       "path": "src/styles.css",
       "reason": ".rail-item.active:hover sets background:transparent (removes paint so the one shared rail pill glides); it is not a per-row hover background."
+    },
+    {
+      "rule": "bespoke-component",
+      "path": "src/components/MagneticGlowButton.tsx",
+      "reason": "Voice button is the named Gemini-beam exception wrapping canonical Button exact; no other bespoke button may copy this pattern."
     }
-  ]
+  ],
+  "required": [
+    {
+      "path": "src/App.tsx",
+      "pattern": "MotionConfig[^>]*reducedMotion=\"user\"",
+      "reason": "reduced motion must stay on at the app root, a11y is not optional"
+    },
+    {
+      "path": "src/components/core/SegmentedTab.tsx",
+      "pattern": "Surface\\[3\\]",
+      "reason": "segmented track Surface3 must differ from card Surface2 figure-ground"
+    },
+    {
+      "path": "src/components/core/Button.tsx",
+      "pattern": "Radius\\.Full",
+      "reason": "one Button is pill Radius.Full always, no overrides ever"
+    },
+    {
+      "path": "src/components/core/Toggle.tsx",
+      "pattern": "Radius\\.Full",
+      "reason": "toggle pill exception must stay pill like buttons and search"
+    },
+    {
+      "path": "src/components/core/Accordion.tsx",
+      "pattern": "aria-expanded",
+      "reason": "accordion ported from Shade must keep aria-expanded disclosure semantics"
+    },
+    {
+      "path": "src/styles.css",
+      "pattern": "\\.rail-search\\s*\\{[^}]*border-radius:\\s*var\\(--shade-radius-full\\)",
+      "reason": "search keeps pill as the named exception, Perfect sidebar locked"
+    }
+  ],
+  "forbidden": [
+    {
+      "path": "src/styles.css",
+      "pattern": "rail-nav-label|rail-chat-group",
+      "reason": "sidebar is one clean no-group no-label list, Perfect locked, never return"
+    },
+    {
+      "path": "src/components/core/SegmentedTab.tsx",
+      "pattern": "\\bnested\\b",
+      "reason": "old perfect segmented tabs only, nested variant deleted forever"
+    }
+  ],
+  "linterHash": "b189aaeed3a07b6ddd8b184bebdf64ed3a145eee3aa0f421d98d832a0158d12f",
+  "linterTestHash": "e450ff4c5aab65ea012fd470ac98368f217ed0c4052e142c717e4274ab5e47cb"
 }

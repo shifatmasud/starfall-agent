@@ -33,7 +33,7 @@ for (const s of ["useMotionValue(isOn ? 16 : 0)", "stiffness: 220, damping: 22",
   "stiffness: 200, damping: 22", "playSound('toggle')",
   "width: '40px'", "height: '24px'", "width: '16px'"])
   ok(tog.includes(s), `Toggle exact marker missing: ${s}`);
-ok(tog.includes("theme.Color.Base.Content[1]"), "Toggle monochrome active token missing");
+ok(tog.includes("theme.Color.Accent.Surface[1]"), "Toggle monochrome active Surface token missing (content-role: Content never fills tracks)");
 ok(!tog.includes("Color.Active"), "Toggle purple Active token remains");
 ok(tog.includes('role="switch"') && tog.includes("aria-checked"), "Toggle switch a11y missing");
 

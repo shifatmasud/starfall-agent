@@ -60,7 +60,7 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
     borderRadius: theme.radius['Radius.Full'],
     display: 'flex',
     alignItems: 'center',
-    padding: '4px',
+    padding: theme.space['Space.XS'],
     cursor: disabled ? 'not-allowed' : 'pointer',
     flexShrink: 0,
     position: 'relative',
