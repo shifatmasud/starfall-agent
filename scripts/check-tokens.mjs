@@ -175,6 +175,10 @@ if (existsSync("src/App.tsx")) {
   for (const f of ["src/components/core/Button.tsx", "src/components/primitives.tsx", "src/components/ToastStack.tsx"]) {
     if (!read(f).includes("SwapText")) fail(f, 0, "text swap must use SwapText masked slide", "SwapText missing");
   }
+  const styles = read("src/styles.css");
+  if (!/\.toast \{[^}]*border-radius:\s*var\(--shade-radius-full\); \/\* design-lint-ignore: toast pill exception/.test(styles)) {
+    fail("src/styles.css", 0, "toasts must be pill Radius.Full (Shifat 2026-12-30)", "toast pill marker missing");
+  }
   const app = read("src/App.tsx");
   if (app.includes("Delete this chat?") || app.includes("onfirmDeleteChatId")) {
     fail("src/App.tsx", 0, "chat thread: no second delete confirmation", "confirm row returned");

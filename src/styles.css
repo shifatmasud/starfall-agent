@@ -672,8 +672,9 @@ button[data-success] svg { flex: none; display: block; }
 /* ---- Stacked temporary popups, bottom center ----
    Status + activity outcomes (Shifat 2026-12-21 18:55) and ongoing
    homepage status Listening/Connecting/Working (19:03): one calm
-   stack above the composer, muted Surface 3 + Content 2, no border,
-   no shadow, no icon, no status color, no top status label. Plain
+   stack above the composer, muted Surface 3 + Content 2, pill
+   (full radius, Shifat 2026-12-30), no border, no shadow, no icon,
+   no status color, no top status label. Plain
    notices never block taps; only an actionable notice (Retry /
    Refresh) takes pointer events. */
 .toast-stack {
@@ -699,9 +700,9 @@ button[data-success] svg { flex: none; display: block; }
   align-items: center;
   justify-content: center;
   gap: var(--shade-space-s);
-  padding: var(--shade-space-s) var(--shade-space-m);
+  padding: var(--shade-space-s) var(--shade-space-xl);
   border: none;
-  border-radius: var(--shade-radius-l);
+  border-radius: var(--shade-radius-full); /* design-lint-ignore: toast pill exception (Shifat 2026-12-30) */
   background: var(--shade-base-surface-3);
   color: var(--shade-base-content-2);
   font-size: var(--shade-body-m-size);
@@ -714,7 +715,7 @@ button[data-success] svg { flex: none; display: block; }
 }
 .toast.has-action {
   pointer-events: auto;
-  padding: var(--shade-space-xs) var(--shade-space-xs) var(--shade-space-xs) var(--shade-space-m);
+  padding: var(--shade-space-xs) var(--shade-space-xs) var(--shade-space-xs) var(--shade-space-xl);
   text-align: left;
 }
 .toast-orb {
@@ -725,10 +726,6 @@ button[data-success] svg { flex: none; display: block; }
 .toast-text {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-.toast-action {
-  flex: none;
-  min-height: var(--shade-space-5xl);
 }
 
 /* ---- Main stage & conversation ---- */

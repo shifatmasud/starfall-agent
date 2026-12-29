@@ -434,7 +434,7 @@ export function SettingsView({
           </motion.section>
         </HoverLayerGroup>
       ) : detail === "upsy" ? (
-        <motion.div key={detail} layout className="settings-detail-stack" ref={disclosureScopeRef}>
+        <div key={detail} className="settings-detail-stack" ref={disclosureScopeRef}>
           {/* ONE Upsy connector, server-side only: one state, one pill,
               one Connect. No client token, no second step. */}
           <motion.section layout className="settings-card">
@@ -502,9 +502,9 @@ export function SettingsView({
               );
             })()}
           </motion.section>
-        </motion.div>
+        </div>
       ) : (
-        <motion.div key={detail} layout className="settings-detail-stack">{renderSectionContent(detail)}</motion.div>
+        <div key={detail} className="settings-detail-stack">{renderSectionContent(detail)}</div>
       )}
       </MorphPageSwap>
     </div>

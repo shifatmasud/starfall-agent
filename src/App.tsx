@@ -4639,10 +4639,10 @@ export default function App() {
         </motion.div>
       </aside>
 
-      <motion.div layout="position" className={`app ${isSettings ? "is-settings" : ""}`}>
+      <div className={`app ${isSettings ? "is-settings" : ""}`}>
         <h1 className="sr-only">Starfall</h1>
-        <motion.header layout="position" className="topbar">
-          <motion.div layout="position" className="topbar-left">
+        <header className="topbar">
+          <div className="topbar-left">
             <Button 
               ref={menuBtnRef}
               type="button"
@@ -4658,26 +4658,25 @@ export default function App() {
             >
               <SidebarSimple size={20} weight="regular" aria-hidden="true" />
             </Button>
-          </motion.div>
-        </motion.header>
+          </div>
+        </header>
 
-        <motion.main
+        <main
           id="main-content"
           tabIndex={-1}
-          layout="position"
           className={`main-stage ${isSettings ? "is-settings" : hasThread ? "has-thread" : "is-empty"}`}
         >
-          {/* One page at a time: popLayout kept main + settings both
-              fully opaque passing through each other (zero fade). */}
+          {/* One page at a time, instant jump cut: no page-transition
+              layout morph on shells (Shifat 2026-12-30). */}
           <MorphPageSwap fill activeKey={isSettings ? "settings" : "main"}>
           {!isSettings ? (
-          <motion.div key="main" layout className={`stage-canvas ${hasThread ? "has-thread" : "is-empty"}`}>
-            <motion.section layout className={`thread-area ${hasThread ? "has-thread" : "is-empty"}`} aria-label="Conversation">
+          <div key="main" className={`stage-canvas ${hasThread ? "has-thread" : "is-empty"}`}>
+            <section className={`thread-area ${hasThread ? "has-thread" : "is-empty"}`} aria-label="Conversation">
               <MorphPageSwap activeKey={hasThread ? "thread" : "greeting"}>
               {!hasThread ? (
                 <HomeGreeting key="greeting" user={{ name: preferredName.trim() || github?.user?.name || cachedGreeting?.firstName, login: github?.user?.login }} />
               ) : (
-                <motion.div key="thread" layout className="thread" role="log" aria-live="polite">
+                <div key="thread" className="thread" role="log" aria-live="polite">
                   <AnimatePresence initial={false} mode="popLayout">
                   {messages.map((m) => (
                     <motion.div {...morph} key={m.id} className={`msg ${m.role}`}>
@@ -4746,7 +4745,7 @@ export default function App() {
                     <motion.div {...morph} key="agent-stream" className="msg assistant streaming">{agentText}</motion.div>
                   )}
                   </AnimatePresence>
-                </motion.div>
+                </div>
               )}
               </MorphPageSwap>
 
@@ -4760,9 +4759,9 @@ export default function App() {
                 </>)}
               </MorphPresence>
               <div ref={threadEndRef} />
-            </motion.section>
+            </section>
 
-            <motion.div layout className="composer-wrap">
+            <div className="composer-wrap">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -4885,8 +4884,8 @@ export default function App() {
                   </MagneticGlowButton>
                 </motion.div>
               </motion.div>
-            </motion.div>
-          </motion.div>
+            </div>
+          </div>
           ) : (
           <div key="settings" className="page-stage">
           <Suspense fallback={null}>
@@ -6334,8 +6333,8 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
           </div>
           )}
           </MorphPageSwap>
-        </motion.main>
-      </motion.div>
+        </main>
+      </div>
       <ToastStack
         toasts={toasts}
         aboveComposer={!isSettings}

@@ -25,7 +25,7 @@ const ThinkingOrb = lazy(() =>
  * Homepage status (Listening/Connecting/Working) is the same stack
  * (19:03, corrected 19:13): one sticky popup on the Hello homepage
  * only, never chat/Settings, pinned nearest the composer while the
- * state lasts. Never eye-catchy: muted Surface 3, Content 2, one quiet Thinking Orb for ongoing state, no
+ * state lasts. Pill shape Radius.Full (Shifat 2026-12-30). Never eye-catchy: muted Surface 3, Content 2, one quiet Thinking Orb for ongoing state, no
  * status color, no shadow, no sound. Motion is appear/departure only
  * (easeOutBack in, easeInBack out, Theme.tsx Time tokens) — no fade,
  * no blur; that pair belongs to page transitions only. Plain notices

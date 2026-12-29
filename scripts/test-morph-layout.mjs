@@ -69,7 +69,15 @@ check("thread/composer: messages, streaming, confirm, attachments, mic morph", (
 });
 
 check("page switches instant jump cut, no page morphs (Shifat 2026-12-30)", () => {
-  assert.match(app, /<motion\.div key="main" layout className=\{`stage-canvas/, "main page morph missing");
+  // No page-transition layout morph (Shifat 2026-12-30): page shells
+  // are plain elements; component morphs inside pages stay.
+  for (const shell of [/className=\{`app /, /className="topbar"/, /className=\{`main-stage /, /className=\{`stage-canvas /, /className=\{`thread-area /, /className="thread"/, /className="composer-wrap"/]) {
+    const tag = app.match(new RegExp(`<[^>]*${shell.source}[^>]*>`))?.[0] ?? "";
+    assert.ok(tag && !tag.startsWith("<motion.") && !/\blayout\b/.test(tag),
+      `page shell ${shell} must be plain, no layout morph: ${tag}`);
+  }
+  assert.ok(!/<motion\.div key=\{detail\} layout className="settings-detail-stack"/.test(settingsView),
+    "settings detail page shell must not layout-morph");
   assert.match(app, /<div key="settings" className="page-stage">/, "settings page stage instant");
   assert.doesNotMatch(styles, /::view-transition/, "no view-transition page morph");
   assert.match(app, /<HomeGreeting key="greeting"/, "greeting swap morph missing");
