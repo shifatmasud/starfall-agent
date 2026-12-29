@@ -1937,7 +1937,7 @@ select {
 }
 
 .tool-row input[type='checkbox'] {
-  accent-color: var(--shade-accent-surface-1);
+  accent-color: var(--shade-base-content-1);
   width: var(--shade-label-l-lh);
   height: var(--shade-label-l-lh);
   flex: none;

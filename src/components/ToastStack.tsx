@@ -92,12 +92,13 @@ export function ToastStack({
             {toast.actionLabel && toast.onAction && (
               <motion.span key="action" layout initial={reducedMotion ? false : { scale: 0.9 }} animate={{ scale: 1, transition: appearTransition }} exit={{ scale: 0.9, transition: departTransition }} style={{ display: "inline-flex", flex: "none" }}>
               <Button
-               
+                transition={gentleSpring}
                 type="button"
                 variant="tertiary"
                 size="M"
-               
-               
+                customRadius={shadeTokens.Radius.L - shadeTokens.Space.XS}
+                customColor="var(--shade-base-content-1)"
+                className="toast-action"
                 onClick={() => {
                   const run = toast.onAction;
                   onDismiss(toast.id);

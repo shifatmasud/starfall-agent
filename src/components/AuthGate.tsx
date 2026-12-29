@@ -47,8 +47,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
               : "Sign in to your private cloud."}
           </motion.p>
           <MorphPresence open={Boolean(auth && !failed)}>
-            <Button fullWidth type="button" variant="primary" size="M"
-             
+            <Button type="button" variant="primary" size="M" transition={gentleSpring}
+              customRadius={shadeTokens.Radius.L} className="btn-tap auth-gate-btn"
               onClick={() => window.location.assign(entry ? "/api/auth/cloudflare?next=provision"
                 : auth?.entryUrl && !auth?.configured ? `${auth.entryUrl}/api/auth/cloudflare?next=provision`
                 : "/api/auth/cloudflare")}>
@@ -56,15 +56,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
             </Button>
           </MorphPresence>
           <MorphPresence open={Boolean(auth && !failed && entry)}>
-            <Button fullWidth type="button" variant="tertiary" size="M"
-             
+            <Button type="button" variant="tertiary" size="M" transition={gentleSpring}
+              customRadius={shadeTokens.Radius.L} className="btn-tap auth-gate-btn"
               onClick={() => window.location.assign("/api/auth/cloudflare?next=provision")}>
               I already have my Starfall
             </Button>
           </MorphPresence>
           <MorphPresence open={failed}>
-            <Button fullWidth type="button" variant="primary" size="M"
-             
+            <Button type="button" variant="primary" size="M" transition={gentleSpring}
+              customRadius={shadeTokens.Radius.L} className="btn-tap auth-gate-btn"
               onClick={() => window.location.reload()}>Try again</Button>
           </MorphPresence>
         </motion.section>

@@ -40,13 +40,13 @@ export function GenUiCard({
         <motion.div layout className="genui-actions">
           {card.actions.map((action, i) => (
             <Button
-             
+              transition={gentleSpring}
               key={`${action.label}-${i}`}
               type="button"
               variant={action.kind}
               size="M"
-             
-             
+              customRadius={shadeTokens.Radius.XL - shadeTokens.Space.M}
+              className="btn-auto btn-tap"
               onClick={() => {
                 if (action.url) {
                   window.open(action.url, "_blank", "noopener,noreferrer");

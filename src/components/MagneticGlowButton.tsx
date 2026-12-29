@@ -12,6 +12,7 @@ const DEFAULT_MAX_OFFSET = 6;
 const SPRING_STIFFNESS = 170; // gentle drag inertia (motion.ts dragSpring)
 const SPRING_DAMPING = 21;
 const SPRING_MAX_STEP = 0.008;
+const LOCK_SCALE = { scale: 1, y: 0 } as const;
 
 function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState<boolean>(() => {
@@ -50,6 +51,7 @@ function useMediaQuery(query: string): boolean {
 export const MagneticGlowButton = React.forwardRef<HTMLButtonElement, MagneticGlowButtonProps>(({
   proximityRadius = DEFAULT_PROXIMITY_RADIUS,
   maxOffset = DEFAULT_MAX_OFFSET,
+  className,
   disabled = false,
   onClick,
   children,
@@ -219,12 +221,13 @@ export const MagneticGlowButton = React.forwardRef<HTMLButtonElement, MagneticGl
               ref={ref}
               variant="tertiary"
               size="L"
-             
-             
+              customRadius="full"
+              customColor="var(--shade-accent-content-1)"
+              className={className ? `mwb-btn ${className}` : "mwb-btn"}
               disabled={disabled}
-             
-             
-             
+              whileHover={LOCK_SCALE}
+              whileTap={LOCK_SCALE}
+              animate={LOCK_SCALE}
               {...rest}
             >
               {children}

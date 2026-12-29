@@ -58,8 +58,8 @@ assert.doesNotMatch(gate,/guest|Continue as|demo/i);
 assert.doesNotMatch(app, /variant="outline"/, "no outline actions");
 assert.doesNotMatch(app, /"outline"\}/, "no outline toggle states");
 assert.match(app, /variant="tertiary"[^>]*onClick=\{cancelPending\}>Cancel/);
-assert.match(app, /variant="primary" state="error"[\s\S]{0,400}Remove saved key/);
-assert.match(app, /variant="primary" state="error"[\s\S]{0,500}Forget everything/);
+assert.match(app, /variant="destructive"[\s\S]{0,400}Remove saved key/);
+assert.match(app, /variant="destructive"[\s\S]{0,500}Forget everything/);
 console.log("test-button-hierarchy: ok");
 // Action order (Shifat 2026-12-22): Primary top/left first, then
 // Secondary, Tertiary, Destructive last in every action group.
