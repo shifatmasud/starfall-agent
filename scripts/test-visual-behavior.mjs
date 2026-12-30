@@ -140,6 +140,16 @@ check("edit memory refusal stays open with reason, never fake-saves", () => {
   assert.match(app, /enableSuccess=\{Boolean\(editMemText\.trim\(\) && editMemText\.trim\(\) !== r\.text\.trim\(\) && !looksSecret\(editMemText\)\)\}/);
   assert.match(app, /if \(!updated\.record\) return \{ error: updated\.reason/);
 });
+check("add memory refusal keeps text with reason, never fake-saves", () => {
+  // Add mirrors Edit: a refusal (secret-looking text, memory off)
+  // keeps the typed text and shows the plain reason in role="alert";
+  // the field clears only on a real save, and Save does not flash
+  // "Saved" for secret-looking text.
+  assert.match(app, /const saveNewMemory[\s\S]*if \(msg\.startsWith\("I will remember"\)\) \{[\s\S]*setNewMemText\(""\);[\s\S]*\} else \{[\s\S]*setNewMemMsg\(msg\);/);
+  assert.match(app, /role="alert" className="settings-card-helper"[\s\S]*\{newMemMsg\}/);
+  assert.match(app, /enableSuccess=\{Boolean\(newMemText\.trim\(\) && !looksSecret\(newMemText\)\)\}/);
+  assert.doesNotMatch(app, /saveFact\(newMemKind, newMemText\)\.then/);
+});
 check("Escape closes chat search only, not the rail (topmost layer)", () => {
   // One Escape with search open must close+clear search and keep the
   // rail; the rail-close branch runs only when search is closed.

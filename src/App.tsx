@@ -525,6 +525,7 @@ export default function App() {
   const [lastSavedId, setLastSavedId] = useState<string | null>(null);
   const [newMemKind, setNewMemKind] = useState<MemoryKind>("preference");
   const [newMemText, setNewMemText] = useState("");
+  const [newMemMsg, setNewMemMsg] = useState("");
   const [editMemId, setEditMemId] = useState<string | null>(null);
   const [editMemText, setEditMemText] = useState("");
   const [editMemMsg, setEditMemMsg] = useState("");
@@ -1858,6 +1859,22 @@ export default function App() {
     setEditMemMsg("");
     setEditMemId(null);
   }, [editMemText, touchMemory]);
+
+  // Add save: same refusal rule as Edit. A refusal (secret-looking
+  // text, memory off) keeps the typed text and shows the plain
+  // reason, instead of clearing the field like it saved.
+  const saveNewMemory = useCallback(async () => {
+    if (!newMemText.trim()) return;
+    const msg = await saveFact(newMemKind, newMemText);
+    if (msg.startsWith("I will remember")) {
+      setNewMemText("");
+      setNewMemMsg("");
+      playUiSound("success");
+    } else {
+      setNewMemMsg(msg);
+      playUiSound("error");
+    }
+  }, [newMemKind, newMemText, saveFact]);
 
   const notify = useCallback((title: string, body: string) => {
     try {
@@ -5482,6 +5499,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 />
                               </RowButton>
                               <AccordionBody open={addMemoryOpen} id="add-memory-body" collapseGap={shadeTokens.Space.S}>
+                                  <motion.div layout>
                                   <motion.div layout className="field-row">
                                     <ShadeSelect className="shade-select" ariaLabel="Memory kind" value={newMemKind} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
                                       options={MEMORY_KINDS.map((k) => ({ value: k.id, label: k.label }))}
@@ -5493,13 +5511,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                       ariaLabel="New memory"
                                       wrapperStyle={{ flex: 1, minWidth: 0 }}
                                 style={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
-                                      onChange={(e) => setNewMemText(e.target.value)}
+                                      onChange={(e) => { setNewMemText(e.target.value); setNewMemMsg(""); }}
                                       onKeyDown={(e) => {
                                         if (e.key === "Enter" && newMemText.trim()) {
-                                          void saveFact(newMemKind, newMemText).then((msg) => {
-                                            setNewMemText("");
-                                            playUiSound(msg.startsWith("I will remember") ? "success" : "error");
-                                          });
+                                          void saveNewMemory();
                                         }
                                       }}
                                     />
@@ -5509,20 +5524,17 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                       size="M"
                                       align="start"
                                       disabled={!newMemText.trim()}
-                                      enableSuccess={Boolean(newMemText.trim())}
+                                      enableSuccess={Boolean(newMemText.trim() && !looksSecret(newMemText))}
                                       successLabel="Saved"
-                                      onClick={() => {
-                                        if (newMemText.trim()) {
-                                          void saveFact(newMemKind, newMemText).then((msg) => {
-                                            setNewMemText("");
-                                            playUiSound(msg.startsWith("I will remember") ? "success" : "error");
-                                          });
-                                        }
-                                      }}
+                                      onClick={() => { void saveNewMemory(); }}
                                     >
                                       <Brain size={18} weight="regular" aria-hidden="true" />
                                       <span>Save</span>
                                     </Button>
+                                  </motion.div>
+                                  {newMemMsg && (
+                                    <motion.p layout role="alert" className="settings-card-helper" style={{ marginTop: shadeTokens.Space.S }}>{newMemMsg}</motion.p>
+                                  )}
                                   </motion.div>
                               </AccordionBody>
                             </motion.section>
