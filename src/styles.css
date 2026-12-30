@@ -1072,7 +1072,9 @@ button[data-success] svg { flex: none; display: block; }
   flex-wrap: wrap;
   gap: var(--shade-space-s);
   width: 100%;
-  padding: 0 var(--shade-space-xs) var(--shade-space-s);
+  /* Bottom padding is inline (Space.S token only while chips are
+     present) so the always-mounted empty strip takes no height. */
+  padding: 0 var(--shade-space-xs) 0;
   overflow: visible;
 }
 .attach-chip {

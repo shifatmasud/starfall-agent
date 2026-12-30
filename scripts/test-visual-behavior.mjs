@@ -539,6 +539,23 @@ check("offline outbox drain is sequential, single-flight, in the typed lane", ()
   assert.match(drain, /filter\(\(x\) => !claimed\.has\(x\.id\)\)/,
     "only claimed ids leave storage; mid-drain queueing stays saved");
 });
+check("attach strip stays mounted, chips popLayout, no ghost after last leaves", () => {
+  // A MorphPresence strip exit never unmounted when the last chip
+  // left (remove/send/clear): height collapsed to 0 but the chip +
+  // its focusable remove button stayed in the DOM, invisible, until
+  // the next pick (2026-12-30 audit). Chips are the only presence
+  // layer; the always-mounted empty strip takes no height.
+  const strip = app.slice(app.indexOf('className="attach-strip"'),
+    app.indexOf('className="composer"'));
+  assert.ok(!app.includes('open={attachments.length > 0} className="attach-strip"'),
+    "attach strip must not be a MorphPresence exit again");
+  assert.match(strip, /<AnimatePresence initial=\{false\} mode="popLayout">/,
+    "chips exit via popLayout, the proven cleanup path");
+  assert.match(app, /paddingBottom: attachments\.length > 0 \? shadeTokens\.Space\.S : 0/,
+    "empty strip takes no height; Space.S token only with chips");
+  assert.match(strip, /attachments\.map\(\(a\) => \(/,
+    "chips still render from attachments state");
+});
 check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
   // Correction 2026-12-25: sidebar account click (clean swap, rail
   // active-bg morph, drawer slide) feels better than blur fade.

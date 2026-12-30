@@ -4910,7 +4910,17 @@ export default function App() {
                 tabIndex={-1}
                 onChange={(e) => onPickFiles(e.target.files)}
               />
-              <MorphPresence open={attachments.length > 0} className="attach-strip" role="list">
+              {/* Strip stays mounted; chips are the only presence
+                  layer. A MorphPresence strip exit never unmounted
+                  when the last chip left (remove/send/clear): height
+                  collapsed to 0 but the invisible chip + its focusable
+                  remove button stayed in the DOM until the next pick
+                  (2026-12-30 audit, measured 4s+). popLayout chip
+                  exit is the proven path (removing one of two always
+                  cleaned up); empty strip takes no height, composer
+                  layout-glides as chips come and go. */}
+              <motion.div layout className="attach-strip" role="list"
+                style={{ paddingBottom: attachments.length > 0 ? shadeTokens.Space.S : 0 }}>
                   <AnimatePresence initial={false} mode="popLayout">
                   {attachments.map((a) => (
                     <motion.div {...morph} key={a.id} className="attach-chip" role="listitem" data-layout="true">
@@ -4939,7 +4949,7 @@ export default function App() {
                     </motion.div>
                   ))}
                   </AnimatePresence>
-              </MorphPresence>
+              </motion.div>
               <motion.div layout className="composer">
                 <motion.div layout="position" className="composer-add-slot">
                   <Button 

@@ -61,7 +61,10 @@ check("thread/composer: messages, streaming, confirm, attachments, mic morph", (
   assert.match(app, /key="user-stream"/, "streaming user bubble morph missing");
   assert.match(app, /key="agent-stream"/, "streaming agent bubble morph missing");
   assert.match(app, /<MorphPresence open=\{Boolean\(pending\)\} className="confirm-bar"/, "confirm bar must height-morph");
-  assert.match(app, /<MorphPresence open=\{attachments\.length > 0\} className="attach-strip"/, "attach strip must height-morph");
+  // Attach strip stays mounted with popLayout chips: its MorphPresence
+  // exit never unmounted the last chip (ghost chip, 2026-12-30 audit);
+  // composer layout-glides as strip height changes instead.
+  assert.match(app, /<motion\.div layout className="attach-strip"/, "attach strip must layout-morph, always mounted");
   assert.match(app, /<motion\.span key="mic" \{\.\.\.morph\}/, "secondary mic must morph in reserved slot");
   assert.match(styles, /\.composer textarea \{[^}]*transition: height var\(--shade-time-3x\) var\(--ease-out-back-soft\)/s,
     "composer textarea height must morph with Shade tokens");
