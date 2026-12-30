@@ -676,7 +676,7 @@ check("schedule row buttons name their schedule", () => {
     "pause/resume buttons name their schedule");
   assert.match(app, /aria-label=\{`Snooze 30m schedule: \$\{schedule\.title\}`\}/,
     "snooze buttons name their schedule");
-  assert.match(app, /aria-label=\{`Trusted schedule: \$\{schedule\.title\}`\}/,
+  assert.match(app, /aria-label=\{`\$\{schedule\.trusted \? "Trusted" : "Ask first"\} schedule: \$\{schedule\.title\}`\}/,
     "trusted toggles name their schedule");
   assert.match(app, /aria-label=\{`\$\{schedule\.cloud !== false \? "Always-on" : "This device"\} schedule: \$\{schedule\.title\}`\}/,
     "always-on toggles name their schedule");
@@ -1154,6 +1154,20 @@ check("AI settings rows share one full-width control column", () => {
     "ai-setting must be one column, label above control");
   assert.doesNotMatch(settingsCss, /\.ai-setting \{[^}]*1\.4fr/s,
     "no half-width right-hand select column");
+});
+
+// Schedule Trusted word must state the truth (visual audit
+// 2026-12-30): off painted plain-text "Trusted", so the card read
+// as trusted while risky steps still ask first; the only state
+// cue was pill fill, which also means plain action (Pause, Snooze,
+// Run now) in the same card. Off now reads "Ask first" via the
+// same LabelSlot swap as Pause/Resume and Always-on/This device.
+check("schedule trust word matches state, Ask first when off", () => {
+  assert.match(app,
+    /<LabelSlot active=\{schedule\.trusted \? "Trusted" : "Ask first"\} candidates=\{\["Trusted", "Ask first"\]\} \/>/,
+    "trusted toggle must swap its visible word with state");
+  assert.doesNotMatch(app, />\s*Trusted\s*<\/Button>/,
+    "static Trusted label must not paint in both states");
 });
 
 console.log(`visual-behavior: ${n} checks passed`);

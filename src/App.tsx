@@ -6307,10 +6307,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                           variant={schedule.trusted ? "secondary" : "tertiary"}
                                           size="M"
                                           aria-pressed={schedule.trusted}
-                                          aria-label={`Trusted schedule: ${schedule.title}`}
+                                          aria-label={`${schedule.trusted ? "Trusted" : "Ask first"} schedule: ${schedule.title}`}
                                           onClick={() => void upsertSchedule({ ...schedule, trusted: !schedule.trusted, updatedAt: Date.now() })}
                                         >
-                                          Trusted
+                                          <LabelSlot active={schedule.trusted ? "Trusted" : "Ask first"} candidates={["Trusted", "Ask first"]} />
                                         </Button>
                                         <Button 
                                           type="button"
