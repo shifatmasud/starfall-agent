@@ -13,8 +13,8 @@
  * frame), list items enter/exit with scale + Space-token offset
  * while layout siblings glide to their new positions.
  */
-import { forwardRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { forwardRef, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { AnimatePresence, motion, usePresence, useReducedMotion } from "framer-motion";
 import Accordion from "./core/Accordion";
 import Toggle from "./core/Toggle";
 import { SwapText } from "./core/SwapText";
@@ -94,6 +94,14 @@ function HeightMorph({ className, collapseGap, role, fill, pageKey, id, children
   // focus outlines / success fill at the body edge are never cut
   // (Memory Save clip RCA 2026-12-22).
   const [settled, setSettled] = useState(false);
+  const [isPresent] = usePresence();
+  // onAnimationComplete never fires when fill layout already sizes the
+  // box (rail chat list measured overflow hidden forever, 2026-12-30
+  // clipping hunt) — settle on the open-transition token time too.
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(true), shadeTokens.Time["3x"]);
+    return () => clearTimeout(t);
+  }, []);
   const gap = collapseGap ?? 0;
   const fillStyle = fill
     ? { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" } as const
@@ -106,7 +114,7 @@ function HeightMorph({ className, collapseGap, role, fill, pageKey, id, children
         exit={{ height: 0, transition: accordionCloseTransition }}
         transition={reduced ? { duration: 0 } : undefined}
         onAnimationComplete={() => setSettled(true)}
-        style={{ overflow: settled ? "visible" : "hidden", ...fillStyle }}
+        style={{ overflow: settled && isPresent ? "visible" : "hidden", ...fillStyle }}
       >
         {/* Children morph with the card: layout position propagates
             through nested layers, no nested jumpcuts, zero fade. */}

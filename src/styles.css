@@ -182,7 +182,9 @@ button[data-success] svg { flex: none; display: block; }
 .shell {
   height: 100dvh;
   min-height: 0;
-  overflow: hidden;
+  /* Overflow visible (Shifat 2026-12-30 clipping hunt): html/body keep
+     the viewport guard; the shell itself must not clip glow/focus. */
+  overflow: visible;
   display: flex;
   flex-direction: column;
   background: var(--shade-base-surface-1);
@@ -251,8 +253,10 @@ button[data-success] svg { flex: none; display: block; }
     calc(var(--shade-space-s) + env(safe-area-inset-left));
   background: var(--shade-base-surface-1);
   border: none;
-  /* Rail never scrolls: history scrolls, controls+avatar pin bottom. */
-  overflow: hidden;
+  /* Rail never scrolls: history scrolls, controls+avatar pin bottom.
+     Overflow visible: focus/state layers bleed past the rail edge
+     instead of flat-clipping (2026-12-30 clipping hunt). */
+  overflow: visible;
   /* Compositor-only slide: translate3d + will-change keeps the drawer on
      its own layer so weak phones don't repaint the page under it each
      frame; drawer ease (gentler start than the page ease) avoids the
@@ -334,6 +338,7 @@ button[data-success] svg { flex: none; display: block; }
   display: flex;
   flex-direction: column;
   min-height: 0;
+  overflow: visible;
 }
 .rail-search {
   position: relative;
@@ -373,6 +378,11 @@ button[data-success] svg { flex: none; display: block; }
   min-height: 0;
   display: flex;
   flex-direction: column;
+  /* Scroller: overflow-x visible would compute to auto (h-scrollbar),
+     so bleed compensation instead — clip edge moves Space S out to
+     the rail edge, rows/layout unchanged, focus ring unclipped. */
+  margin-inline: calc(-1 * var(--shade-space-s));
+  padding-inline: var(--shade-space-s);
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
@@ -588,6 +598,7 @@ button[data-success] svg { flex: none; display: block; }
   padding: env(safe-area-inset-top) calc(var(--page-gutter) + env(safe-area-inset-right)) 0 calc(var(--page-gutter) + env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
+  overflow: visible;
 }
 .app.is-settings {
   padding-bottom: 0;
@@ -689,6 +700,7 @@ button[data-success] svg { flex: none; display: block; }
   gap: var(--shade-space-s);
   padding: 0 calc(var(--page-gutter) + env(safe-area-inset-right)) 0 calc(var(--page-gutter) + env(safe-area-inset-left));
   pointer-events: none;
+  overflow: visible;
 }
 .toast-stack.is-above-composer {
   bottom: calc(env(safe-area-inset-bottom) + var(--shade-height-xl) + var(--shade-space-xl));
@@ -712,6 +724,7 @@ button[data-success] svg { flex: none; display: block; }
   text-align: center;
   -webkit-user-select: none;
   user-select: none;
+  overflow: visible;
 }
 .toast.has-action {
   pointer-events: auto;
@@ -733,7 +746,10 @@ button[data-success] svg { flex: none; display: block; }
   position: relative;
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  /* Overflow visible (2026-12-30 clipping hunt): voice glow + focus
+     rings bleed into the gutter; scrollers inside keep their own
+     bleed compensation, html/body keep the viewport guard. */
+  overflow: visible;
   display: flex;
   flex-direction: column;
   /* Bleed compensation (Shifat 2026-12-21 20:39): icon buttons pull
@@ -758,6 +774,7 @@ button[data-success] svg { flex: none; display: block; }
   margin: 0 auto;
   display: flex;
   flex-direction: column;
+  overflow: visible;
 }
 /* Optically centered heading + composer on mobile & desktop (RCA-05) */
 .stage-canvas.is-empty {
@@ -829,6 +846,7 @@ button[data-success] svg { flex: none; display: block; }
   flex-direction: column;
   gap: var(--shade-space-l);
   padding: var(--shade-space-xs) var(--shade-space-m) var(--shade-space-s);
+  overflow: visible;
 }
 .msg {
   font-size: var(--shade-body-l-size);
@@ -988,6 +1006,7 @@ button[data-success] svg { flex: none; display: block; }
   gap: var(--shade-space-s);
   width: min(100%, var(--layout-bubble-max));
   margin-top: var(--shade-space-s);
+  overflow: visible;
 }
 .genui-card .output-list { width: 100%; margin-top: 0; }
 .output-figure { margin: 0; display: flex; flex-direction: column; gap: var(--shade-space-xs); }
@@ -1040,6 +1059,7 @@ button[data-success] svg { flex: none; display: block; }
     color-mix(in srgb, var(--shade-base-surface-1) 0%, transparent) 0%,
     var(--shade-base-surface-1) 36%
   );
+  overflow: visible;
 }
 .stage-canvas.is-empty .composer-wrap {
   position: static;
@@ -1053,6 +1073,7 @@ button[data-success] svg { flex: none; display: block; }
   gap: var(--shade-space-s);
   width: 100%;
   padding: 0 var(--shade-space-xs) var(--shade-space-s);
+  overflow: visible;
 }
 .attach-chip {
   display: inline-flex;
@@ -1065,7 +1086,7 @@ button[data-success] svg { flex: none; display: block; }
   border-radius: var(--shade-radius-l);
   background: var(--shade-base-surface-2);
   border: none;
-  overflow: hidden;
+  overflow: visible; /* remove-button focus ring unclipped */
   /* Enter/exit/reorder morph is native Framer layout + AnimatePresence
      (App.tsx); the old CSS chip-enter keyframes fought its transform. */
 }
@@ -1388,6 +1409,7 @@ button[data-success] svg { flex: none; display: block; }
   display: flex;
   flex-direction: column;
   position: relative;
+  overflow: visible;
 }
 
 /* ---- Settings page ---- */
@@ -1398,6 +1420,7 @@ button[data-success] svg { flex: none; display: block; }
   height: 100%;
   display: flex;
   flex-direction: column;
+  overflow: visible;
 }
 .settings-page {
   flex: 1;
@@ -2106,7 +2129,7 @@ p, .settings-row-helper, .settings-intro, .rail-chats-empty {
 /* 0 guest sign-in gate: one quiet choice, Shade tokens only. */
 /* Gate column is capped; the card itself is width:100% of it (card law). */
 .auth-gate{min-height:100dvh;display:grid;place-items:center;grid-template-columns:min(100%,calc(var(--shade-space-13xl) + var(--shade-space-6xl)));justify-content:center;padding:var(--shade-space-l);background:var(--shade-base-surface-1);color:var(--shade-base-content-1)}
-.auth-gate-card{width:100%;height:auto;flex:none;display:flex;flex-direction:column;align-items:stretch;text-align:center;gap:var(--shade-space-s)}
+.auth-gate-card{width:100%;height:auto;flex:none;overflow:visible;display:flex;flex-direction:column;align-items:stretch;text-align:center;gap:var(--shade-space-s)}
 /* Title/copy hug at S+XS; the action separates by M more (net 20px). */
 .auth-gate-copy{margin-top:var(--shade-space-xs)}
 .auth-gate-btn{margin-top:var(--shade-space-m)}

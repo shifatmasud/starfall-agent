@@ -268,7 +268,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
     gap: theme.space['Space.S'],
     cursor: disabled ? 'not-allowed' : 'pointer',
     opacity: disabled ? theme.opacity['Opacity.Disabled'] : 1,
-    overflow: 'hidden',
+    // Overflow visible (2026-12-30 clipping hunt): inner layers
+    // carry their own radius clip; root must not clip focus/glow.
+    overflow: 'visible',
     userSelect: 'none',
     boxShadow: getButtonShadow(),
     isolation: 'isolate',
@@ -331,6 +333,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
         style={{
           position: 'absolute',
           inset: 0,
+          borderRadius: 'inherit',
           background: fallbackBg,
           zIndex: -2,
         }}
@@ -339,6 +342,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
         style={{
           position: 'absolute',
           inset: 0,
+          borderRadius: 'inherit',
           background: resolvedFill,
           zIndex: -1,
         }}

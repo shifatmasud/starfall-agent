@@ -16,7 +16,7 @@
  * body height-morphs in flow, so ancestors/siblings morph when this
  * accordion (or a nested one inside it) expands. Zero fade.
  */
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus } from '@phosphor-icons/react/dist/csr/Plus';
 import { useTheme } from './sub-components/theme-shim';
@@ -35,6 +35,14 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
   const [isHovered, setIsHovered] = useState(false);
   const [settled, setSettled] = useState(false);
   const bodyId = useId();
+  // Settle on token time too: onAnimationComplete can miss when layout
+  // already sizes the box, leaving overflow hidden forever (clipping
+  // hunt 2026-12-30). Time.3x = accordion open duration token.
+  useEffect(() => {
+    if (!isOpen) return;
+    const t = setTimeout(() => setSettled(true), parseInt(theme.time['Time.3x']));
+    return () => clearTimeout(t);
+  }, [isOpen, theme]);
 
   const containerStyle: React.CSSProperties = {
     marginBottom: theme.space['Space.S'],
@@ -43,6 +51,7 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
     height: 'auto',
     flex: 'none',
     position: 'relative',
+    overflow: 'visible',
   };
 
   const headerStyle: React.CSSProperties = {
@@ -122,7 +131,7 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
             animate={{ height: 'auto', transition: accordionOpenTransition }}
             exit={{ height: 0, transition: accordionCloseTransition }}
             onAnimationComplete={() => setSettled(true)}
-            style={{ overflow: settled ? 'visible' : 'hidden' }}
+            style={{ overflow: settled && isOpen ? 'visible' : 'hidden' }}
           >
             <motion.div layout="position" id={bodyId} style={contentWrapperStyle}>
               {children}

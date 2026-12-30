@@ -243,7 +243,9 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
       boxShadow: `${theme.border.getBorder1px(theme.Color.Base.Content[3]).boxShadow}, ${theme.effects['Effect.Shadow.Drop.2']}`,
       borderRadius: theme.radius['Radius.S'],
       zIndex: 1000,
-      overflow: 'hidden',
+      // Overflow visible (2026-12-30 clipping hunt): listbox below
+      // carries radius + its own scroll clip.
+      overflow: 'visible',
       padding: 0, // Removed padding for flush highlight
       visibility: rect ? 'visible' as const : 'hidden' as const,
       minWidth: isGrid ? ComponentSize.Select.MinWidthGrid : ComponentSize.Select.MinWidth,
@@ -331,7 +333,7 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
       onMouseLeave={handleMouseLeave}
       onPointerLeave={handleMouseLeave}
     >
-      <div ref={scrollRef} id={`${instanceId}-listbox`} role="listbox" aria-label={listLabel ?? 'Options'} onScroll={handleListScroll} style={{ maxHeight: ComponentSize.Select.MaxHeight, overflowY: 'auto', position: 'relative', touchAction: 'none' }}>
+      <div ref={scrollRef} id={`${instanceId}-listbox`} role="listbox" aria-label={listLabel ?? 'Options'} onScroll={handleListScroll} style={{ maxHeight: ComponentSize.Select.MaxHeight, overflowY: 'auto', overflowX: 'hidden', borderRadius: 'inherit', position: 'relative', touchAction: 'none' }}>
         {isGrid ? (
           <div style={styles.gridContainer}>
             {pillRect && (

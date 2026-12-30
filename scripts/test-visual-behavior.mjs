@@ -73,7 +73,7 @@ check("record items stretch, actions equal balance, no shout", () => {
 // --- Accordion clip: visible after open animation completes ---
 check("accordion body unclips after opening (focus/success not cut)", () => {
   assert.match(primitives, /onAnimationComplete/);
-  assert.match(primitives, /overflow:\s*settled \? "visible" : "hidden"/);
+  assert.match(primitives, /overflow:\s*settled && isPresent \? "visible" : "hidden"/);
   assert.match(accordion, /onAnimationComplete/);
 });
 
@@ -342,7 +342,7 @@ check("sidebar: MCP present, all controls + avatar fixed bottom, history scrolls
     assert.ok(rail.indexOf(`>${label}<`) > controls, `${label} not in fixed bottom controls`);
   }
   assert.ok(rail.indexOf("rail-account") > controls, "avatar/account not with controls");
-  assert.match(styles, /\.rail \{[^}]*overflow: hidden;/s, "rail itself must not scroll");
+  assert.match(styles, /\.rail \{[^}]*overflow: visible;/s, "rail overflow visible, never scrolls (list scrolls)");
   assert.match(styles, /\.rail-chats \{[^}]*flex: 1;[^}]*min-height: 0;/s, "history must take leftover room");
   assert.match(styles, /\.rail-chat-list \{[^}]*flex: 1;[^}]*min-height: 0;[^}]*overflow-y: auto;/s, "history list must scroll");
   assert.ok(!/\.rail-chat-list \{[^}]*max-height:/s.test(styles), "history capped instead of filling");

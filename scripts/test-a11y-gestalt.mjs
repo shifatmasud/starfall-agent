@@ -13,6 +13,7 @@ const toggle = read("src/components/core/Toggle.tsx");
 const segmented = read("src/components/core/SegmentedTab.tsx");
 const select = read("src/components/core/Select.tsx");
 const textarea = read("src/components/core/TextArea.tsx");
+const button = read("src/components/core/Button.tsx");
 const greeting = read("src/components/HomeGreeting.tsx");
 const css = read("src/styles.css") + read("src/styles.settings.css");
 
@@ -127,5 +128,27 @@ const tokens = read("src/designTokens.js");
 assert.match(tokens, /boxShadow: `inset 0 0 0 1px \$\{color\}`/, "getBorder1px inset ring");
 assert.doesNotMatch(tokens, /0 0 1px 0px/, "no outer glow half to clip");
 assert.match(textarea, /theme\.border\.getBorder1px/, "textarea resting custom border");
+
+// Overflow-visible law (Shifat 2026-12-30 clipping hunt): layout
+// containers never clip — focus rings, state layers, glow and custom
+// borders bleed instead of flat-clipping. Intentional hidden stays
+// only where clipping IS the design: ellipsis labels, avatar crop,
+// SwapText mask, State/Ripple/Success radius clip, toggle track clip
+// reveal, PageRipple, sr-only, html/body viewport guard, scrollers
+// (overflow-x hidden + bleed compensation; visible would compute to
+// auto and grow a horizontal scrollbar), accordion mid-animation.
+for (const sel of [".shell", ".rail", ".main-stage", ".attach-chip",
+  ".app", ".stage-canvas", ".thread", ".toast-stack", ".toast",
+  ".composer-wrap", ".page-stage", ".settings-hover-group",
+  ".rail-chats", ".attach-strip", ".output-list"]) {
+  const b = cardBlock(css, sel);
+  assert.match(b, /overflow: visible/, sel + " overflow visible, zero clipping");
+  assert.doesNotMatch(b, /overflow(-x|-y)?: (hidden|clip)/, sel + " never clips");
+}
+assert.match(css, /\.auth-gate-card\{[^}]*overflow:visible/, "auth card overflow visible");
+assert.match(css, /\.rail-chat-list \{[^}]*margin-inline: calc\(-1 \* var\(--shade-space-s\)\);\s+padding-inline: var\(--shade-space-s\)/,
+  "rail list bleed compensation, clip edge at rail edge");
+assert.match(button, /overflow: 'visible'/, "button root overflow visible");
+assert.match(select, /zIndex: 1000,[\s\S]{0,200}overflow: 'visible'/, "select overlay overflow visible");
 
 console.log("test-a11y-gestalt: ok");
