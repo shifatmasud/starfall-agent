@@ -80,11 +80,13 @@ export const geminiSaturatedColors = {
   yellow: "#ffc400",
 };
 
-/** Exact lightThemeColors from shifatmasud/Shade-DS/blob/main/Theme.tsx */
+/** Shade-DS Theme.tsx palette, Base a11y-adjusted in Starfall only
+ * (2026-12-30 visual): Content 3 must pass WCAG AA 4.5:1 text on
+ * every Base Surface; Surface 3 step clearer, still calm. */
 export const shadeLightColors = {
   Base: {
-    Surface: { 1: "#FFFFFF", 2: "#F5F5F5", 3: "#EEEEEE" },
-    Content: { 1: "#111111", 2: "#555555", 3: "#888888" },
+    Surface: { 1: "#FFFFFF", 2: "#F5F5F5", 3: "#E9E9E9" },
+    Content: { 1: "#111111", 2: "#555555", 3: "#686868" },
   },
   Accent: {
     Surface: { 1: "#0f0f0f" },
@@ -97,11 +99,11 @@ export const shadeLightColors = {
   Active: { Surface: { 1: "#F3E5F5" }, Content: { 1: "#6A1B9A" } },
 };
 
-/** Exact darkThemeColors from shifatmasud/Shade-DS/blob/main/Theme.tsx */
+/** Shade-DS dark palette, same Base a11y adjustment as light. */
 export const shadeDarkColors = {
   Base: {
-    Surface: { 1: "#121212", 2: "#1E1E1E", 3: "#333333" },
-    Content: { 1: "#E0E0E0", 2: "#AAAAAA", 3: "#777777" },
+    Surface: { 1: "#121212", 2: "#1E1E1E", 3: "#2B2B2B" },
+    Content: { 1: "#E0E0E0", 2: "#AAAAAA", 3: "#949494" },
   },
   Accent: {
     Surface: { 1: "#f0f0f0" },

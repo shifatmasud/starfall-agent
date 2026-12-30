@@ -26,6 +26,7 @@ const segmentedTab = read("src/components/core/SegmentedTab.tsx");
 const stateLayer = read("src/components/core/sub-components/StateLayer.tsx");
 const ripple = read("src/components/core/sub-components/RippleLayer.tsx");
 const { beginScrub, moveScrub, endScrubSuppressesClick } = await import("../src/touch-scrub.ts");
+const { shadeLightColors, shadeDarkColors } = await import("../src/designTokens.js");
 
 let n = 0;
 const check = (name, fn) => { fn(); n++; console.log(`ok ${n} - ${name}`); };
@@ -972,6 +973,28 @@ check("connector helper spans full row width", () => {
     "connector row must wrap the helper to its own line");
   assert.match(settingsCss, /\.connector-row-helper \{[^}]*flex: 1 1 100%/,
     "connector helper must span the full row width");
+});
+
+// Base color a11y (visual audit 2026-12-30): every Base Content
+// 1/2/3 must pass WCAG AA 4.5:1 as text on every Base Surface
+// 1/2/3, both themes. Content 3 was 3.54/3.06 light, 4.18/2.82
+// dark — tertiary text/icons/borders washed out, worst on S3.
+check("base content passes AA on every base surface", () => {
+  const lum = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a, b) => {
+    const [x, y] = [lum(a), lum(b)];
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  };
+  for (const [name, palette] of [["light", shadeLightColors], ["dark", shadeDarkColors]]) {
+    for (const c of [1, 2, 3]) for (const s of [1, 2, 3]) {
+      const r = ratio(palette.Base.Content[c], palette.Base.Surface[s]);
+      assert.ok(r >= 4.5, `${name} Content${c} on Surface${s} is ${r.toFixed(2)}:1, below AA 4.5`);
+    }
+  }
 });
 
 console.log(`visual-behavior: ${n} checks passed`);
