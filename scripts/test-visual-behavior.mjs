@@ -1238,4 +1238,37 @@ check("connector guide links are settings links with 48px targets", () => {
     "guide link targets must keep the 48px touch height");
 });
 
+// Off-toggle track visible in light (Shifat 2026-12-31: "Use
+// another base surface color then to fix light mode", no ring):
+// Surface 3 was already the darkest Base Surface and read 1.21:1
+// on the Surface 1 page in light (S1 1.00, S2 1.09), so the fix
+// is one more calm Base Surface step, Surface 4, track-only.
+check("off-toggle track is Base Surface 4, visible both themes", () => {
+  const toggle = read("src/components/core/Toggle.tsx");
+  assert.match(toggle, /backgroundColor: theme\.Color\.Base\.Surface\[4\]/,
+    "off track must paint Base Surface 4, not a ring/border");
+  assert.ok(!/getBorder1px|getOutline2px/.test(toggle),
+    "toggle track must not carry a border ring");
+  const lum = (hex) => {
+    const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+  };
+  const ratio = (a, b) => {
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  for (const [name, pal, floor] of [
+    ["light", shadeLightColors, 1.35],
+    ["dark", shadeDarkColors, 1.6],
+  ]) {
+    const s = pal.Base.Surface;
+    assert.ok(s[4], `${name} Base Surface 4 token missing`);
+    assert.ok(ratio(s[4], s[1]) >= floor,
+      `${name} Surface 4 vs page Surface 1 must read >= ${floor}:1, got ${ratio(s[4], s[1]).toFixed(2)}`);
+    assert.ok(ratio(s[4], s[1]) > ratio(s[3], s[1]),
+      `${name} Surface 4 must beat Surface 3 against the page`);
+  }
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

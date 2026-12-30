@@ -82,10 +82,16 @@ export const geminiSaturatedColors = {
 
 /** Shade-DS Theme.tsx palette, Base a11y-adjusted in Starfall only
  * (2026-12-30 visual): Content 3 must pass WCAG AA 4.5:1 text on
- * every Base Surface; Surface 3 step clearer, still calm. */
+ * every Base Surface 1-3; Surface 3 step clearer, still calm.
+ * Surface 4 (Shifat 2026-12-31 "use another base surface color then
+ * to fix light mode"): one more calm step past Surface 3, for the
+ * off-toggle track only — Surface 3 was already the darkest Base
+ * Surface and read 1.21:1 on the Surface 1 page in light, so no
+ * existing step could fix it; Surface 4 reads 1.37:1 light /
+ * 1.62:1 dark. No text sits on Surface 4. */
 export const shadeLightColors = {
   Base: {
-    Surface: { 1: "#FFFFFF", 2: "#F5F5F5", 3: "#E9E9E9" },
+    Surface: { 1: "#FFFFFF", 2: "#F5F5F5", 3: "#E9E9E9", 4: "#DCDCDC" },
     Content: { 1: "#111111", 2: "#555555", 3: "#686868" },
   },
   Accent: {
@@ -102,7 +108,7 @@ export const shadeLightColors = {
 /** Shade-DS dark palette, same Base a11y adjustment as light. */
 export const shadeDarkColors = {
   Base: {
-    Surface: { 1: "#121212", 2: "#1E1E1E", 3: "#2B2B2B" },
+    Surface: { 1: "#121212", 2: "#1E1E1E", 3: "#2B2B2B", 4: "#393939" },
     Content: { 1: "#E0E0E0", 2: "#AAAAAA", 3: "#949494" },
   },
   Accent: {
@@ -275,6 +281,7 @@ export const getShadeCssVars = (resolved = "dark") => {
     "--shade-base-surface-1": Base.Surface[1],
     "--shade-base-surface-2": Base.Surface[2],
     "--shade-base-surface-3": Base.Surface[3],
+    "--shade-base-surface-4": Base.Surface[4],
     "--shade-base-content-1": Base.Content[1],
     "--shade-base-content-2": Base.Content[2],
     "--shade-base-content-3": Base.Content[3],
@@ -611,7 +618,7 @@ export const getComponentTheme = (resolved) => {
   return {
     Color: {
       Base: {
-        Surface: { "1": palette.Base.Surface[1], "2": palette.Base.Surface[2], "3": palette.Base.Surface[3] },
+        Surface: { "1": palette.Base.Surface[1], "2": palette.Base.Surface[2], "3": palette.Base.Surface[3], "4": palette.Base.Surface[4] },
         Content: { "1": palette.Base.Content[1], "2": palette.Base.Content[2], "3": palette.Base.Content[3] },
       },
       Accent: C("Accent"), Success: C("Success"), Warning: C("Warning"),

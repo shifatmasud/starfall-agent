@@ -66,7 +66,11 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
     flexShrink: 0,
     position: 'relative',
     overflow: 'hidden',
-    backgroundColor: theme.Color.Base.Surface[3],
+    // Off track = Base Surface 4 (Shifat 2026-12-31: another base
+    // surface color to fix light mode, no ring): Surface 3 read
+    // 1.21:1 on the Surface 1 page in light; Surface 4 reads
+    // 1.37:1 light / 1.62:1 dark, thumb Surface 1 same contrast.
+    backgroundColor: theme.Color.Base.Surface[4],
     boxSizing: 'border-box',
     opacity: disabled ? theme.opacity['Opacity.Disabled'] : undefined,
   };
