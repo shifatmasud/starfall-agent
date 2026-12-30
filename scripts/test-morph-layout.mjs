@@ -259,4 +259,30 @@ check("no unnecessary sidebar/settings states (Shifat 2026-12-30 22:49)", () => 
   assert.ok(!/const \[connectStarted\] = useState/.test(app), "connectStarted is a constant, not state");
 });
 
+check("no text animations in sidebar/settings (Shifat 2026-12-30 22:53)", () => {
+  // Sidebar + settings subtrees are wrapped in <InstantText>: every
+  // SwapText label/status swap inside renders instant plain text
+  // (zero transform/clip slide), SuccessLayer label appears with no
+  // clip reveal, segmented/select label color swaps instantly.
+  // Composer/chat prompt is never wrapped — its text animation and
+  // Talk/Send swap stay untouched.
+  const swapText = read("src/components/core/SwapText.tsx");
+  const success = read("src/components/core/sub-components/SuccessLayer.tsx");
+  assert.match(swapText, /export function InstantText/, "InstantText provider missing");
+  assert.match(swapText, /data-instant-text="true"/, "instant plain-text render missing");
+  assert.equal((app.match(/<InstantText>/g) ?? []).length, 2,
+    "exactly sidebar + settings wrapped in InstantText");
+  const aside = app.slice(app.indexOf('aria-label="Sidebar"'), app.indexOf("</aside>"));
+  assert.ok(aside.includes("<InstantText>"), "sidebar must be inside InstantText");
+  const settings = app.slice(app.indexOf('<div key="settings"'));
+  assert.ok(settings.includes("<InstantText>"), "settings must be inside InstantText");
+  const main = app.slice(app.indexOf('<div key="main"'), app.indexOf('<div key="settings"'));
+  assert.ok(!main.includes("InstantText"), "composer/chat must NOT be wrapped (untouched)");
+  assert.match(success, /useInstantText/, "SuccessLayer must honor InstantText");
+  assert.match(success, /instantText \? \{ duration: 0 \}/, "success label reveal must be instant in sidebar/settings");
+  assert.ok(!segmented.includes("transition: `color"), "segmented label color must swap instantly, no text color animation");
+  assert.ok(!/animate=\{\{ color:/.test(select), "select option text color must swap instantly");
+  assert.ok(!settingsView.includes("SwapText"), "settings title stays instant plain text");
+});
+
 console.log(`morph-layout: ${n} checks passed`);

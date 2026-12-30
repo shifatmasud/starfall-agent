@@ -1,17 +1,51 @@
 /**
  * SwapText — the one text-swap primitive (Shifat 2026-12-30).
- * Text swap must be masked slide up: the old text slides up out
- * through an overflow-hidden mask, the new text slides up in from
- * below, opacity constant at 1. No fade, no blur, no instant swap.
- * Reduced motion is the only exception (instant, a11y).
+ * Default: masked slide up — old text slides up out through an
+ * overflow-hidden mask, new text slides up in, opacity constant.
+ * Sidebar + settings exception (Shifat 2026-12-30 22:53: "Rm all
+ * text animations of settings, sidebar"): inside <InstantText>
+ * the swap is instant plain text, zero transform/clip slide.
+ * Composer/chat prompt is never wrapped, so its text animation
+ * is untouched. Reduced motion is instant everywhere (a11y).
  * Configure props only: `text`, `wrap` for long toast/status copy.
  * Time/ease come from designTokens.js (textSwapTransition).
  */
+import { createContext, useContext, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { textSwapTransition } from "../../motion";
 
+const InstantTextContext = createContext(false);
+
+/** Wrap sidebar/settings subtrees: every text swap inside is instant. */
+export function InstantText({ children }: { children: ReactNode }) {
+  return <InstantTextContext.Provider value={true}>{children}</InstantTextContext.Provider>;
+}
+
+export function useInstantText() {
+  return useContext(InstantTextContext);
+}
+
 export function SwapText({ text, wrap = false }: { text: string; wrap?: boolean }) {
   const reduced = useReducedMotion();
+  const instant = useInstantText();
+  if (instant) {
+    return (
+      <span
+        data-swap-text={text}
+        data-instant-text="true"
+        style={{
+          display: wrap ? "block" : "inline-flex",
+          verticalAlign: "bottom",
+          maxWidth: "100%",
+          minWidth: 0,
+          whiteSpace: wrap ? "normal" : "nowrap",
+          overflowWrap: wrap ? "anywhere" : undefined,
+        }}
+      >
+        {text}
+      </span>
+    );
+  }
   return (
     <motion.span
       layout={reduced ? false : "position"}

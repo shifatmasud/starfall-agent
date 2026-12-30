@@ -269,8 +269,9 @@ export function MoreDisclosure({ label, ariaLabel, bodyClassName = "more-body", 
 
 export function LabelSlot({ active, candidates }: { active: string; candidates: string[] }) {
   /* Ghost candidates reserve the widest label (zero layout shift);
-     the visible label swaps masked slide up via SwapText
-     (Shifat 2026-12-30: no fade, blur, or instant text swap). */
+     the visible label swaps via SwapText — instant plain text in
+     sidebar/settings (Shifat 2026-12-30 22:53, no text animations
+     there), masked slide only outside InstantText. */
   return (
     <motion.span layout="position" className="label-slot" style={{ position: "relative" }}>
       {candidates.map((text) => (

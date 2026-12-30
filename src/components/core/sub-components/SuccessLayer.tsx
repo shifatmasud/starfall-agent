@@ -7,6 +7,7 @@ import { useTheme } from './theme-shim';
 import { AnimatedCheckIcon } from './AnimatedCheckIcon';
 import { useHost, useHostEvents, useHostRect } from '../../../hooks/useHost';
 import { Spring } from '../../../designTokens.js';
+import { useInstantText } from '../SwapText';
 
 export interface SuccessLayerProps {
   isSuccess: boolean;
@@ -37,6 +38,9 @@ export default function SuccessLayer({
 }: SuccessLayerProps) {
   const { theme } = useTheme();
   const reducedMotion = useReducedMotion();
+  // Sidebar/settings: no text animation (Shifat 2026-12-30 22:53) —
+  // success label appears instantly, no clip reveal over the text.
+  const instantText = useInstantText();
   const containerRef = useRef<HTMLDivElement>(null);
   const target = useHost(containerRef, mode);
   const activeTarget = parentRef?.current || target;
@@ -142,10 +146,10 @@ export default function SuccessLayer({
         {instances.map((instance) => (
           <motion.div
             key={instance.id}
-            initial={{ clipPath: `circle(0px at ${instance.x}% ${instance.y}%)` }}
+            initial={{ clipPath: `circle(${instantText ? safeRadius : 0}px at ${instance.x}% ${instance.y}%)` }}
             animate={{ clipPath: `circle(${safeRadius}px at ${instance.x}% ${instance.y}%)` }}
-            exit={{ clipPath: `circle(0px at ${instance.x}% ${instance.y}%)` }}
-            transition={reducedMotion ? { duration: 0 } : Spring.Success}
+            exit={{ clipPath: `circle(${instantText ? safeRadius : 0}px at ${instance.x}% ${instance.y}%)` }}
+            transition={reducedMotion || instantText ? { duration: 0 } : Spring.Success}
             style={{
               position: 'absolute',
               inset: -1, // Overfill by 1px to prevent micro-gaps at button edges

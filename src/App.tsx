@@ -127,6 +127,7 @@ import {
   type PendingAttachment,
 } from "./attachments";
 import { Button } from "./components/core/Button";
+import { InstantText } from "./components/core/SwapText";
 import SegmentedTab from "./components/core/SegmentedTab";
 import { AnimatedCopyIcon } from "./components/core/AnimatedCopyIcon";
 import ShadeInput from "./components/core/Input";
@@ -4704,6 +4705,10 @@ export default function App() {
         aria-modal={panelOpen ? true : undefined}
         aria-label="Sidebar"
       >
+        {/* No text animations in sidebar/settings (Shifat 2026-12-30
+            22:53): label swaps instant plain text inside InstantText.
+            Composer/chat prompt is never wrapped, untouched. */}
+        <InstantText>
         <motion.div layout="position" className="rail-head">
           <motion.div layout="position" className="logo">
             <svg
@@ -4974,6 +4979,7 @@ export default function App() {
         </motion.div>
         </HoverPillRows>
         </motion.div>
+        </InstantText>
       </aside>
 
       <div className={`app ${isSettings ? "is-settings" : ""}`}>
@@ -5239,6 +5245,7 @@ export default function App() {
           </div>
           ) : (
           <div key="settings" className="page-stage">
+          <InstantText>
           <Suspense fallback={null}>
           <HoverLayerGroup className="settings-hover-group">
           <SettingsView
@@ -6801,6 +6808,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
           />
           </HoverLayerGroup>
           </Suspense>
+          </InstantText>
           </div>
           )}
           </PageSwap>

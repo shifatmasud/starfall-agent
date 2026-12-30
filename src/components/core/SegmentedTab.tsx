@@ -98,7 +98,7 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
               position: 'relative',
               zIndex: 1,
               ...theme.Type.Readable.Label.S,
-              transition: `color ${theme.time['Time.2x']} ease`,
+              /* No text color animation in settings (Shifat 2026-12-30 22:53): label color swaps instantly, pill spring stays. */
               // Keyboard focus must show the global
               // :focus-visible 2px token ring (styles.css); inline none
               // made all 16 key-page tabs focus-invisible (2026-12-30).

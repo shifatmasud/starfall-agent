@@ -391,7 +391,6 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
                   // already selected on touch end, ignore its ghost click.
                   if (Date.now() - lastTouchSelectRef.current > 350) onSelect(option.value);
                 }}
-                animate={{ color: option.value === value ? theme.Color.Base.Content[1] : theme.Color.Base.Content[2] }}
                 style={styles.gridItem(option.value === value)}
                 onPointerEnter={(e) => handleItemHover(idx, e.currentTarget, e)}
               >
