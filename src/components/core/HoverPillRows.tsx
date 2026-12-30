@@ -203,7 +203,10 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
   // scale-only at constant opacity (zero fade).
   useEffect(() => {
     if (!activeEl || !visible || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => {
+    let raf = 0;
+    let frames = 0;
+    const follow = () => {
+      raf = 0;
       if (rowRef.current !== activeEl || !containerRef.current) return;
       const r = measure(activeEl);
       const prev = rectRef.current;
@@ -211,9 +214,22 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
         || Math.abs(prev.width - r.width) > 0.5 || Math.abs(prev.height - r.height) > 0.5) {
         rectRef.current = r; setRect(r);
       }
-    });
+      // Instant in-body growth (e.g. a refusal alert mounting inside
+      // an open card) layout-morphs the card via transform: the
+      // layout box is final at once, so ResizeObserver fires once
+      // while the bounding rect still shows the old size and never
+      // again — the layer stayed at the pre-growth height, leaving
+      // the new content below the surface. Follow the transform
+      // frame by frame until it settles so the surface morphs glued
+      // to the card (height only, zero fade). Height-in-flow growth
+      // (accordion open) re-fires the observer every frame instead.
+      if (getComputedStyle(activeEl).transform !== 'none' && frames++ < 120) {
+        raf = requestAnimationFrame(follow);
+      }
+    };
+    const ro = new ResizeObserver(() => { frames = 0; if (!raf) raf = requestAnimationFrame(follow); });
     ro.observe(activeEl);
-    return () => ro.disconnect();
+    return () => { ro.disconnect(); if (raf) cancelAnimationFrame(raf); };
     // measure is stable enough: it only reads refs + pillRadius.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeEl, visible]);

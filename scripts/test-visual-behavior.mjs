@@ -516,4 +516,18 @@ check("no hover StateLayer on toggles or tabs (Shifat 2026-12-30)", () => {
   assert.ok(!/data-hover-row[^>]*settings-theme-row/.test(app), "theme tab row hover returned");
 });
 
+// Instant in-body growth (refusal alert inside an open expandable
+// card) layout-morphs the card via transform, so ResizeObserver
+// fires once at the old bounding size and never again: the shared
+// StateLayer must follow the transform frame by frame until it
+// settles, or new content renders below the surface (2026-12-30).
+check("StateLayer follows instant in-body card growth to settle", () => {
+  assert.match(hoverRows, /getComputedStyle\(activeEl\)\.transform !== 'none'/,
+    "hover layer must detect the card layout-morph transform");
+  assert.match(hoverRows, /raf = requestAnimationFrame\(follow\)/,
+    "hover layer must re-measure per frame while the card morphs");
+  assert.match(hoverRows, /cancelAnimationFrame\(raf\)/,
+    "follow loop must clean up on unmount/retarget");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
