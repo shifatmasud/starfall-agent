@@ -1038,4 +1038,16 @@ check("settings scroller clip clears the Space M row bleed", () => {
     "desktop override must not undo the bleed compensation");
 });
 
+// Disclosure body bottom inset (visual audit 2026-12-30): body
+// padding-bottom was 0 while inline/trigger inset is Space M, so
+// the Add-a-memory Save pill (and Custom-connectors helper text)
+// sat flush on the card's bottom edge, curve cut by the card
+// radius, reading as clipped and outside the common region.
+check("disclosure body bottom inset matches Space M", () => {
+  const settingsCss = readFileSync(new URL("../src/styles.settings.css", import.meta.url), "utf8");
+  assert.match(settingsCss,
+    /\.settings-disclosure-body \{[^}]*padding: var\(--shade-space-xs\) var\(--shade-space-m\) var\(--shade-space-m\);/s,
+    "disclosure body must keep Space M below its last control");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

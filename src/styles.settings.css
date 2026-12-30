@@ -306,8 +306,11 @@
 
 .settings-disclosure-body {
   /* Inline M cancels the card's negative margin: body content stays
-     on the page edge while the StateLayer covers the full card. */
-  padding: var(--shade-space-xs) var(--shade-space-m) 0;
+     on the page edge while the StateLayer covers the full card.
+     Bottom M matches the trigger/inline inset: with 0 the last
+     control (Add-a-memory Save pill) sat flush on the card edge,
+     its curve cut by the card radius, reading as clipped. */
+  padding: var(--shade-space-xs) var(--shade-space-m) var(--shade-space-m);
   border: none;
   display: flex;
   flex-direction: column;
