@@ -547,6 +547,16 @@ check("attach strip stays mounted, chips popLayout, no ghost after last leaves",
   assert.match(strip, /attachments\.map\(\(a\) => \(/,
     "chips still render from attachments state");
 });
+check("MorphPresence panels leave no invisible ghost after close", () => {
+  // Search (toggle/Escape, empty or typed), schedule confirm bar
+  // (Cancel/Allow) and ChatGPT paste panel all stayed in the DOM
+  // invisible with focusable controls + stale values at +4000ms;
+  // the shared HeightMorph now signals removal itself.
+  assert.match(primitives, /safeToRemove/,
+    "HeightMorph must signal presence removal, not wait forever");
+  assert.match(primitives, /exit=\{\{ height: 0, transition: accordionCloseTransition \}\}/,
+    "close stays height-only morph, zero fade");
+});
 check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
   // Correction 2026-12-25: sidebar account click (clean swap, rail
   // active-bg morph, drawer slide) feels better than blur fade.

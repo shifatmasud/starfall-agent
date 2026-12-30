@@ -94,7 +94,7 @@ function HeightMorph({ className, collapseGap, role, fill, pageKey, id, children
   // focus outlines / success fill at the body edge are never cut
   // (Memory Save clip RCA 2026-12-22).
   const [settled, setSettled] = useState(false);
-  const [isPresent] = usePresence();
+  const [isPresent, safeToRemove] = usePresence();
   // onAnimationComplete never fires when fill layout already sizes the
   // box (rail chat list measured overflow hidden forever, 2026-12-30
   // clipping hunt) — settle on the open-transition token time too.
@@ -102,6 +102,18 @@ function HeightMorph({ className, collapseGap, role, fill, pageKey, id, children
     const t = setTimeout(() => setSettled(true), shadeTokens.Time["3x"]);
     return () => clearTimeout(t);
   }, []);
+  // Exit completion is ours to signal (2026-12-30 audit): the height
+  // clip collapses to 0, but presence removal never arrived on its
+  // own — closed search/confirm/paste panels stayed in the DOM
+  // invisible with focusable controls and stale values at +4000ms,
+  // and mode="wait" swaps (schedule list, ChatGPT connected) never
+  // mounted the next panel. The close transition is the Subtle[2]
+  // token, so removal lands exactly when the collapse ends.
+  useEffect(() => {
+    if (isPresent) return;
+    const t = setTimeout(safeToRemove, reduced ? 0 : shadeTokens.Time.Subtle[2]);
+    return () => clearTimeout(t);
+  }, [isPresent, reduced, safeToRemove]);
   const gap = collapseGap ?? 0;
   const fillStyle = fill
     ? { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" } as const

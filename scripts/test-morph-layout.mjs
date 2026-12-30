@@ -146,4 +146,14 @@ check("full width equal gaps: no width pin on page wrapper, no scrollbar-gutter 
   assert.ok(!/scrollbar-gutter:\s*stable/.test(styles), "scrollbar-gutter reserve steals right-edge width (unequal gaps)");
 });
 
+check("closed panels unmount: HeightMorph signals safeToRemove on close token", () => {
+  // 2026-12-30 audit: height collapsed to 0 but presence removal
+  // never arrived — search/confirm/paste ghosts stayed focusable
+  // at +4000ms and mode="wait" swaps never mounted the next panel.
+  assert.match(primitives, /const \[isPresent, safeToRemove\] = usePresence\(\);/,
+    "HeightMorph must take safeToRemove from usePresence");
+  assert.match(primitives, /if \(isPresent\) return;\s*const t = setTimeout\(safeToRemove, reduced \? 0 : shadeTokens\.Time\.Subtle\[2\]\);/,
+    "removal must land on the Subtle[2] close token, instant when reduced");
+});
+
 console.log(`morph-layout: ${n} checks passed`);
