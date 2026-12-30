@@ -202,8 +202,6 @@ function resolveSoundName(name: string): SoundName {
 }
 
 let audioCtx: AudioContext | null = null;
-let cachedNoiseBuffer: AudioBuffer | null = null;
-
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   if (!audioCtx) {
@@ -215,17 +213,6 @@ function getAudioContext(): AudioContext | null {
   return audioCtx;
 }
 
-function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
-  if (cachedNoiseBuffer) return cachedNoiseBuffer;
-  const bufferSize = ctx.sampleRate * 2; // 2 seconds
-  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < bufferSize; i++) {
-    data[i] = Math.random() * 2 - 1;
-  }
-  cachedNoiseBuffer = buffer;
-  return buffer;
-}
 
 const soundCache: Record<string, AudioBuffer> = {};
 
@@ -356,9 +343,6 @@ if (typeof window !== 'undefined') {
   }
 }
 
-export function isSoundEnabled(): boolean {
-  return soundEnabled;
-}
 
 export function setSoundEnabled(enabled: boolean) {
   soundEnabled = enabled;

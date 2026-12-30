@@ -16,8 +16,8 @@
 // duplicates nor loses completed work, and each tick has a soft
 // deadline — leftover due work wakes the alarm again soon.
 import {
-  listDueProfiles, writeProfile, writeProfileRetry, decryptSecret, json, nextDueAt,
-  type CloudProfile, type CloudSchedule, type CloudServer,
+  listDueProfiles, writeProfile, writeProfileRetry, json, nextDueAt,
+  type CloudProfile, type CloudSchedule,
 } from "../_cloud.js";
 import { routeAndExecuteServer } from "../_dispatch.js";
 import { mcpCallServer } from "../_mcp-call.js";
@@ -74,7 +74,6 @@ function advance(s: CloudSchedule, fromMs: number): number | null {
   while (next <= fromMs) next += step;
   return next;
 }
-const RISKY = /\b(send|delete|pay|buy|transfer|post|publish|remove)\b/i;
 const REMINDER = /^remind|^call\b|^take\b|^drink\b/i;
 
 /** One queue entry per schedule+action, capped — no daily duplicates. */

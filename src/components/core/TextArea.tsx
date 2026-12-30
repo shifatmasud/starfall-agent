@@ -73,11 +73,11 @@ const TextArea: React.FC<TextAreaProps> = ({ value, onChange, onFocus, onBlur, s
         onChange(e);
         playTypingSound();
       }}
-      onFocus={(e) => {
+      onFocus={() => {
         playSound('press');
         if (onFocus) onFocus();
       }}
-      onBlur={(e) => {
+      onBlur={() => {
         playSound('release');
         if (onBlur) onBlur();
       }}
@@ -87,6 +87,5 @@ const TextArea: React.FC<TextAreaProps> = ({ value, onChange, onFocus, onBlur, s
   );
 };
 
-let lastTickTime = 0;
 
 export default TextArea;

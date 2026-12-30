@@ -8,7 +8,7 @@ import {
   browserStorages, clearPendingOAuth, loadPendingOAuth, savePendingOAuth,
 } from "./oauth-pending.ts";
 import {
-  clearOAuthRefresh, loadOAuthMeta, oauthExpiryMs,
+  clearOAuthRefresh, oauthExpiryMs,
   refreshOAuthToken as refreshWithVault, saveOAuthRefresh,
 } from "./oauth-refresh.ts";
 
@@ -24,9 +24,6 @@ export const refreshOAuthToken = (serverId: string) =>
 export const clearOAuthTokens = (serverId: string) =>
   clearOAuthRefresh(serverId, vaultDeps);
 
-/** When the current access token expires, if known. */
-export const oauthExpiresAt = async (serverId: string) =>
-  (await loadOAuthMeta(serverId, vaultDeps))?.expiresAt ?? null;
 
 export {
   UPSY_CONNECT_URL, UPSY_ISSUER, UPSY_AUTHORIZATION_ENDPOINT,

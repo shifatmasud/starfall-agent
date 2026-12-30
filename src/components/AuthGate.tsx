@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { motion, MotionConfig } from "framer-motion";
 import { MorphPresence } from "./primitives";
 import { Button } from "./core/Button";
-import { gentleSpring } from "../motion";
 
 type AuthState = { configured?: boolean; user?: unknown; mode?: string; entryUrl?: string } | null;
 

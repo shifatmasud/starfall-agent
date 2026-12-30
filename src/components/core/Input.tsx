@@ -96,6 +96,5 @@ const Input: React.FC<InputProps> = ({ label, variant = 'boxed', value, onChange
   );
 };
 
-let lastTickTime = 0;
 
 export default Input;

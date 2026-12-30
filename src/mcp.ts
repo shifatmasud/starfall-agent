@@ -12,7 +12,7 @@ import {
   TimeoutError, withTimeout,
 } from "./connecting";
 import { buildMcpHeaders, validateCustomHeaders } from "./mcp-headers";
-import { POD_PRESETS, UPSY_MCP_URL, remoteMcpUrlError } from "./connectors";
+import { UPSY_MCP_URL, remoteMcpUrlError } from "./connectors";
 import { outputsFromMcpContent, type OutputPart } from "./output";
 
 type McpRequestOptions = { timeout?: number; maxTotalTimeout?: number };
@@ -97,19 +97,6 @@ export function preloadMcpSdk(): void {
   ]).catch(() => null);
 }
 const toolsCache = new Map<string, { at: number; tools: McpToolInfo[] }>();
-/** Warm a persistent session in background; tools cached 60s. */
-export async function warmMcp(server: McpServerConfig): Promise<McpToolInfo[] | null> {
-  if (!server.url || server.paused) return null;
-  const identity = JSON.stringify([server.url, server.token, server.headers, server.proxyUrl, Boolean(server.serverSide)]);
-  const cached = toolsCache.get(`${server.id}\n${identity}`);
-  if (cached && Date.now() - cached.at < 60_000) return cached.tools;
-  try {
-    const tools = await listMcpTools(server);
-    toolsCache.set(`${server.id}\n${identity}`, { at: Date.now(), tools });
-    void identity;
-    return tools;
-  } catch { return null; }
-}
 
 async function connect(server: McpServerConfig): Promise<McpClient> {
   const identity = JSON.stringify([server.url, server.token, server.headers, server.proxyUrl, Boolean(server.serverSide)]);

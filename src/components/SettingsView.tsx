@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import { ArrowLeft } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { Brain } from "@phosphor-icons/react/dist/csr/Brain";
-import { CaretDown } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretRight } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { Clock } from "@phosphor-icons/react/dist/csr/Clock";
 import { DownloadSimple } from "@phosphor-icons/react/dist/csr/DownloadSimple";
@@ -15,7 +14,6 @@ import { Button } from "./core/Button";
 import { PageSwap, MorphSwap, RowButton, useMorphItemProps } from "./primitives";
 import { McpIcon } from "./McpIcon";
 import { HoverLayerGroup, HoverPillRows } from "./core/HoverPillRows";
-import { shadeTokens } from "../theme";
 import { SETTINGS_GROUPS } from "../route";
 
 export type SettingsDetailId =

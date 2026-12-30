@@ -5,7 +5,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useTheme } from './theme-shim';
 import { AnimatedCheckIcon } from './AnimatedCheckIcon';
-import { useHost, useHostEvents, useHostStyles, useHostRect } from '../../../hooks/useHost';
+import { useHost, useHostEvents, useHostRect } from '../../../hooks/useHost';
 import { Spring } from '../../../designTokens.js';
 
 export interface SuccessLayerProps {
@@ -26,7 +26,6 @@ export interface SuccessLayerProps {
  */
 export default function SuccessLayer({
   isSuccess,
-  position,
   color,
   label = 'Success!',
   size = 'M',

@@ -13,7 +13,7 @@
 // POST ?action=disconnect  -> clears the one grant
 // POST/GET/DELETE (no action) -> MCP proxy with the server token
 import {
-  writeProfile, writeProfileRetry, encryptSecret, decryptSecret, json,
+  writeProfileRetry, encryptSecret, decryptSecret, json,
   rateLimited, clientIp,
 } from "./_cloud.js";
 import { profileFor } from "./_profile.js";

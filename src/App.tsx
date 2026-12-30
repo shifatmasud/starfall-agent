@@ -1,25 +1,20 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "framer-motion";
 import { gentleSpring, appearTransition, departTransition } from "./motion";
-import { ArrowCounterClockwise } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { ArrowLeft } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowUp } from "@phosphor-icons/react/dist/csr/ArrowUp";
-import { ArrowsClockwise } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { Brain } from "@phosphor-icons/react/dist/csr/Brain";
 import { CaretDown } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretRight } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { Check } from "@phosphor-icons/react/dist/csr/Check";
 import { Clock } from "@phosphor-icons/react/dist/csr/Clock";
-import { Copy } from "@phosphor-icons/react/dist/csr/Copy";
 import { DownloadSimple } from "@phosphor-icons/react/dist/csr/DownloadSimple";
-import { Export } from "@phosphor-icons/react/dist/csr/Export";
 import { File as FileIcon } from "@phosphor-icons/react/dist/csr/File";
 import { FileAudio } from "@phosphor-icons/react/dist/csr/FileAudio";
 import { FilePdf } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { FileText } from "@phosphor-icons/react/dist/csr/FileText";
 import { FileVideo } from "@phosphor-icons/react/dist/csr/FileVideo";
 import { Key } from "@phosphor-icons/react/dist/csr/Key";
-import { Link as LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { Microphone } from "@phosphor-icons/react/dist/csr/Microphone";
 import { Pause } from "@phosphor-icons/react/dist/csr/Pause";
@@ -70,7 +65,7 @@ import {
 import { savePendingIntent, takePendingIntent } from "./connect-resume";
 import { argBool, argString, parseAppCommand, scopeFrom, sectionFrom, themeFrom, urlFrom } from "./app-tools";
 import {
-  decide as decideDirect, testGeminiKey, matchToolLocally, type ToolCandidate,
+  decide as decideDirect, testGeminiKey, matchToolLocally,
   SERVER_KEY, serverKeyStatus, saveServerKey, removeServerKey, fetchLiveToken,
   textReply,
 } from "./gemini";
@@ -90,10 +85,10 @@ import { buildCloudToolIndex } from "./tool-index";
 import {
   loadMemory, addMemory, updateMemory, deleteMemory, forgetEverything, replaceMemoryState,
   saveMemorySettings, saveSchedules, visibleRecords, recallMemories, memorySummary,
-  exportMemory, importMemory, extractDurableFact, isForgetRequest,
-  findMemoryTools, hasMemoryTools, memoryToolArgs, parseSyncedMemory,
-  generateSyncCode, saveSyncSecret, loadSyncSecret, removeSyncSecret,
-  syncCloudMemory, deleteCloudMemory, automationIdentity, syncAccountMemory,
+  exportMemory, extractDurableFact, isForgetRequest,
+  findMemoryTools, memoryToolArgs, parseSyncedMemory,
+  loadSyncSecret,
+  syncCloudMemory, automationIdentity, syncAccountMemory,
   deleteAccountData, MEMORY_KINDS, deviceId,
   type MemoryState, type MemoryKind, type ScheduleRecord, type SyncedConnector,
 } from "./memory";
@@ -103,7 +98,7 @@ import {
 } from "./memory-optimizer";
 import {
   parseScheduleWords, makeSchedule, makeEventSchedule, computeNextRun,
-  describeSchedule, inQuietHours, DAY_NAMES,
+  describeSchedule, inQuietHours,
 } from "./schedule";
 import {
   MCP_PRESETS, ALL_SCOPES, listMcpTools, callMcpTool, callMcpToolWithOutputs, disconnectMcp, preloadMcpSdk,
@@ -132,7 +127,6 @@ import {
   type PendingAttachment,
 } from "./attachments";
 import { Button } from "./components/core/Button";
-import Accordion from "./components/core/Accordion";
 import SegmentedTab from "./components/core/SegmentedTab";
 import { AnimatedCopyIcon } from "./components/core/AnimatedCopyIcon";
 import ShadeInput from "./components/core/Input";
@@ -230,8 +224,6 @@ const now = () => new Date().toLocaleTimeString([], { hour: "numeric", minute: "
 const argsKey = (args: Record<string, unknown>) =>
   JSON.stringify(Object.fromEntries(Object.entries(args).filter(([k]) => k !== "_starfall_confirmed").sort()));
 
-const LAYOUT_S = shadeTokens.Time["2x"] / 1000;
-const LAYOUT_TAB_S = shadeTokens.Time.Subtle[2] / 1000;
 
 
 
@@ -331,7 +323,7 @@ export default function App() {
     catch { return "MINIMAL"; }
   });
   const [liveState, setLiveState] = useState<"off" | "connecting" | "live">("off");
-  const [liveAuth, setLiveAuth] = useState("");
+  const [, setLiveAuth] = useState("");
   const [demoListening, setDemoListening] = useState(false);
   const [userText, setUserText] = useState("");
   const [agentText, setAgentText] = useState("");
@@ -375,9 +367,9 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.page === "settings" ? route.section : ""]);
   const [addMemoryOpen, setAddMemoryOpen] = useState(false);
-  const [otherDeviceOpen, setOtherDeviceOpen] = useState(false);
-  const [otherAppsOpen, setOtherAppsOpen] = useState(false);
-  const [automaticOpen, setAutomaticOpen] = useState(false);
+  const [, setOtherDeviceOpen] = useState(false);
+  const [, setOtherAppsOpen] = useState(false);
+  const [, setAutomaticOpen] = useState(false);
   const [themeMode, setThemeMode] = useState<ShadeThemeMode>(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEYS.themeMode);
@@ -405,7 +397,7 @@ export default function App() {
   const [fileStatus, setFileStatus] = useState<{ text: string; isError: boolean } | null>(null);
   const [status, setStatusState] = useState("Ready when you are.");
   const [busy, setBusy] = useState(false);
-  const [usageTokens, setUsageTokens] = useState(0);
+  const [, setUsageTokens] = useState(0);
   const [feed, setFeed] = useState<FeedItem[]>([
     { id: 0, text: "Hi, I am Starfall. Type, or tap the voice button to talk.", source: "starfall", at: now() },
   ]);
@@ -413,7 +405,7 @@ export default function App() {
   const [keyReady, setKeyReady] = useState(false);
   const [keyMask, setKeyMask] = useState("");
   const [keyInput, setKeyInput] = useState("");
-  const [keyMsg, setKeyMsgState] = useState("");
+  const [, setKeyMsgState] = useState("");
   const [keyBusy, setKeyBusy] = useState(false);
   const [chatgpt, setChatgpt] = useState<{ connected: boolean; email?: string | null; modelName?: string | null; models?: { slug: string; name: string }[] } | null>(null);
   const [ai, setAi] = useState<AiSettings>(() => readLocalPrefs().ai);
@@ -423,9 +415,8 @@ export default function App() {
   const [servers, setServers] = useState<McpServerConfig[]>(() => MCP_PRESETS.map((p) => newMcpServer(p)));
   const [nestedCandidates, setNestedCandidates] = useState<DispatchCandidate[]>([]);
   const [pending, setPending] = useState<PendingCall | null>(null);
-  const [cycles, setCycles] = useState(0);
+  const [, setCycles] = useState(0);
   const [memory, setMemory] = useState<MemoryState | null>(null);
-  const [syncCodeInput, setSyncCodeInput] = useState("");
   const [github, setGithub] = useState<{
     configured: boolean;
     user: { login: string; name: string; avatar: string; email?: string } | null;
@@ -436,7 +427,7 @@ export default function App() {
     account?: { provisioned: boolean; settings?: { memoryEnabled: boolean; scheduling24Enabled: boolean } } | null;
   } | null>(null);
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
-  const [connectStarted, setConnectStarted] = useState(() => {
+  const [connectStarted] = useState(() => {
     try { return localStorage.getItem(STORAGE_KEYS.connectVercelStarted) === "1"; }
     catch { return false; }
   });
@@ -610,7 +601,7 @@ export default function App() {
     } catch { /* private mode */ }
   }, [github]);
   const [syncMsg, setSyncMsgState] = useState("");
-  const [syncBusy, setSyncBusy] = useState(false);
+  const [, setSyncBusy] = useState(false);
   const [hasSyncCode, setHasSyncCode] = useState(false);
   const [lastSavedId, setLastSavedId] = useState<string | null>(null);
   const [newMemKind, setNewMemKind] = useState<MemoryKind>("preference");
@@ -621,13 +612,9 @@ export default function App() {
   const [editMemMsg, setEditMemMsg] = useState("");
   const [confirmForgetAll, setConfirmForgetAll] = useState(false);
   const [schedWords, setSchedWords] = useState("");
-  const [eventAction, setEventAction] = useState("");
-  const [eventCondition, setEventCondition] = useState("");
-  const [eventServerId, setEventServerId] = useState("");
-  const [eventTool, setEventTool] = useState("");
   const [pendingSchedRun, setPendingSchedRun] = useState<ScheduleRecord | null>(null);
   const [cloud24Msg, setCloud24MsgState] = useState("");
-  const [cloud24Busy, setCloud24Busy] = useState(false);
+  const [, setCloud24Busy] = useState(false);
   const [oauthReadyIds, setOauthReadyIds] = useState<string[]>([]);
   const [notifPerm, setNotifPerm] = useState<NotificationPermission | "unsupported">(() => readNotifPermission());
   const [notifMsg, setNotifMsgState] = useState("");
@@ -796,7 +783,6 @@ export default function App() {
   useEffect(() => () => {
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
   }, []);
-  const importFileRef = useRef<HTMLInputElement | null>(null);
   const threadEndRef = useRef<HTMLDivElement | null>(null);
   const menuBtnRef = useRef<HTMLButtonElement | null>(null);
   const chatSearchBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -2900,7 +2886,7 @@ export default function App() {
     if (!mem) return;
     setCloud24Busy(true);
     try {
-      const secret = (await loadSyncSecret()) || syncCodeInput.trim();
+      const secret = (await loadSyncSecret()) || "";
       if (!secret && !githubRef.current?.user) {
         if (!opts.silent) setCloud24Msg("Sign in under Account, or create a code in Memory to keep schedules running when closed.");
         return;
@@ -3183,24 +3169,6 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [log, queueCloudSync, upsertSchedule]);
 
-  const doCloudSync = async (codeOverride?: string) => {
-    const code = (codeOverride ?? syncCodeInput).trim() || (await loadSyncSecret()) || "";
-    if (!code) { setSyncMsg("Create a code first, or paste one from another device."); return; }
-    setSyncBusy(true);
-    try {
-      await saveSyncSecret(code);
-      setHasSyncCode(true);
-      const result = await syncCloudMemory(code, { github: Boolean(github?.user) });
-      applyMemory(result.state);
-      setSyncCodeInput("");
-      setSyncMsg(`Synced. Got ${result.pulled} saved item${result.pulled === 1 ? "" : "s"} from your other devices.`);
-      log(result.message, "memory");
-      playUiSound("success");
-    } catch (err) {
-      setSyncMsg(err instanceof Error ? err.message : "Could not sync right now. Everything on this device is safe.");
-      playUiSound("error");
-    } finally { setSyncBusy(false); }
-  };
 
   const exportMemoryFile = () => {
     const state = memoryRef.current;
@@ -3215,16 +3183,6 @@ export default function App() {
     log("Downloaded a copy of your memory file. Keep it somewhere safe.", "memory");
   };
 
-  const importMemoryFile = async (file: File) => {
-    try {
-      const result = await importMemory(await file.text());
-      touchMemory(result.state);
-      setSyncMsg(`Uploaded ${result.added} item${result.added === 1 ? "" : "s"} (${result.skipped} skipped).`);
-      log(`Uploaded copy: ${result.added} added, ${result.skipped} skipped.`, "memory");
-    } catch (err) {
-      setSyncMsg(err instanceof Error ? err.message : "Could not upload that file.");
-    }
-  };
 
   /** Optional sync through the user's own MCP memory server. */
   const syncMcpMemory = async (direction: "pull" | "push", quiet = false) => {

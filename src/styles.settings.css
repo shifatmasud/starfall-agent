@@ -357,12 +357,6 @@
   gap: var(--space-related);
 }
 
-.settings-field-label {
-  font-size: var(--shade-label-l-size);
-  font-weight: var(--shade-label-l-weight);
-  color: var(--shade-base-content-1);
-}
-
 .settings-input-row {
   display: flex;
   align-items: stretch;
@@ -428,7 +422,6 @@
   padding-top: var(--shade-space-s);
 }
 
-
 .settings-status-pill {
   display: inline-flex;
   align-items: center;
@@ -453,31 +446,6 @@
   color: var(--shade-base-content-1);
 }
 
-.settings-notice {
-  padding: var(--shade-space-m);
-  border-radius: var(--shade-radius-l);
-  font-size: var(--shade-body-m-size);
-  line-height: var(--shade-body-m-lh);
-  display: flex;
-  flex-direction: column;
-  gap: var(--shade-space-s);
-  border: none;
-}
-
-.settings-notice p {
-  margin: 0;
-}
-
-.settings-notice.is-success {
-  background: var(--shade-success-surface-1);
-  color: var(--shade-base-content-1);
-}
-
-.settings-notice.is-error {
-  background: var(--shade-error-surface-1);
-  color: var(--shade-error-content-1);
-}
-
 .settings-chevron {
   transition: transform var(--shade-time-2x) var(--ease-in-back); /* easeInBack departure */
   flex: none;
@@ -486,13 +454,6 @@
 .settings-chevron.is-open {
   transform: rotate(180deg);
   transition: transform var(--shade-time-3x) var(--ease-out-back); /* easeOutBack appear */
-}
-
-.settings-radio {
-  width: var(--shade-label-l-lh);
-  height: var(--shade-label-l-lh);
-  accent-color: var(--shade-base-content-1);
-  flex: none;
 }
 
 .settings-link {
@@ -571,8 +532,6 @@
 .ai-setting > span { font-size: var(--shade-label-l-size); line-height: var(--shade-label-l-lh); font-weight: var(--shade-label-l-weight); color: var(--shade-base-content-2); }
 .ai-setting .shade-select, .ai-setting > div { min-width: 0; }
 .ai-setting-segmented { grid-template-columns: minmax(0, 1fr); gap: var(--shade-space-xs); }
-
-
 
 /* MCP server guide: copyable link + config, Surface 2 + Radius L tokens. */
 .mcp-guide-url { flex: 1 1 auto !important; min-width: 0; white-space: normal; overflow-wrap: anywhere; word-break: break-all; font-size: var(--shade-body-m-size); color: var(--shade-base-content-1); }

@@ -176,7 +176,7 @@ export function scoreRoutedTool(
   suggestedTool?: string,
   ctx: IntentContext = intentContext(intent),
 ): number {
-  const { lower, intentWords, intentStems, expanded } = ctx;
+  const { lower, intentStems, expanded } = ctx;
   const meta = toolMeta(tool); const { toolStems, serverStems, descStems, desc } = meta;
 
   let score = 0;

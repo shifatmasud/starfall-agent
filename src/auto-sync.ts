@@ -67,8 +67,6 @@ export function failSyncJob(kind: SyncJobKind, now = Date.now()): number {
   return job.nextRetryAt;
 }
 
-export const dueSyncJobs = (now = Date.now()): SyncJob[] =>
-  loadSyncQueue().filter((j) => j.nextRetryAt <= now);
 
 export const nextSyncRetryAt = (): number | null => {
   const queue = loadSyncQueue();

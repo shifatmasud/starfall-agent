@@ -235,7 +235,6 @@ export function remoteMcpUrlError(raw: string): string | null {
   }
   return null;
 }
-export const isRemoteMcpUrl = (raw: string) => remoteMcpUrlError(raw) === null;
 
 /** Prefilled hosted preset (InstaBox) needs the person's API key first:
  * auto-reconnect without it would falsely read "Can't reach". */

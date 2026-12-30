@@ -103,10 +103,6 @@ export const THREAD_MESSAGE_LIMIT = 20;
 const KIND_ORDER = [
   "correction", "profile", "preference", "routine", "person", "place", "episode",
 ];
-const KIND_WEIGHT: Record<string, number> = {
-  correction: 3, profile: 2.4, preference: 2, routine: 1.2,
-  person: 1.1, place: 1, episode: 0.6,
-};
 // Same secret shapes refused at the memory/thread door (src/memory.ts,
 // src/thread.ts), re-checked here so no lane can leak one to a model.
 const PRIVATE_URL_RE = /https?:\/\/[^\s]*(\.internal|\.local|localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)[^\s]*/i;
