@@ -664,6 +664,24 @@ check("mcp key-once panel can be copied and dismissed", () => {
   assert.match(app, /setMcpKeyOnce\(""\);\s*\n\s*setCopiedMcpKey\(false\);/,
     "dismiss clears the secret and copied state");
 });
+check("schedule row buttons name their schedule", () => {
+  // Every schedule row shared identical button names (measured
+  // headless 2026-12-30): Pause read as "PauseResumePause" and
+  // Always-on as "Always-onThis deviceAlways-on" from the
+  // LabelSlot candidates, and Snooze/Trusted/Run now named no
+  // schedule at all — only Delete did. Each row button now
+  // carries an aria-label naming its schedule, mirroring Delete.
+  assert.match(app, /aria-label=\{`\$\{schedule\.enabled \? "Pause" : "Resume"\} schedule: \$\{schedule\.title\}`\}/,
+    "pause/resume buttons name their schedule");
+  assert.match(app, /aria-label=\{`Snooze 30m schedule: \$\{schedule\.title\}`\}/,
+    "snooze buttons name their schedule");
+  assert.match(app, /aria-label=\{`Trusted schedule: \$\{schedule\.title\}`\}/,
+    "trusted toggles name their schedule");
+  assert.match(app, /aria-label=\{`\$\{schedule\.cloud !== false \? "Always-on" : "This device"\} schedule: \$\{schedule\.title\}`\}/,
+    "always-on toggles name their schedule");
+  assert.match(app, /aria-label=\{`Run now schedule: \$\{schedule\.title\}`\}/,
+    "run now buttons name their schedule");
+});
 check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
   // Correction 2026-12-25: sidebar account click (clean swap, rail
   // active-bg morph, drawer slide) feels better than blur fade.

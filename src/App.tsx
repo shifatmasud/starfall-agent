@@ -6153,6 +6153,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                           type="button"
                                           variant="secondary"
                                           size="M"
+                                          aria-label={`${schedule.enabled ? "Pause" : "Resume"} schedule: ${schedule.title}`}
                                           onClick={() => void upsertSchedule({
                                             ...schedule, enabled: !schedule.enabled, updatedAt: Date.now(),
                                             nextRunAt: !schedule.enabled ? computeNextRun({ ...schedule, enabled: true }) : schedule.nextRunAt,
@@ -6169,6 +6170,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                           type="button"
                                           variant="secondary"
                                           size="M"
+                                          aria-label={`Snooze 30m schedule: ${schedule.title}`}
                                           onClick={() => void upsertSchedule({
                                             ...schedule, nextRunAt: Date.now() + 30 * 60_000, updatedAt: Date.now(),
                                           })}
@@ -6180,6 +6182,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                           variant={schedule.trusted ? "secondary" : "tertiary"}
                                           size="M"
                                           aria-pressed={schedule.trusted}
+                                          aria-label={`Trusted schedule: ${schedule.title}`}
                                           onClick={() => void upsertSchedule({ ...schedule, trusted: !schedule.trusted, updatedAt: Date.now() })}
                                         >
                                           Trusted
@@ -6189,6 +6192,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                           variant={schedule.cloud !== false ? "secondary" : "tertiary"}
                                           size="M"
                                           aria-pressed={schedule.cloud !== false}
+                                          aria-label={`${schedule.cloud !== false ? "Always-on" : "This device"} schedule: ${schedule.title}`}
                                           onClick={() => void upsertSchedule({ ...schedule, cloud: schedule.cloud === false, updatedAt: Date.now() })}
                                         >
                                           <LabelSlot active={schedule.cloud !== false ? "Always-on" : "This device"} candidates={["Always-on", "This device"]} />
@@ -6198,6 +6202,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                           variant="secondary"
                                           size="M"
                                           data-schedule-run={schedule.id}
+                                          aria-label={`Run now schedule: ${schedule.title}`}
                                           onClick={() => void runScheduleRef.current(schedule)}
                                         >
                                           <Play size={16} weight="regular" aria-hidden="true" />
