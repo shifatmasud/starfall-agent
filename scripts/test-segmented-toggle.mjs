@@ -27,6 +27,11 @@ ok(seg.includes("getBorder1px"), "SegmentedTab must use getBorder1px");
 ok(!/border:\s*`1px solid/.test(seg), "SegmentedTab plain CSS border remains");
 ok(seg.includes("aria-pressed"), "SegmentedTab aria-pressed missing");
 ok(seg.includes("theme.space['Space.5XL']"), "SegmentedTab 48px Space.5XL missing");
+// Tab labels never wrap mid-word (2026-12-30: 4-tab group at 360px,
+// Space.L inline padding wrapped "Balanced"/"Deepest" to 2 lines).
+ok(seg.includes("whiteSpace: 'nowrap'"), "SegmentedTab label nowrap missing");
+ok(!seg.includes("overflowWrap: 'anywhere'"), "SegmentedTab mid-word wrap remains");
+ok(seg.includes("padding: `${theme.space['Space.S']} ${theme.space['Space.S']}`"), "SegmentedTab Space.S padding missing");
 
 // Exact upstream Toggle markers, monochrome only.
 for (const s of ["useMotionValue(isOn ? 16 : 0)", "Spring.Toggle",

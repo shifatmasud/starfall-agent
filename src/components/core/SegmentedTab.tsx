@@ -87,7 +87,10 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
               gap: theme.space['Space.S'],
               minHeight: theme.space['Space.5XL'],
               minWidth: theme.space['Space.5XL'],
-              padding: `${theme.space['Space.S']} ${theme.space['Space.L']}`,
+              // Inline Space.S (not L): a 4-tab group at 360px gives each
+              // tab 76px; Space.L padding left 44px and "Balanced"/
+              // "Deepest" wrapped mid-word (measured 2026-12-30).
+              padding: `${theme.space['Space.S']} ${theme.space['Space.S']}`,
               backgroundColor: 'transparent',
               border: 'none',
               color: isActive ? theme.Color.Base.Content[1] : theme.Color.Base.Content[2],
@@ -98,7 +101,7 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
               transition: `color ${theme.time['Time.2x']} ease`,
               outline: 'none',
               textAlign: 'center',
-              overflowWrap: 'anywhere',
+              whiteSpace: 'nowrap',
             }}
           >
             {isActive && (
