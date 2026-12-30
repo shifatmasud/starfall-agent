@@ -30,7 +30,9 @@ assert.match(app, /textReply/);
 const live = readFileSync(new URL("../src/live.ts", import.meta.url), "utf8");
 const gemini = readFileSync(new URL("../src/gemini.ts", import.meta.url), "utf8");
 assert.match(app, /setLiveState\("connecting"\);[\s\S]{0,600}liveTokenPrewarmRef\.current!\.take\(\)/);
-assert.match(app, /onPointerDown=\{\(\) => \{ if \(!typed\.trim\(\) && liveState === "off"\) void liveTokenPrewarmRef\.current\?\.warm\(\); \}\}/);
+// Prewarm only when the primary button is Talk: typed text or an
+// attachment makes it Send (hasSendable), so no voice warm-up then.
+assert.match(app, /onPointerDown=\{\(\) => \{ if \(!hasSendable && liveState === "off"\) void liveTokenPrewarmRef\.current\?\.warm\(\); \}\}/);
 assert.match(gemini, /fetchWithTimeout\("\/api\/gemini\?action=live-token"/);
 assert.match(live, /v1beta\.GenerativeService\.BidiGenerateContentConstrained/);
 assert.doesNotMatch(live, /v1alpha\.GenerativeService\.BidiGenerateContentConstrained/);
