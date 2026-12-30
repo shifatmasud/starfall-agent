@@ -163,7 +163,7 @@ import { parseRoute, routeHash, routesEqual, type Route, type SettingsSection } 
 import { mapPool } from "./pool";
 import { validateCustomHeaders } from "./mcp-headers";
 import { needsServerAuth, plainRouteLabel, plainScopeLabel, plainServerStatus } from "./labels";
-import { AccordionBody, LabelSlot, MoreDisclosure, MorphPageSwap, MorphPresence, MorphSwap, RowButton, SwitchRow, useMorphItemProps } from "./components/primitives";
+import { AccordionBody, LabelSlot, MoreDisclosure, PageSwap, MorphPresence, MorphSwap, RowButton, SwitchRow, useMorphItemProps } from "./components/primitives";
 import { isReducedMotion } from "./route-motion";
 import { STORAGE_KEYS } from "./storage-keys";
 import { stampLocalPrefs, readLocalPrefs, type CloudPrefs } from "./cloud-prefs";
@@ -394,6 +394,12 @@ export default function App() {
   // Native layout-morph item props for every list (add/remove/reorder).
   const morph = useMorphItemProps();
   const [panelOpen, setPanelOpen] = useState(false);
+  // Page change = instant jump cut, no ease/spring (Shifat 2026-12-30
+  // 22:33): while true, MotionConfig duration 0 + shell CSS transition
+  // none, so drawer/scrim/pill/layout glides cannot ride the page swap.
+  // Cleared after the swap frame; in-page component motion unaffected.
+  const [pageJump, setPageJump] = useState(false);
+  const pageJumpTimer = useRef<number | undefined>(undefined);
   const [typed, setTyped] = useState(() => parseInstantLink(window.location.search, window.location.hash).text);
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
   const [fileStatus, setFileStatus] = useState<{ text: string; isError: boolean } | null>(null);
@@ -3654,9 +3660,13 @@ export default function App() {
       playUiSound("navigate");
     }
 
-    // Exact sidebar-account transition everywhere (Shifat correction
-    // 2026-12-25): clean page swap, rail active-bg morphs to the new
-    // item, mobile drawer slides/dims via CSS. No blur fade.
+    // No page transition (Shifat 2026-12-30 22:33): instant jump cut.
+    // Rail pill, mobile drawer/scrim and layout glides snap with the
+    // page — no ease, no spring. Drawer motion stays when the drawer
+    // itself is opened/closed without navigating.
+    setPageJump(true);
+    window.clearTimeout(pageJumpTimer.current);
+    pageJumpTimer.current = window.setTimeout(() => setPageJump(false), 80);
     setPanelOpen(false);
     setRoute(next);
     setRailSection(next.page === "settings" ? next.section : null);
@@ -4718,9 +4728,9 @@ export default function App() {
 
 
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion="user" transition={pageJump ? { duration: 0 } : undefined}>
     <LayoutGroup id="starfall">
-    <div className="shell">
+    <div className={`shell${pageJump ? " is-page-jump" : ""}`}>
       {/* Skip link: first Tab stop jumps past the rail to the page.
           Hash routing owns location.hash, so focus moves by hand. */}
       <a
@@ -4863,7 +4873,7 @@ export default function App() {
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "connectors" }); }}
           >
             {(railSection === "connectors" || railSection === "upsy") && (
-              <motion.span layout="position" layoutId="rail-active-bg" className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
+              <motion.span layout="position" layoutId="rail-active-bg" transition={{ duration: 0 }} className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
             )}
             <motion.span layout="position" className="rail-icon-box">
               <MorphIcon
@@ -4883,7 +4893,7 @@ export default function App() {
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "mcp" }); }}
           >
             {railSection === "mcp" && (
-              <motion.span layout="position" layoutId="rail-active-bg" className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
+              <motion.span layout="position" layoutId="rail-active-bg" transition={{ duration: 0 }} className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
             )}
             <motion.span layout="position" className="rail-icon-box">
               <MorphIcon
@@ -4903,7 +4913,7 @@ export default function App() {
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "memory" }); }}
           >
             {railSection === "memory" && (
-              <motion.span layout="position" layoutId="rail-active-bg" className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
+              <motion.span layout="position" layoutId="rail-active-bg" transition={{ duration: 0 }} className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
             )}
             <motion.span layout="position" className="rail-icon-box">
               <MorphIcon
@@ -4923,7 +4933,7 @@ export default function App() {
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "schedules" }); }}
           >
             {railSection === "schedules" && (
-              <motion.span layout="position" layoutId="rail-active-bg" className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
+              <motion.span layout="position" layoutId="rail-active-bg" transition={{ duration: 0 }} className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
             )}
             <motion.span layout="position" className="rail-icon-box">
               <MorphIcon
@@ -4943,7 +4953,7 @@ export default function App() {
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "key" }); }}
           >
             {railSection === "key" && (
-              <motion.span layout="position" layoutId="rail-active-bg" className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
+              <motion.span layout="position" layoutId="rail-active-bg" transition={{ duration: 0 }} className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
             )}
             <motion.span layout="position" className="rail-icon-box">
               <MorphIcon
@@ -4965,7 +4975,7 @@ export default function App() {
               onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "install" }); }}
             >
               {railSection === "install" && (
-                <motion.span layout="position" layoutId="rail-active-bg" className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
+                <motion.span layout="position" layoutId="rail-active-bg" transition={{ duration: 0 }} className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
               )}
               <motion.span layout="position" className="rail-icon-box">
                 <MorphIcon
@@ -4989,7 +4999,7 @@ export default function App() {
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "account" }); }}
           >
             {railSection === "account" && (
-              <motion.span layout="position" layoutId="rail-active-bg" className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
+              <motion.span layout="position" layoutId="rail-active-bg" transition={{ duration: 0 }} className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
             )}
             {github?.user ? (
               <span key="user" style={{ display: "contents" }}>
@@ -5048,11 +5058,11 @@ export default function App() {
         >
           {/* One page at a time, instant jump cut: no page-transition
               layout morph on shells (Shifat 2026-12-30). */}
-          <MorphPageSwap fill activeKey={isSettings ? "settings" : "main"}>
+          <PageSwap fill activeKey={isSettings ? "settings" : "main"}>
           {!isSettings ? (
           <div key="main" className={`stage-canvas ${hasThread ? "has-thread" : "is-empty"}`}>
             <section className={`thread-area ${hasThread ? "has-thread" : "is-empty"}`} aria-label="Conversation">
-              <MorphPageSwap activeKey={hasThread ? "thread" : "greeting"}>
+              <PageSwap activeKey={hasThread ? "thread" : "greeting"}>
               {!hasThread ? (
                 <HomeGreeting key="greeting" user={{ name: preferredName.trim() || github?.user?.name || cachedGreeting?.firstName, login: github?.user?.login }} />
               ) : (
@@ -5127,7 +5137,7 @@ export default function App() {
                   </AnimatePresence>
                 </div>
               )}
-              </MorphPageSwap>
+              </PageSwap>
 
               <MorphPresence open={Boolean(pending)} className="confirm-bar" role="alert" collapseGap={shadeTokens.Space.L}>
                 {pending && (<>
@@ -6846,7 +6856,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
           </Suspense>
           </div>
           )}
-          </MorphPageSwap>
+          </PageSwap>
         </main>
       </div>
       <ToastStack

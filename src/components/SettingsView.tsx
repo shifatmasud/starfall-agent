@@ -12,8 +12,7 @@ import { Link as LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { Plug } from "@phosphor-icons/react/dist/csr/Plug";
 import { UserCircle } from "@phosphor-icons/react/dist/csr/UserCircle";
 import { Button } from "./core/Button";
-import { SwapText } from "./core/SwapText";
-import { MorphPageSwap, MorphSwap, RowButton, useMorphItemProps } from "./primitives";
+import { PageSwap, MorphSwap, RowButton, useMorphItemProps } from "./primitives";
 import { McpIcon } from "./McpIcon";
 import { HoverLayerGroup, HoverPillRows } from "./core/HoverPillRows";
 import { shadeTokens } from "../theme";
@@ -251,17 +250,17 @@ export function SettingsView({
           {detail === null ? (
             <>
               <GearSix className="settings-title-icon" size={22} weight="bold" aria-hidden="true" />
-              <SwapText text="Settings" />
+              <span>Settings</span>
             </>
           ) : (
             <>
-              {/* Page instant, no morphs (Shifat 2026-12-30): icon
-                  swaps instantly, title text masked-slides via
-                  SwapText. No shared-element page morph. */}
+              {/* Page instant, no transition (Shifat 2026-12-30
+                  22:33): icon and title swap instantly, no slide,
+                  no ease/spring, no shared-element page morph. */}
               <span className="settings-title-icon" style={{ display: "inline-flex" }}>
                 {DETAIL_ICONS[detail]}
               </span>
-              <SwapText text={DETAIL_TITLES[detail]} />
+              <span>{DETAIL_TITLES[detail]}</span>
             </>
           )}
         </h2>
@@ -269,7 +268,7 @@ export function SettingsView({
 
       {/* One settings page at a time (list <-> detail): instant
           jump cut, no page transition morph (Shifat 2026-12-30). */}
-      <MorphPageSwap fill activeKey={detail ?? "list"}>
+      <PageSwap fill activeKey={detail ?? "list"}>
       {detail === null ? (
         <HoverLayerGroup className="settings-groups">
           <motion.section layout="position" className="settings-group" aria-labelledby="sg-connections">
@@ -506,7 +505,7 @@ export function SettingsView({
       ) : (
         <div key={detail} className="settings-detail-stack">{renderSectionContent(detail)}</div>
       )}
-      </MorphPageSwap>
+      </PageSwap>
     </div>
     </LayoutGroup>
   );

@@ -203,6 +203,16 @@ button[data-success] svg { flex: none; display: block; }
    scaleX(1) likewise only covers past the right edge, invisible.
    Visibility flips after the close morph finishes so the dim never cuts
    out mid-motion. */
+/* No page transition (Shifat 2026-12-30 22:33 "Rm transitions from
+   page. No ease or spring"): during the page-swap frame every CSS
+   transition is off, so drawer/scrim/composer cannot ease along with
+   the page change. In-page component transitions return next frame. */
+.shell.is-page-jump *,
+.shell.is-page-jump *::before,
+.shell.is-page-jump *::after {
+  transition: none !important;
+}
+
 .panel-scrim {
   position: fixed;
   inset: 0 auto 0 0;

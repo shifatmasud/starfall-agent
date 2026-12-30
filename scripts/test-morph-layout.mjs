@@ -89,15 +89,15 @@ check("page switches instant jump cut, no page morphs (Shifat 2026-12-30)", () =
   assert.match(app, /<HomeGreeting key="greeting"/, "greeting swap morph missing");
   // Page-swap double-page fix (2026-12-29): exactly one page mounted.
   // popLayout/sync keep both pages fully opaque passing through each
-  // other under zero fade; MorphPageSwap is mode="wait" sequential.
-  assert.match(primitives, /export function MorphPageSwap/, "MorphPageSwap primitive missing");
-  assert.match(app, /<MorphPageSwap fill activeKey=\{isSettings \? "settings" : "main"\}>/, "main<->settings must use MorphPageSwap");
-  assert.match(app, /<MorphPageSwap activeKey=\{hasThread \? "thread" : "greeting"\}>/, "greeting<->thread must use MorphPageSwap");
-  assert.match(settingsView, /<MorphPageSwap fill activeKey=\{detail \?\? "list"\}>/, "settings list<->detail must use MorphPageSwap");
+  // other under zero fade; PageSwap is a plain instant jump cut.
+  assert.match(primitives, /export function PageSwap/, "PageSwap primitive missing");
+  assert.match(app, /<PageSwap fill activeKey=\{isSettings \? "settings" : "main"\}>/, "main<->settings must use PageSwap");
+  assert.match(app, /<PageSwap activeKey=\{hasThread \? "thread" : "greeting"\}>/, "greeting<->thread must use PageSwap");
+  assert.match(settingsView, /<PageSwap fill activeKey=\{detail \?\? "list"\}>/, "settings list<->detail must use PageSwap");
   assert.ok(!/mode="popLayout">\s*\{!isSettings/.test(app), "page swap must not popLayout (double opaque pages)");
   assert.ok(!/mode="sync"/.test(app + settingsView + primitives), "page swap must not sync (double opaque pages)");
   assert.doesNotMatch(settingsView, /settings-icon-|settings-label-/, "no shared-element page morph into header");
-  assert.match(settingsView, /<SwapText text=\{DETAIL_TITLES\[detail\]\} \/>/, "settings title masked slide swap");
+  assert.ok(!settingsView.includes("SwapText"), "settings page title must swap instantly, no slide transition");
 });
 
 check("settings lists/panels/swaps morph at every section", () => {
@@ -144,8 +144,8 @@ check("panel scrim: constant-opacity scaleX morph, never opacity fade", () => {
 });
 
 check("full width equal gaps: no width pin on page wrapper, no scrollbar-gutter reserve", () => {
-  const swap = primitives.slice(primitives.indexOf("export function MorphPageSwap"));
-  assert.ok(!/width:\s*"100%"/.test(swap), "MorphPageSwap width:100% breaks settings bleed compensation (right gap)");
+  const swap = primitives.slice(primitives.indexOf("export function PageSwap"));
+  assert.ok(!/width:\s*"100%"/.test(swap), "PageSwap width:100% breaks settings bleed compensation (right gap)");
   assert.ok(!/scrollbar-gutter:\s*stable/.test(styles), "scrollbar-gutter reserve steals right-edge width (unequal gaps)");
 });
 
@@ -190,6 +190,30 @@ check("size layout ONLY at Accordion, inputs, size-matters (Shifat 2026-12-30)",
     assert.equal(hits.length, 0,
       `${file} has plain/size layout (scale distortion) — use layout="position" or allowlist with a named size reason`);
   }
+});
+
+check("NO page transition: no ease/spring on page swap (Shifat 2026-12-30 22:33)", () => {
+  // PageSwap is plain: no motion/AnimatePresence/transition/spring/ease.
+  const swap = primitives.slice(primitives.indexOf("export function PageSwap"), primitives.indexOf("// Nested connector disclosure"));
+  assert.ok(!/motion\.|AnimatePresence|transition|spring|ease|initial=|animate=|exit=/.test(swap),
+    "PageSwap must be a plain instant jump cut, no ease/spring");
+  assert.ok(!(app + settingsView + primitives).includes("MorphPageSwap"), "MorphPageSwap name must not return");
+  // Rail active pill snaps to the new page row, never spring-glides.
+  const pills = app.match(/layoutId="rail-active-bg"[^>]*>/g) ?? [];
+  assert.ok(pills.length >= 5 && pills.every((t) => t.includes("transition={{ duration: 0 }}")),
+    "rail-active-bg must transition duration 0 (no spring on page change)");
+  // During the swap frame: MotionConfig duration 0 + CSS transition none,
+  // so drawer/scrim/layout glides cannot ride the page change. In-page
+  // component motion (StateLayer/accordion/input) is untouched after.
+  assert.match(app, /<MotionConfig reducedMotion="user" transition=\{pageJump \? \{ duration: 0 \} : undefined\}>/,
+    "pageJump must zero Framer transitions for the swap frame");
+  assert.match(app, /is-page-jump/, "shell must carry is-page-jump during page swap");
+  assert.match(styles, /\.shell\.is-page-jump \*[\s\S]*?transition: none !important;/,
+    "is-page-jump must kill CSS transitions during page swap");
+  assert.doesNotMatch(styles, /::view-transition/, "no view-transition page animation");
+  // Greeting page carries no enter/exit page morph props.
+  const greeting = read("src/components/HomeGreeting.tsx");
+  assert.ok(!/exit=|animate=/.test(greeting), "HomeGreeting must not page-morph enter/exit");
 });
 
 console.log(`morph-layout: ${n} checks passed`);

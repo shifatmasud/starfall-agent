@@ -221,12 +221,14 @@ export function MorphSwap({ activeKey, className, collapseGap, fill, children }:
 
 /**
  * Whole page/view swap (main <-> settings, greeting <-> thread,
- * settings list <-> detail): instant jump cut, no page transition
- * morph (Shifat 2026-12-30). Exactly one page mounted; the new page
- * replaces the old in the same frame — no scale, no slide, no fade,
- * no wait. `fill` pages keep the stage size (flex:1).
+ * settings list <-> detail): NO page transition at all (Shifat
+ * 2026-12-30 22:33 "Rm transitions from page. No ease or spring").
+ * Plain element only — no motion, no AnimatePresence, no ease, no
+ * spring, no scale/slide/fade/wait. Exactly one page mounted; the
+ * new page replaces the old in the same frame. `fill` pages keep
+ * the stage size (flex:1). Component morphs inside the page stay.
  */
-export function MorphPageSwap({ activeKey, fill, children }: {
+export function PageSwap({ activeKey, fill, children }: {
   activeKey: string;
   fill?: boolean;
   children: ReactNode;
@@ -235,7 +237,7 @@ export function MorphPageSwap({ activeKey, fill, children }: {
   return (
     <div
       key={activeKey}
-      data-morph-page={activeKey}
+      data-page={activeKey}
       /* No width:100% (Shifat 2026-12-30 right-gap RCA): inside
          .settings-page the bleed-compensation rule gives this wrapper
          negative inline margins + equal padding; width:100% pinned it
