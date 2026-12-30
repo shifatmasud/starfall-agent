@@ -4788,7 +4788,13 @@ export default function App() {
               <AnimatePresence initial={false} mode="popLayout">
                 {chatSearch && (
                   <motion.span key="clear" {...morph} style={{ display: "inline-flex", flex: "none" }}>
-                    <RowButton type="button" className="rail-search-clear" aria-label="Clear search" onClick={() => setChatSearch("")}>×</RowButton>
+                    <RowButton type="button" className="rail-search-clear" aria-label="Clear search" onClick={() => {
+                      // Clearing removes this button itself; hand focus
+                      // back to the search field first (same return as
+                      // mcp-key Done) so keyboard place is not lost.
+                      document.querySelector<HTMLInputElement>('input[aria-label="Search chats"]')?.focus({ preventScroll: true });
+                      setChatSearch("");
+                    }}>×</RowButton>
                   </motion.span>
                 )}
               </AnimatePresence>

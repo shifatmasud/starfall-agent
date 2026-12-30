@@ -752,6 +752,14 @@ check("attachment chips return focus on remove", () => {
   assert.match(app, /\[data-attachment-add\]/,
     "empty strip falls back to Add files");
 });
+check("chat search clear returns focus to the search field", () => {
+  // Clearing removed the focused Clear button itself and focus
+  // dropped to <body> (measured headless 2026-12-30); typing after
+  // clear went nowhere. Focus returns to the search input before
+  // the query clears, mirroring mcp-key Done.
+  assert.match(app, /input\[aria-label="Search chats"\]'\)\?\.focus\(\{ preventScroll: true \}\);\s*\n\s*setChatSearch\(""\);/,
+    "clear hands focus to search field before clearing");
+});
 check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
   // Correction 2026-12-25: sidebar account click (clean swap, rail
   // active-bg morph, drawer slide) feels better than blur fade.
