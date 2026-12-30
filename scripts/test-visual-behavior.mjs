@@ -1057,7 +1057,7 @@ check("disclosure body bottom inset matches Space M", () => {
 check("forget everything hidden when memory empty", () => {
   const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
   assert.match(app,
-    /<MorphPresence open=\{visibleRecords\(memory\.records\)\.length > 0\}[^>]*>\s*<motion\.div layout className="settings-danger-row">/s,
+    /<MorphPresence open=\{visibleRecords\(memory\.records\)\.length > 0\}[^>]*>\s*<motion\.div layout="position" className="settings-danger-row">/s,
     "danger row must exist only when a visible record exists");
 });
 
@@ -1110,7 +1110,7 @@ check("rail empty line keeps Space S above it", () => {
 // connected; Continue is the one visible next step.
 check("ChatGPT plan controls hidden until connected", () => {
   assert.match(app,
-    /<MorphPresence open=\{Boolean\(chatgpt\?\.connected\)\} collapseGap=\{shadeTokens\.Space\.S\}>\s*<motion\.div layout className="ai-settings">/s,
+    /<MorphPresence open=\{Boolean\(chatgpt\?\.connected\)\} collapseGap=\{shadeTokens\.Space\.S\}>\s*<motion\.div layout="position" className="ai-settings">/s,
     "ChatGPT ai-settings must render only when connected");
 });
 

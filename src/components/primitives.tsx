@@ -3,12 +3,16 @@
  * 2026-12-21); markup, classes and motion identical.
  * AccordionBody: height only, fully opaque (blur/fade = page transition only).
  *
- * Layout morph (Shifat 2026-12-29): ALL layout size/position changes
- * morph, no jumpcuts, via native Framer Motion propagation only —
- * `layout` on parents/siblings/items, AnimatePresence for
- * mount/unmount, layoutId for shared elements, LayoutGroup for nested
- * groups. Children morph with parents and ancestors morph when a
- * child changes. Zero fade/opacity everywhere below: conditional
+ * Layout morph (Shifat 2026-12-29, corrected 2026-12-30): layout
+ * changes morph, no jumpcuts, via native Framer Motion propagation
+ * only — layout="position" on parents/siblings/items by default
+ * (plain size layout scale-distorts text/icons: composer measured
+ * scaleY 1.256 while typing), AnimatePresence for mount/unmount,
+ * layoutId for shared elements, LayoutGroup for nested groups.
+ * Size layout ONLY at Accordion, inputs, and where size genuinely
+ * matters (allowlist in scripts/test-morph-layout.mjs). Children
+ * morph with parents and ancestors morph when a child changes.
+ * Zero fade/opacity everywhere below: conditional
  * panels morph height in flow (ancestors/siblings follow every
  * frame), list items enter/exit with scale + Space-token offset
  * while layout siblings glide to their new positions.
@@ -43,14 +47,14 @@ import { isReducedMotion } from "../route-motion";
  * List-item morph props (add/remove/reorder/filter): spread onto a
  * motion.* item inside <AnimatePresence initial={false} mode="popLayout">.
  * The item itself settles with scale + a Space.S offset (zero fade);
- * exiting items pop out of flow so `layout` siblings/ancestors glide
+ * exiting items pop out of flow so layout="position" siblings glide
  * to the new layout instead of jumping, and reorders morph position.
  * Parent must be positioned (HoverPillRows/ul stacks already are).
  */
 export function useMorphItemProps() {
   const reduced = useReducedMotion();
   return {
-    layout: !reduced,
+    layout: reduced ? false : "position",
     initial: reduced ? false : { scale: 0.98, y: shadeTokens.Space.S },
     animate: { scale: 1, y: 0, transition: appearTransition },
     exit: reduced
@@ -63,9 +67,11 @@ export function useMorphItemProps() {
  * Height-morph clip: content fully opaque and static while the clip
  * grows/shrinks in flow, so ancestors and siblings morph with it
  * every frame (never scale = zero text distortion). The outer
- * motion.div carries `layout` so instant inner changes while settled
- * (a nested panel appearing, text wrapping taller) still morph the
- * ancestor chain instead of jumping. `collapseGap` (a Shade Space
+ * motion.div carries plain size `layout` (Accordion exception,
+ * Shifat 2026-12-30: size only at Accordion/inputs/size-matters) so
+ * instant inner changes while settled still morph the ancestor
+ * chain; the height clip below is real height, never scale, and
+ * children carry layout="position" so text never distorts. `collapseGap` (a Shade Space
  * token in px) compensates one flex gap while collapsed, so a
  * gapped stack does not jump by one gap when the panel unmounts:
  * a static negative margin plus an equal spacer inside the height
@@ -264,7 +270,7 @@ export function LabelSlot({ active, candidates }: { active: string; candidates: 
      the visible label swaps masked slide up via SwapText
      (Shifat 2026-12-30: no fade, blur, or instant text swap). */
   return (
-    <motion.span layout className="label-slot" style={{ position: "relative" }}>
+    <motion.span layout="position" className="label-slot" style={{ position: "relative" }}>
       {candidates.map((text) => (
         <span key={text} className="is-ghost" aria-hidden="true">
           {text}
@@ -292,7 +298,7 @@ export function SwitchRow({
 }) {
   return (
     <motion.div
-      layout
+      layout="position"
       /* No hover StateLayer on toggles (Shifat 2026-12-30): the switch
          itself is the feedback; row hover grabbed attention. */
       className="switch-row"
@@ -305,7 +311,7 @@ export function SwitchRow({
       </span>
       {/* No On/Off text beside toggles (Shifat 2026-12-30): the
           switch position is the state. */}
-      <motion.span layout className="switch-meta" style={{ position: "relative" }}>
+      <motion.span layout="position" className="switch-meta" style={{ position: "relative" }}>
         <Toggle ariaLabel={label} isOn={checked} disabled={disabled} onToggle={onToggle} />
       </motion.span>
     </motion.div>

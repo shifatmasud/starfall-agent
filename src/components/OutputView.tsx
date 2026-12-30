@@ -12,7 +12,7 @@ export function OutputView({ outputs }: { outputs: OutputPart[] }) {
   const morph = useMorphItemProps();
   if (!outputs.length) return null;
   return (
-    <motion.div layout className="output-list" style={{ position: "relative" }}>
+    <motion.div layout="position" className="output-list" style={{ position: "relative" }}>
       <AnimatePresence initial={false} mode="popLayout">
       {outputs.map((o, i) => (
         <motion.figure {...morph} className="output-figure" key={`${o.kind}-${i}`}>

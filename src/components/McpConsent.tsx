@@ -65,7 +65,7 @@ export function McpConsent() {
   return (
     <MotionConfig reducedMotion="user">
       <main className="auth-gate">
-        <motion.section layout className="auth-gate-card" initial={{ scale: 0.98 }}
+        <motion.section layout="position" className="auth-gate-card" initial={{ scale: 0.98 }}
           animate={{ scale: 1 }} transition={appearTransition}
           aria-labelledby="mcp-consent-title">
           <svg className="auth-gate-star" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
@@ -86,7 +86,7 @@ export function McpConsent() {
               Your Starfall session expired before Connect finished. Sign in to finish connecting — nothing was connected yet.
             </p>
           </MorphPresence>
-          <motion.div layout className="mcp-consent-actions">
+          <motion.div layout="position" className="mcp-consent-actions">
             {signedIn ? (
               <form method="post" action="/api/oauth/authorize" onSubmit={() => setConnecting(true)}>
                 {fields.map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}

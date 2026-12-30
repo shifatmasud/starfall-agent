@@ -40,7 +40,7 @@ export function HomeGreeting({ user, initial, animate, exit }: HomeGreetingProps
 
   return (
     <motion.div
-      layout={!reducedMotion}
+      layout={reducedMotion ? false : "position"}
       className="empty-state home-greeting"
       // Instant first paint: the cached name must render with no entrance
       // animation, otherwise every reload jitters (entrance replay).

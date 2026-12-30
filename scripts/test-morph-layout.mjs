@@ -1,10 +1,13 @@
-// Layout morph suite (Shifat 2026-12-29): ALL layout size/position
-// changes morph, no jumpcuts, via native Framer Motion propagation —
-// layout on parents/siblings/items, layoutId shared elements,
+// Layout morph suite (Shifat 2026-12-29, corrected 2026-12-30):
+// layout changes morph, no jumpcuts, via native Framer Motion
+// propagation — layout="position" on parents/siblings/items by
+// default (plain size layout scale-distorts text/icons), size
+// layout ONLY at Accordion, inputs, and where size genuinely
+// matters (allowlist check below), layoutId shared elements,
 // AnimatePresence mount/unmount, LayoutGroup nested groups. Children
 // morph with parents and ancestors morph when a child changes.
 // Zero fade/opacity animation; no hand-rolled FLIP.
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import assert from "node:assert/strict";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -64,7 +67,7 @@ check("thread/composer: messages, streaming, confirm, attachments, mic morph", (
   // Attach strip stays mounted with popLayout chips: its MorphPresence
   // exit never unmounted the last chip (ghost chip, 2026-12-30 audit);
   // composer layout-glides as strip height changes instead.
-  assert.match(app, /<motion\.div layout className="attach-strip"/, "attach strip must layout-morph, always mounted");
+  assert.match(app, /<motion\.div layout="position" className="attach-strip"/, "attach strip must position-morph, always mounted");
   assert.match(app, /<motion\.span key="mic" \{\.\.\.morph\}/, "secondary mic must morph in reserved slot");
   assert.match(styles, /\.composer textarea \{[^}]*transition: height var\(--shade-time-3x\) var\(--ease-out-back-soft\)/s,
     "composer textarea height must morph with Shade tokens");
@@ -121,8 +124,8 @@ check("shared components morph size/position (button, tabs, select, rows, toast)
   assert.match(segmented, /<motion\.div layout role="group"/, "SegmentedTab container must morph");
   assert.match(segmented, /layoutId=\{pillLayoutId\}/, "segmented pill shared morph kept (per-instance namespaced)");
   assert.match(select, /<motion\.div layout ref=\{containerRef\}/, "Select container must morph");
-  assert.match(hoverRows, /layout: true/, "HoverPillRows container must morph");
-  assert.match(toast, /<motion\.div layout className=\{`toast-stack/, "toast stack must morph");
+  assert.match(hoverRows, /layout: "position"/, "HoverPillRows container must position-morph (rows glide, no scale)");
+  assert.match(toast, /<motion\.div layout="position" className=\{`toast-stack/, "toast stack must position-morph");
 });
 
 check("zero fade: no opacity animation in morph surfaces", () => {
@@ -154,6 +157,39 @@ check("closed panels unmount: HeightMorph signals safeToRemove on close token", 
     "HeightMorph must take safeToRemove from usePresence");
   assert.match(primitives, /if \(isPresent\) return;\s*const t = setTimeout\(safeToRemove, reduced \? 0 : shadeTokens\.Time\.Subtle\[2\]\);/,
     "removal must land on the Subtle[2] close token, instant when reduced");
+});
+
+check("size layout ONLY at Accordion, inputs, size-matters (Shifat 2026-12-30)", () => {
+  // Plain `layout` / layout="size" / layout={true} animates size via
+  // transform scaleX/scaleY and distorts text/icons/borders (composer
+  // measured scaleY 1.256, +25.6% stretch, while typing 2026-12-30).
+  // Default everywhere is layout="position". Exceptions, named:
+  const allow = new Map([
+    ["src/components/core/Accordion.tsx", "Accordion: card height size morph, header/body children layout=position"],
+    ["src/components/core/Input.tsx", "input: field wrapper size morph"],
+    ["src/components/core/TextArea.tsx", "input: textarea size morph"],
+    ["src/components/core/Select.tsx", "input: select container/options size morph, label layout=position"],
+    ["src/components/core/Toggle.tsx", "input: switch track/thumb size morph"],
+    ["src/components/core/Button.tsx", "size matters: pill width morph on label change, content layout=position"],
+    ["src/components/core/SegmentedTab.tsx", "size matters: segmented track/tab/pill size morph, label layout=position"],
+  ]);
+  const bare = /<motion\.[A-Za-z]+[^>]*?(?<![-\w])layout(?=\s+(?:className|key|data-|role|ref|style|initial|layoutId|aria-)|\s*\/?>)|^\s+layout\s*$|layout="size"|layout=\{!\w+\}|layout:\s*(?:true|!\w+)/gm;
+  const walk = (dir) => readdirSync(new URL(`../${dir}`, import.meta.url), { withFileTypes: true })
+    .flatMap((e) => e.isDirectory() ? walk(`${dir}/${e.name}`) : e.name.endsWith(".tsx") ? [`${dir}/${e.name}`] : []);
+  for (const file of walk("src")) {
+    const src = read(file);
+    const hits = [...src.matchAll(bare)];
+    if (allow.has(file)) continue;
+    if (file === "src/components/primitives.tsx") {
+      // HeightMorph is the Accordion body primitive: exactly one size
+      // layout, on the outer height-clip wrapper only.
+      assert.equal(hits.length, 1, `primitives size layout must be HeightMorph only, found ${hits.length}`);
+      assert.match(src, /<motion\.div layout=\{!reduced\} data-morph-page=/, "HeightMorph outer is the one Accordion size exception");
+      continue;
+    }
+    assert.equal(hits.length, 0,
+      `${file} has plain/size layout (scale distortion) — use layout="position" or allowlist with a named size reason`);
+  }
 });
 
 console.log(`morph-layout: ${n} checks passed`);

@@ -34,7 +34,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   return (
     <MotionConfig reducedMotion="user">
       <main className="auth-gate">
-        <motion.section layout className="auth-gate-card" aria-labelledby="auth-gate-title">
+        <motion.section layout="position" className="auth-gate-card" aria-labelledby="auth-gate-title">
           <svg className="auth-gate-star" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
             <path d="M50 8 L60 40 L92 50 L60 60 L50 92 L40 60 L8 50 L40 40 Z" />
           </svg>

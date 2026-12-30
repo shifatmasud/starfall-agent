@@ -272,10 +272,10 @@ export function SettingsView({
       <MorphPageSwap fill activeKey={detail ?? "list"}>
       {detail === null ? (
         <HoverLayerGroup className="settings-groups">
-          <motion.section layout className="settings-group" aria-labelledby="sg-connections">
+          <motion.section layout="position" className="settings-group" aria-labelledby="sg-connections">
             <motion.h3 layout="position" id="sg-connections" className="settings-group-heading">{SETTINGS_GROUPS[0].label}</motion.h3>
             <HoverPillRows as="ul" scrubBlocksScroll className="settings-row-list">
-              <motion.li layout className="settings-row-item">
+              <motion.li layout="position" className="settings-row-item">
                 <RowButton
                   ref={(el) => { rowRefs.current.connectors = el; }}
                   type="button"
@@ -295,7 +295,7 @@ export function SettingsView({
                   </motion.span>
                 </RowButton>
               </motion.li>
-              <motion.li layout className="settings-row-item">
+              <motion.li layout="position" className="settings-row-item">
                 <RowButton
                   ref={(el) => { rowRefs.current.mcp = el; }}
                   type="button"
@@ -318,10 +318,10 @@ export function SettingsView({
             </HoverPillRows>
           </motion.section>
 
-          <motion.section layout className="settings-group" aria-labelledby="sg-remember">
+          <motion.section layout="position" className="settings-group" aria-labelledby="sg-remember">
             <motion.h3 layout="position" id="sg-remember" className="settings-group-heading">{SETTINGS_GROUPS[1].label}</motion.h3>
             <HoverPillRows as="ul" scrubBlocksScroll className="settings-row-list">
-              <motion.li layout className="settings-row-item">
+              <motion.li layout="position" className="settings-row-item">
                 <RowButton
                   ref={(el) => { rowRefs.current.memory = el; }}
                   type="button"
@@ -341,7 +341,7 @@ export function SettingsView({
                   </motion.span>
                 </RowButton>
               </motion.li>
-              <motion.li layout className="settings-row-item">
+              <motion.li layout="position" className="settings-row-item">
                 <RowButton
                   ref={(el) => { rowRefs.current.schedules = el; }}
                   type="button"
@@ -364,10 +364,10 @@ export function SettingsView({
             </HoverPillRows>
           </motion.section>
 
-          <motion.section layout className="settings-group" aria-labelledby="sg-setup">
+          <motion.section layout="position" className="settings-group" aria-labelledby="sg-setup">
             <motion.h3 layout="position" id="sg-setup" className="settings-group-heading">{SETTINGS_GROUPS[2].label}</motion.h3>
             <HoverPillRows as="ul" scrubBlocksScroll className="settings-row-list">
-              <motion.li layout className="settings-row-item">
+              <motion.li layout="position" className="settings-row-item">
                 <RowButton
                   ref={(el) => { rowRefs.current.key = el; }}
                   type="button"
@@ -387,7 +387,7 @@ export function SettingsView({
                   </motion.span>
                 </RowButton>
               </motion.li>
-              <motion.li layout className="settings-row-item">
+              <motion.li layout="position" className="settings-row-item">
                 <RowButton
                   ref={(el) => { rowRefs.current.account = el; }}
                   type="button"
@@ -437,7 +437,7 @@ export function SettingsView({
         <div key={detail} className="settings-detail-stack" ref={disclosureScopeRef}>
           {/* ONE Upsy connector, server-side only: one state, one pill,
               one Connect. No client token, no second step. */}
-          <motion.section layout className="settings-card">
+          <motion.section layout="position" className="settings-card">
             {(() => {
               const state = upsyState(upsyStatus === "connected");
               const busy = upsyStatus === "connecting" || upsyStatus === "disconnecting";
@@ -478,7 +478,7 @@ export function SettingsView({
                     </Button>
                   )}
                   {upsyStatus === "connected" && (
-                    <motion.div layout className="settings-card-actions">
+                    <motion.div layout="position" className="settings-card-actions">
                       <Button
                         type="button"
                         variant="secondary"

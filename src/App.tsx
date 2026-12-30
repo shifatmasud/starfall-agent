@@ -4822,7 +4822,7 @@ export default function App() {
                 const isActive = chat.id === activeChatId && route.page === "main";
                 return (
                   <motion.div {...morph} key={chat.id} role="listitem" data-chat-row={chat.id}>
-                    <motion.div layout data-hover-row className={`rail-chat-row ${isActive ? "is-active" : ""}`}>
+                    <motion.div layout="position" data-hover-row className={`rail-chat-row ${isActive ? "is-active" : ""}`}>
                       <RowButton
                         type="button"
                         className="rail-chat-open"
@@ -4856,14 +4856,14 @@ export default function App() {
 
         <motion.div layout="position" className="rail-controls">
         <HoverPillRows as="nav" scrubBlocksScroll className="rail-nav" aria-label="Sections" pillRadius={`${shadeTokens.Radius.M}px`}>
-          <motion.a layout
+          <motion.a layout="position"
             data-hover-row className={`rail-item ${route.page === "settings" && (route.section === "connectors" || route.section === "upsy") ? "active" : ""}`}
             href="#/settings/connectors"
             aria-current={route.page === "settings" && (route.section === "connectors" || route.section === "upsy") ? "page" : undefined}
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "connectors" }); }}
           >
             {(railSection === "connectors" || railSection === "upsy") && (
-              <motion.span layout layoutId="rail-active-bg" className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
+              <motion.span layout="position" layoutId="rail-active-bg" className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
             )}
             <motion.span layout="position" className="rail-icon-box">
               <MorphIcon
@@ -4876,14 +4876,14 @@ export default function App() {
             </motion.span>
             <motion.span layout="position" className="rail-label">Connectors</motion.span>
           </motion.a>
-          <motion.a layout
+          <motion.a layout="position"
             data-hover-row className={`rail-item ${route.page === "settings" && route.section === "mcp" ? "active" : ""}`}
             href="#/settings/mcp"
             aria-current={route.page === "settings" && route.section === "mcp" ? "page" : undefined}
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "mcp" }); }}
           >
             {railSection === "mcp" && (
-              <motion.span layout layoutId="rail-active-bg" className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
+              <motion.span layout="position" layoutId="rail-active-bg" className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
             )}
             <motion.span layout="position" className="rail-icon-box">
               <MorphIcon
@@ -4896,14 +4896,14 @@ export default function App() {
             </motion.span>
             <motion.span layout="position" className="rail-label">MCP</motion.span>
           </motion.a>
-          <motion.a layout
+          <motion.a layout="position"
             data-hover-row className={`rail-item ${route.page === "settings" && (route.section === "memory") ? "active" : ""}`}
             href="#/settings/memory"
             aria-current={route.page === "settings" && (route.section === "memory") ? "page" : undefined}
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "memory" }); }}
           >
             {railSection === "memory" && (
-              <motion.span layout layoutId="rail-active-bg" className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
+              <motion.span layout="position" layoutId="rail-active-bg" className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
             )}
             <motion.span layout="position" className="rail-icon-box">
               <MorphIcon
@@ -4916,14 +4916,14 @@ export default function App() {
             </motion.span>
             <motion.span layout="position" className="rail-label">Memory</motion.span>
           </motion.a>
-          <motion.a layout
+          <motion.a layout="position"
             data-hover-row className={`rail-item ${route.page === "settings" && (route.section === "schedules") ? "active" : ""}`}
             href="#/settings/schedules"
             aria-current={route.page === "settings" && (route.section === "schedules") ? "page" : undefined}
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "schedules" }); }}
           >
             {railSection === "schedules" && (
-              <motion.span layout layoutId="rail-active-bg" className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
+              <motion.span layout="position" layoutId="rail-active-bg" className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
             )}
             <motion.span layout="position" className="rail-icon-box">
               <MorphIcon
@@ -4936,14 +4936,14 @@ export default function App() {
             </motion.span>
             <motion.span layout="position" className="rail-label">Schedules</motion.span>
           </motion.a>
-          <motion.a layout
+          <motion.a layout="position"
             data-hover-row className={`rail-item ${route.page === "settings" && (route.section === "key") ? "active" : ""}`}
             href="#/settings/key"
             aria-current={route.page === "settings" && (route.section === "key") ? "page" : undefined}
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "key" }); }}
           >
             {railSection === "key" && (
-              <motion.span layout layoutId="rail-active-bg" className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
+              <motion.span layout="position" layoutId="rail-active-bg" className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
             )}
             <motion.span layout="position" className="rail-icon-box">
               <MorphIcon
@@ -4965,7 +4965,7 @@ export default function App() {
               onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "install" }); }}
             >
               {railSection === "install" && (
-                <motion.span layout layoutId="rail-active-bg" className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
+                <motion.span layout="position" layoutId="rail-active-bg" className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
               )}
               <motion.span layout="position" className="rail-icon-box">
                 <MorphIcon
@@ -4981,15 +4981,15 @@ export default function App() {
             </motion.a>
           )}
           </AnimatePresence>
-        <motion.div layout className="rail-bottom">
-          <motion.a layout
+        <motion.div layout="position" className="rail-bottom">
+          <motion.a layout="position"
             data-hover-row className={`rail-item rail-account ${github?.user ? "" : github?.configured ? "" : "rail-local"} ${route.page === "settings" && route.section === "account" ? "active" : ""}`}
             href="#/settings/account"
             aria-current={route.page === "settings" && route.section === "account" ? "page" : undefined}
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "account" }); }}
           >
             {railSection === "account" && (
-              <motion.span layout layoutId="rail-active-bg" className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
+              <motion.span layout="position" layoutId="rail-active-bg" className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
             )}
             {github?.user ? (
               <span key="user" style={{ display: "contents" }}>
@@ -5061,9 +5061,9 @@ export default function App() {
                   {messages.map((m) => (
                     <motion.div {...morph} key={m.id} className={`msg ${m.role}`}>
                       {!m.outputs?.length && m.attachments && m.attachments.length > 0 && (
-                        <motion.div layout className="msg-attachments">
+                        <motion.div layout="position" className="msg-attachments">
                           {m.attachments.map((a, idx) => (
-                            <motion.div layout key={`${m.id}-att-${idx}`} className="msg-attach-chip">
+                            <motion.div layout="position" key={`${m.id}-att-${idx}`} className="msg-attach-chip">
                               {a.kind === "image" && a.previewUrl ? (
                                 <img className="msg-attach-thumb" src={a.previewUrl} alt={a.name} />
                               ) : (
@@ -5096,7 +5096,7 @@ export default function App() {
                         );
                       })()}
                       {m.role === "assistant" && m.text && (
-                        <motion.div layout className="msg-actions">
+                        <motion.div layout="position" className="msg-actions">
                           <Button 
                             type="button"
                             variant="tertiary"
@@ -5132,7 +5132,7 @@ export default function App() {
               <MorphPresence open={Boolean(pending)} className="confirm-bar" role="alert" collapseGap={shadeTokens.Space.L}>
                 {pending && (<>
                   <motion.span layout="position">Allow <strong>{pending.tool.replaceAll("_", " ")}</strong> on {pending.server.name}?</motion.span>
-                  <motion.div layout className="row" onKeyDown={(e) => {
+                  <motion.div layout="position" className="row" onKeyDown={(e) => {
                     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancelPending(); }
                   }}>
                     <Button  variant="primary" size="M" onClick={() => void confirmPending()}>Allow</Button>
@@ -5163,7 +5163,7 @@ export default function App() {
                   exit is the proven path (removing one of two always
                   cleaned up); empty strip takes no height, composer
                   layout-glides as chips come and go. */}
-              <motion.div layout className="attach-strip" role="list"
+              <motion.div layout="position" className="attach-strip" role="list"
                 style={{ paddingBottom: attachments.length > 0 ? shadeTokens.Space.S : 0 }}>
                   <AnimatePresence initial={false} mode="popLayout">
                   {attachments.map((a) => (
@@ -5195,7 +5195,7 @@ export default function App() {
                   ))}
                   </AnimatePresence>
               </motion.div>
-              <motion.div layout className="composer">
+              <motion.div layout="position" className="composer">
                 <motion.div layout="position" className="composer-add-slot">
                   <Button 
                     type="button"
@@ -5342,7 +5342,7 @@ export default function App() {
                 </Button>
               );
               const cloudSetupCard = (
-                <motion.section layout className="settings-card" aria-label="Your Starfall cloud">
+                <motion.section layout="position" className="settings-card" aria-label="Your Starfall cloud">
                   <motion.div layout="position" className="settings-card-head">
                     <motion.h3 layout="position" className="settings-card-title">Your Starfall cloud</motion.h3>
                     <motion.span layout="position" className="settings-status-pill" role="status">
@@ -5418,7 +5418,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             "BrowserPod (browser)" (172px) to 2 lines and
                             those rows to 114px vs 93px siblings at 360px.
                             Chevron alone keeps the title line. */}
-                        <motion.span layout className={`settings-status-pill connector-row-status ${statusTone}`}>
+                        <motion.span layout="position" className={`settings-status-pill connector-row-status ${statusTone}`}>
                           {plainServerStatus(server)}{routeLabel ? ` · ${routeLabel}` : ""}
                         </motion.span>
                       </motion.span>
@@ -5429,7 +5429,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                         </MorphPresence>
                         <motion.p layout="position" className="settings-card-helper">{cloudLabel(server)}</motion.p>
                         {(() => { const catalog = catalogForServer(server); return catalog ? (
-                          <motion.div layout className="settings-subblock">
+                          <motion.div layout="position" className="settings-subblock">
                             {catalog.instructions.map((line) => (
                               <motion.p layout="position" className="settings-card-helper" key={line}>{line}</motion.p>
                             ))}
@@ -5442,7 +5442,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             </motion.p>
                           </motion.div>
                         ) : null; })()}
-                        <motion.div layout className="settings-input-row">
+                        <motion.div layout="position" className="settings-input-row">
                           <ShadeInput
                             variant="row"
                             type="text"
@@ -5462,7 +5462,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             }}
                           />
                         </motion.div>
-                        <motion.div layout className="settings-input-row">
+                        <motion.div layout="position" className="settings-input-row">
                           <span className="mono" aria-hidden="true">Authorization: Bearer</span>
                           <ShadeInput
                             variant="row"
@@ -5484,10 +5484,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             ? " Saved encrypted on your server, never shown again."
                             : " Sign in with Cloudflare to save it encrypted on your server."}
                         </motion.p>
-                        <motion.div layout className="settings-card-actions connector-actions" style={{ position: "relative" }}>
+                        <motion.div layout="position" className="settings-card-actions connector-actions" style={{ position: "relative" }}>
                           <MorphSwap activeKey={isConnected ? "connected" : "connect"}>
                           {!isConnected ? (
-                            <motion.div layout className="settings-card-actions" style={{ position: "relative", marginTop: 0 }}>
+                            <motion.div layout="position" className="settings-card-actions" style={{ position: "relative", marginTop: 0 }}>
                               <AnimatePresence initial={false} mode="popLayout">
                               {Boolean(server.url) && (
                                 <motion.span key="connect" {...morph} style={{ display: "inline-flex" }}>
@@ -5525,7 +5525,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               </AnimatePresence>
                             </motion.div>
                           ) : (
-                            <motion.div layout className="settings-card-actions" style={{ marginTop: 0 }}>
+                            <motion.div layout="position" className="settings-card-actions" style={{ marginTop: 0 }}>
                               <Button 
                                 type="button"
                                 variant="secondary"
@@ -5573,7 +5573,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 ? " Saved headers stay on your server — paste to replace."
                                 : ""}
                             </motion.p>
-                            <motion.div layout className="settings-input-row">
+                            <motion.div layout="position" className="settings-input-row">
                               <ShadeTextArea
                                 value={server.headers}
                                 placeholder={"x-api-key: your-key\nX-Workspace: my-workspace"}
@@ -5585,7 +5585,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               />
                             </motion.div>
                             <MorphPresence open={Boolean(server.serverSide)} collapseGap={shadeTokens.Space.M}>
-                              <motion.div layout className="settings-card-actions">
+                              <motion.div layout="position" className="settings-card-actions">
                                 <Button
                                   type="button"
                                   variant="destructive"
@@ -5597,7 +5597,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 </Button>
                               </motion.div>
                             </MorphPresence>
-                            <motion.div layout className="settings-input-row">
+                            <motion.div layout="position" className="settings-input-row">
                               <ShadeInput
                                 variant="row"
                                 type="text"
@@ -5610,7 +5610,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               />
                             </motion.div>
                             <MorphPresence open={isConnected} collapseGap={shadeTokens.Space.M}>
-                              <motion.div layout className="settings-card-actions" style={{ marginTop: shadeTokens.Space.M }} role="group" aria-label={`${server.name} permissions`}>
+                              <motion.div layout="position" className="settings-card-actions" style={{ marginTop: shadeTokens.Space.M }} role="group" aria-label={`${server.name} permissions`}>
                                 {ALL_SCOPES.map((scope: McpScope) => (
                                   <Button 
                                     type="button"
@@ -5643,7 +5643,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     })}
                                   />
                                   <motion.span layout="position" className="mono">{tool.name.replaceAll("_", " ")}</motion.span>
-                                  <motion.span layout className="pill">{plainScopeLabel(tool.scope)}{isDestructive(tool.scope) ? " · asks first" : ""}</motion.span>
+                                  <motion.span layout="position" className="pill">{plainScopeLabel(tool.scope)}{isDestructive(tool.scope) ? " · asks first" : ""}</motion.span>
                                 </motion.label>
                               ))}
                               </AnimatePresence>
@@ -5655,15 +5655,15 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
               };
 
               return (
-                <motion.div layout className="settings-body" ref={settingsContentRef}>
+                <motion.div layout="position" className="settings-body" ref={settingsContentRef}>
                   {section === "connectors" && (
-                    <motion.section layout className="settings-section" id="connectors" aria-labelledby="connectors-heading">
+                    <motion.section layout="position" className="settings-section" id="connectors" aria-labelledby="connectors-heading">
                       <h2 id="connectors-heading" className="sr-only">Connectors</h2>
-                      <motion.div layout className="settings-detail-stack">
+                      <motion.div layout="position" className="settings-detail-stack">
                         <motion.p layout="position" className="settings-card-helper">Remote MCP servers only — no local connectors. Upsy, InstaBox and your pods by default, plus any remote MCP server by link, with a Bearer key, custom headers, or OAuth. Everything runs on your server, even when your machine is off. Starfall asks before anything risky.</motion.p>
-                        <motion.div layout className="settings-group">
+                        <motion.div layout="position" className="settings-group">
                           <HoverPillRows as="ul" className="settings-row-list" pillRadius={`${shadeTokens.Radius.L}px`}>
-                            <motion.li layout className="settings-row-item">
+                            <motion.li layout="position" className="settings-row-item">
                               <RowButton
                                 type="button"
                                 data-hover-row className="settings-row-btn connector-row-btn"
@@ -5680,7 +5680,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 </motion.span>
                                 <span className="connector-row-helper">
                                   <span className="settings-row-helper connector-row-helper-text">Your apps and memory — runs in the cloud.</span>
-                                  <motion.span layout className={`settings-status-pill connector-row-status ${upsyStatusTone}`}>
+                                  <motion.span layout="position" className={`settings-status-pill connector-row-status ${upsyStatusTone}`}>
                                     {upsyStatusLabel}
                                   </motion.span>
                                 </span>
@@ -5692,10 +5692,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           </HoverPillRows>
                         </motion.div>
 
-                        <motion.section layout className="settings-card" data-layout="true" aria-label="Starfall Computer">
+                        <motion.section layout="position" className="settings-card" data-layout="true" aria-label="Starfall Computer">
                           <motion.div layout="position" className="settings-card-head">
                             <motion.h3 layout="position" className="settings-card-title">Computer</motion.h3>
-                            <motion.span layout className="settings-status-pill" role="status">
+                            <motion.span layout="position" className="settings-status-pill" role="status">
                               {github?.owner ? "Ready" : "Not set up"}
                             </motion.span>
                           </motion.div>
@@ -5711,7 +5711,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           </MorphPresence>
                         </motion.section>
 
-                        <motion.section layout data-hover-row data-hover-card className="settings-card settings-disclosure settings-expandable-card" data-layout="true">
+                        <motion.section layout="position" data-hover-row data-hover-card className="settings-card settings-disclosure settings-expandable-card" data-layout="true">
                           <RowButton
                             type="button"
                             className="settings-disclosure-trigger"
@@ -5737,7 +5737,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   </AnimatePresence>
                                 </HoverPillRows>
                               </MorphPresence>
-                              <motion.div layout className="settings-card-actions">
+                              <motion.div layout="position" className="settings-card-actions">
                                 <Button 
                                   type="button"
                                   variant="secondary"
@@ -5752,7 +5752,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   <span>Add custom connector</span>
                                 </Button>
                               </motion.div>
-                              <motion.div layout className="settings-subblock">
+                              <motion.div layout="position" className="settings-subblock">
                                 <motion.h3 layout="position" className="settings-card-title">For builders</motion.h3>
                                 <motion.p layout="position" className="settings-card-helper">
                                   Connect your own tools or agents using the Starfall link: <span className="mono">/mcp</span>.
@@ -5765,9 +5765,9 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                   )}
 
                   {section === "mcp" && (
-                    <motion.section layout className="settings-section" id="mcp" aria-labelledby="mcp-heading">
+                    <motion.section layout="position" className="settings-section" id="mcp" aria-labelledby="mcp-heading">
                       <h2 id="mcp-heading" className="sr-only">MCP</h2>
-                      <motion.div layout className="settings-detail-stack">
+                      <motion.div layout="position" className="settings-detail-stack">
                         <motion.p layout="position" className="settings-card-helper">
                           Starfall is also a remote MCP server with full platform
                           access: memory, chats, schedules, connectors, Starfall's
@@ -5775,9 +5775,9 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           this UI shows. Auth is OAuth or an API key, sent as
                           Authorization: Bearer. Nothing else works.
                         </motion.p>
-                        <motion.div layout className="settings-group">
+                        <motion.div layout="position" className="settings-group">
                           <motion.h3 layout="position" className="settings-group-heading">Your MCP link</motion.h3>
-                          <motion.div layout className="settings-input-row">
+                          <motion.div layout="position" className="settings-input-row">
                             <motion.span layout="position" className="mono mcp-guide-url">{`${window.location.origin}/mcp`}</motion.span>
                             {/* Primary = first step of the OAuth path below (copy the
                                 link); creating a full-access key is the "Or" path and
@@ -5792,20 +5792,20 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             </Button>
                           </motion.div>
                         </motion.div>
-                        <motion.div layout className="settings-group">
+                        <motion.div layout="position" className="settings-group">
                           <motion.h3 layout="position" className="settings-group-heading">Connect with OAuth</motion.h3>
-                          <motion.ol layout className="cloud-steps">
+                          <motion.ol layout="position" className="cloud-steps">
                             <motion.li layout="position"><span>1</span> Add the link as a remote MCP server in your agent.</motion.li>
                             <motion.li layout="position"><span>2</span> It discovers OAuth automatically and opens Starfall sign-in.</motion.li>
                             <motion.li layout="position"><span>3</span> Approve once — the agent gets a Bearer token.</motion.li>
                           </motion.ol>
                         </motion.div>
-                        <motion.div layout className="settings-group">
+                        <motion.div layout="position" className="settings-group">
                           <motion.h3 layout="position" className="settings-group-heading">Or use an API key</motion.h3>
                           <motion.p layout="position" className="settings-card-helper">Create a key, copy it once, send it as Authorization: Bearer. Revoke anytime.</motion.p>
                           <MorphPresence open={Boolean(mcpKeyOnce)} collapseGap={shadeTokens.Space.M}>
                             <pre className="mcp-guide-code">{mcpKeyConfig}</pre>
-                            <motion.div layout className="settings-card-actions">
+                            <motion.div layout="position" className="settings-card-actions">
                               <Button type="button" variant="secondary" size="M" enableSuccess successLabel="Copied"
                                 data-mcp-key-action="copy-config"
                                 onClick={() => navigator.clipboard
@@ -5825,7 +5825,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               </Button>
                             </motion.div>
                           </MorphPresence>
-                          <motion.div layout className="settings-card-actions">
+                          <motion.div layout="position" className="settings-card-actions">
                             <Button type="button" variant="secondary" size="M" data-mcp-key-create="true"
                               onClick={() => { void fetch("/api/mcp-server?action=keys",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"API key"})}).then(r=>r.json()).then(j=>{setMcpKeyOnce(j.key??"");setCopiedMcpKey(false);loadMcpKeys();}); }}>
                               <span>Create API key</span>
@@ -5856,7 +5856,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           ))}
                           </AnimatePresence>
                         </motion.div>
-                        <motion.div layout className="settings-group">
+                        <motion.div layout="position" className="settings-group">
                           <motion.h3 layout="position" className="settings-group-heading">Tools it gets</motion.h3>
                           <motion.p layout="position" className="settings-card-helper">
                             Memory recall/remember/forget, past chats, schedules,
@@ -5871,18 +5871,18 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                   )}
 
                   {section === "memory" && (
-                    <motion.section layout className="settings-section" id="memory" aria-labelledby="memory-heading">
+                    <motion.section layout="position" className="settings-section" id="memory" aria-labelledby="memory-heading">
                       <h2 id="memory-heading" className="sr-only">Memory</h2>
-                      <motion.div layout className="settings-detail-stack">
+                      <motion.div layout="position" className="settings-detail-stack">
                         <AnimatePresence initial={false} mode="popLayout">
                         {!memory ? (
                           <motion.p key="loading" {...morph} className="hint">Loading memory…</motion.p>
                         ) : (
-                          <motion.div key="ready" layout className="settings-detail-stack"
+                          <motion.div key="ready" layout="position" className="settings-detail-stack"
                             initial={reducedMotion ? false : { scale: 0.99, y: shadeTokens.Space.S }}
                             animate={{ scale: 1, y: 0, transition: appearTransition }}
                             exit={reducedMotion ? { scale: 1, y: 0 } : { scale: 0.99, y: -shadeTokens.Space.S, transition: departTransition }}>
-                          <motion.section layout data-hover-row data-hover-card className="settings-card settings-disclosure settings-expandable-card" data-layout="true">
+                          <motion.section layout="position" data-hover-row data-hover-card className="settings-card settings-disclosure settings-expandable-card" data-layout="true">
                               <RowButton
                                 type="button"
                                 className="settings-disclosure-trigger"
@@ -5902,8 +5902,8 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 />
                               </RowButton>
                               <AccordionBody open={addMemoryOpen} id="add-memory-body" collapseGap={shadeTokens.Space.S}>
-                                  <motion.div layout>
-                                  <motion.div layout className="field-row">
+                                  <motion.div layout="position">
+                                  <motion.div layout="position" className="field-row">
                                     <ShadeSelect className="shade-select" ariaLabel="Memory kind" value={newMemKind} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
                                       options={MEMORY_KINDS.map((k) => ({ value: k.id, label: k.label }))}
                                       onChange={(e) => setNewMemKind(e.target.value as MemoryKind)} />
@@ -5941,18 +5941,18 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     </Button>
                                   </motion.div>
                                   {newMemMsg && (
-                                    <motion.p layout role="alert" className="settings-card-helper" style={{ marginTop: shadeTokens.Space.S }}>{newMemMsg}</motion.p>
+                                    <motion.p layout="position" role="alert" className="settings-card-helper" style={{ marginTop: shadeTokens.Space.S }}>{newMemMsg}</motion.p>
                                   )}
                                   </motion.div>
                               </AccordionBody>
                             </motion.section>
 
-                            <motion.div layout className="settings-group">
+                            <motion.div layout="position" className="settings-group">
                               <motion.h3 layout="position" className="settings-group-heading">Saved memories</motion.h3>
                               <motion.p layout="position" className="settings-card-helper">Read first, before your chat. Secrets are never saved.</motion.p>
                               <MorphSwap activeKey={visibleRecords(memory.records).length === 0 ? "empty" : "list"}>
                               {visibleRecords(memory.records).length === 0 ? (
-                                <motion.div layout className="settings-card">
+                                <motion.div layout="position" className="settings-card">
                                   <motion.p layout="position" className="settings-card-helper">
                                     Nothing saved yet. Tap &ldquo;Add a memory&rdquo; or say &ldquo;Remember that I prefer morning reminders.&rdquo;
                                   </motion.p>
@@ -5963,7 +5963,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   {visibleRecords(memory.records).map((r) => (
                                     <motion.li {...morph} className="settings-row-item settings-record-item" key={r.id} data-memory-row={r.id}>
                                       <motion.div layout="position" className="settings-record-head">
-                                        <motion.span layout className="pill">{MEMORY_KINDS.find((k) => k.id === r.kind)?.label ?? r.kind}</motion.span>
+                                        <motion.span layout="position" className="pill">{MEMORY_KINDS.find((k) => k.id === r.kind)?.label ?? r.kind}</motion.span>
                                         {editMemId !== r.id && (
                                           <Button
                                             type="button"
@@ -5978,8 +5978,8 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                       </motion.div>
                                       <MorphSwap activeKey={editMemId === r.id ? "edit" : "view"}>
                                       {editMemId === r.id ? (
-                                        <motion.div layout>
-                                        <motion.div layout className="field-row">
+                                        <motion.div layout="position">
+                                        <motion.div layout="position" className="field-row">
                                           <ShadeInput
                                             variant="row"
                                             type="text"
@@ -5995,7 +5995,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                               }
                                             }}
                                           />
-                                          <motion.div layout className="row btn-row-action">
+                                          <motion.div layout="position" className="row btn-row-action">
                                             <Button 
                                               type="button"
                                               variant={editMemText.trim() && editMemText.trim() !== r.text.trim() ? "primary" : "secondary"}
@@ -6020,7 +6020,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                             </Button>
                                           </motion.div>
                                         </motion.div>
-                                        <motion.div layout className="settings-card-actions">
+                                        <motion.div layout="position" className="settings-card-actions">
                                           <Button
                                             type="button"
                                             variant="destructive"
@@ -6045,11 +6045,11 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                           </Button>
                                         </motion.div>
                                         {editMemMsg && (
-                                          <motion.p layout role="alert" className="settings-card-helper" style={{ marginTop: shadeTokens.Space.S }}>{editMemMsg}</motion.p>
+                                          <motion.p layout="position" role="alert" className="settings-card-helper" style={{ marginTop: shadeTokens.Space.S }}>{editMemMsg}</motion.p>
                                         )}
                                         </motion.div>
                                       ) : (
-                                        <motion.div layout>
+                                        <motion.div layout="position">
                                           <motion.p layout="position" className="settings-record-text">{r.text}</motion.p>
                                         </motion.div>
                                       )}
@@ -6071,7 +6071,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             </MorphPresence>
 
                             <MorphPresence open={visibleRecords(memory.records).length > 0} collapseGap={shadeTokens.Space["2XL"]}>
-                            <motion.div layout className="settings-danger-row">
+                            <motion.div layout="position" className="settings-danger-row">
                               <MorphSwap activeKey={confirmForgetAll ? "confirm" : "action"}>
                               {!confirmForgetAll ? (
                                 <Button 
@@ -6083,8 +6083,8 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   Forget everything
                                 </Button>
                               ) : (
-                                <motion.div layout className="row">
-                                  <motion.span layout className="pill">Forget all memories?</motion.span>
+                                <motion.div layout="position" className="row">
+                                  <motion.span layout="position" className="pill">Forget all memories?</motion.span>
                                   <Button 
                                     type="button"
                                     variant="tertiary"
@@ -6118,21 +6118,21 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                   )}
 
                   {section === "schedules" && (
-                    <motion.section layout className="settings-section" id="schedules" aria-labelledby="schedules-heading">
+                    <motion.section layout="position" className="settings-section" id="schedules" aria-labelledby="schedules-heading">
                       <h2 id="schedules-heading" className="sr-only">Schedules</h2>
-                      <motion.div layout className="settings-detail-stack">
+                      <motion.div layout="position" className="settings-detail-stack">
                         <motion.p layout="position" className="settings-card-helper">Runs in your cloud, even with the app closed and phone off. Quiet 9:30 PM–6:30 AM. Risky steps ask first.</motion.p>
                         <AnimatePresence initial={false} mode="popLayout">
                         {!memory ? (
                           <motion.p key="loading" {...morph} className="hint">Loading schedules…</motion.p>
                         ) : (
-                          <motion.div key="ready" layout className="settings-detail-stack"
+                          <motion.div key="ready" layout="position" className="settings-detail-stack"
                             initial={reducedMotion ? false : { scale: 0.99, y: shadeTokens.Space.S }}
                             animate={{ scale: 1, y: 0, transition: appearTransition }}
                             exit={reducedMotion ? { scale: 1, y: 0 } : { scale: 0.99, y: -shadeTokens.Space.S, transition: departTransition }}>
-                            <motion.section layout className="settings-card">
+                            <motion.section layout="position" className="settings-card">
                               <motion.h3 layout="position" className="settings-card-title">Add a schedule</motion.h3>
-                              <motion.div layout className="settings-input-row">
+                              <motion.div layout="position" className="settings-input-row">
                                 {/* Plain-words schedule is a sentence, not a
                                     short code: a one-line input scrolled its
                                     start (day + time) out of sight at 360px,
@@ -6172,7 +6172,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             <MorphPresence open={Boolean(pendingSchedRun)} className="confirm-bar" role="alert" collapseGap={shadeTokens.Space["2XL"]}>
                               {pendingSchedRun && (<>
                                 <motion.span layout="position">Run <strong>{pendingSchedRun.actionText}</strong>?</motion.span>
-                                <motion.div layout className="row" onKeyDown={(e) => {
+                                <motion.div layout="position" className="row" onKeyDown={(e) => {
                                   if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setPendingSchedRun(null); }
                                 }}>
                                   <Button 
@@ -6200,7 +6200,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             </MorphPresence>
 
                             <MorphPresence open={cloudQueue.length > 0} collapseGap={shadeTokens.Space["2XL"]}>
-                              <motion.div layout className="settings-group">
+                              <motion.div layout="position" className="settings-group">
                                 <motion.h3 layout="position" className="settings-group-heading">Needs your yes</motion.h3>
                                 <HoverPillRows as="ul" className="settings-row-list" pillRadius={`${shadeTokens.Radius.L}px`}>
                                   <AnimatePresence initial={false} mode="popLayout">
@@ -6208,7 +6208,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     <motion.li {...morph} className="settings-row-item settings-record-item" key={item.id} data-cloud-confirm={item.id}>
                                       <motion.p layout="position" className="settings-record-text">{item.actionText}</motion.p>
                                       <motion.p layout="position" className="hint">Waited in your cloud since {new Date(item.at).toLocaleString()}. Risky steps never run silently.</motion.p>
-                                      <motion.div layout className="settings-card-actions">
+                                      <motion.div layout="position" className="settings-card-actions">
                                         <Button
                                           type="button"
                                           variant="primary"
@@ -6240,7 +6240,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             </MorphPresence>
 
                             <MorphPresence open={cloudHistory.length > 0} collapseGap={shadeTokens.Space["2XL"]}>
-                              <motion.div layout className="settings-group">
+                              <motion.div layout="position" className="settings-group">
                                 <motion.h3 layout="position" className="settings-group-heading">Ran in your cloud</motion.h3>
                                 <HoverPillRows as="ul" className="settings-row-list" pillRadius={`${shadeTokens.Radius.L}px`}>
                                   <AnimatePresence initial={false} mode="popLayout">
@@ -6255,11 +6255,11 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               </motion.div>
                             </MorphPresence>
 
-                            <motion.div layout className="settings-group">
+                            <motion.div layout="position" className="settings-group">
                               <motion.h3 layout="position" className="settings-group-heading">Scheduled</motion.h3>
                               <MorphSwap activeKey={memory.schedules.filter((x) => !x.deleted).length === 0 ? "empty" : "list"}>
                               {memory.schedules.filter((x) => !x.deleted).length === 0 ? (
-                                <motion.div layout className="settings-card">
+                                <motion.div layout="position" className="settings-card">
                                   <motion.p layout="position" className="settings-card-helper">
                                     No schedules yet. Try: &ldquo;Every weekday 9am remind me to drink water.&rdquo;
                                   </motion.p>
@@ -6271,7 +6271,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     <motion.li {...morph} className="settings-row-item settings-record-item" key={schedule.id} data-schedule-row={schedule.id}>
                                       <motion.div layout="position" className="settings-record-head">
                                         <motion.strong layout="position" className="settings-row-label">{schedule.title}</motion.strong>
-                                        <motion.span layout className="pill">{schedule.kind === "event" ? "automatic" : schedule.recurrence}{schedule.enabled ? "" : " · paused"}</motion.span>
+                                        <motion.span layout="position" className="pill">{schedule.kind === "event" ? "automatic" : schedule.recurrence}{schedule.enabled ? "" : " · paused"}</motion.span>
                                         <Button
                                           type="button"
                                           variant="tertiary"
@@ -6374,7 +6374,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             </motion.div>
 
 
-                            <motion.div layout className="settings-group">
+                            <motion.div layout="position" className="settings-group">
                               <motion.h3 layout="position" className="settings-group-heading">Alerts</motion.h3>
                               <HoverPillRows className="settings-row-list" role="group" aria-label="Schedule alerts" pillRadius={`${shadeTokens.Radius.L}px`}>
                                 <SwitchRow
@@ -6404,18 +6404,18 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                   )}
 
                   {section === "key" && (
-                    <motion.section layout className="settings-section" id="key" aria-labelledby="key-heading">
+                    <motion.section layout="position" className="settings-section" id="key" aria-labelledby="key-heading">
                       <h2 id="key-heading" className="sr-only">AI key</h2>
-                      <motion.div layout className="settings-detail-stack">
+                      <motion.div layout="position" className="settings-detail-stack">
                         <MorphSwap activeKey={keyReady ? "ready" : "paste"} collapseGap={shadeTokens.Space["2XL"]}>
                         {keyReady ? (
-                          <motion.section layout className="settings-card">
+                          <motion.section layout="position" className="settings-card">
                             <motion.div layout="position" className="settings-card-head">
                               <motion.h3 layout="position" className="settings-card-title">Gemini key</motion.h3>
-                              <motion.span layout className="settings-status-pill is-connected mono">{keyMask}</motion.span>
+                              <motion.span layout="position" className="settings-status-pill is-connected mono">{keyMask}</motion.span>
                             </motion.div>
                             <motion.p layout="position" className="settings-card-helper">{github?.user ? "Saved encrypted in your cloud. This device never holds it." : "Sign in with Cloudflare to save it encrypted in your cloud."}</motion.p>
-                            <motion.div layout className="settings-card-actions">
+                            <motion.div layout="position" className="settings-card-actions">
                               <Button
                                 type="button"
                                 variant="secondary"
@@ -6435,24 +6435,24 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               </Button>
                             </motion.div>
 
-                            <motion.div layout className="ai-settings">
-                              <motion.div layout className="ai-setting"><motion.span layout="position">Gemini model</motion.span>
+                            <motion.div layout="position" className="ai-settings">
+                              <motion.div layout="position" className="ai-setting"><motion.span layout="position">Gemini model</motion.span>
                                 <ShadeSelect className="shade-select" ariaLabel="Gemini model" value={ai.geminiModel} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
                                   options={GEMINI_MODELS.map((m) => ({ value: m.id, label: m.label }))}
                                   onChange={(e) => setAi({ ...ai, geminiModel: e.target.value })} /></motion.div>
-                              <motion.div layout className="ai-setting"><motion.span layout="position">Voice</motion.span>
+                              <motion.div layout="position" className="ai-setting"><motion.span layout="position">Voice</motion.span>
                                 <ShadeSelect className="shade-select" ariaLabel="Gemini voice" value={voice} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
                                   options={LIVE_VOICES.map((v) => ({ value: v, label: v }))}
                                   onChange={(e) => { setVoice(e.target.value); try { localStorage.setItem(STORAGE_KEYS.voice, e.target.value); } catch { /* private mode */ } }} /></motion.div>
-                              <motion.div layout className="ai-setting ai-setting-segmented"><motion.span layout="position">Thinking</motion.span>
+                              <motion.div layout="position" className="ai-setting ai-setting-segmented"><motion.span layout="position">Thinking</motion.span>
                                 <SegmentedTab ariaLabel="Thinking" layoutId="gemini-thinking" activeTab={thinking}
                                   tabs={[{ id: "MINIMAL", title: "Fast" }, { id: "LOW", title: "Balanced" }, { id: "MEDIUM", title: "Deep" }, { id: "HIGH", title: "Deepest" }]}
                                   onTabClick={(id) => { setThinking(id as ThinkingLevel); try { localStorage.setItem(STORAGE_KEYS.thinking, id); } catch { /* private mode */ } }} /></motion.div>
-                              <motion.div layout className="ai-setting ai-setting-segmented"><motion.span layout="position">Creativity</motion.span>
+                              <motion.div layout="position" className="ai-setting ai-setting-segmented"><motion.span layout="position">Creativity</motion.span>
                                 <SegmentedTab ariaLabel="Creativity" layoutId="gemini-creativity" activeTab={ai.geminiCreativity}
                                   tabs={[{ id: "calm", title: "Calm" }, { id: "balanced", title: "Balanced" }, { id: "creative", title: "Creative" }]}
                                   onTabClick={(id) => setAi({ ...ai, geminiCreativity: id as AiSettings["geminiCreativity"] })} /></motion.div>
-                              <motion.div layout className="ai-setting ai-setting-segmented"><motion.span layout="position">Reply length</motion.span>
+                              <motion.div layout="position" className="ai-setting ai-setting-segmented"><motion.span layout="position">Reply length</motion.span>
                                 <SegmentedTab ariaLabel="Gemini reply length" layoutId="gemini-length" activeTab={ai.geminiLength}
                                   tabs={[{ id: "short", title: "Short" }, { id: "normal", title: "Normal" }, { id: "long", title: "Long" }]}
                                   onTabClick={(id) => setAi({ ...ai, geminiLength: id as AiSettings["geminiLength"] })} /></motion.div>
@@ -6462,11 +6462,11 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             </motion.p>
                           </motion.section>
                         ) : (
-                          <motion.section layout className="settings-card">
+                          <motion.section layout="position" className="settings-card">
                             <motion.p layout="position" className="settings-card-helper">
                               {github?.user ? "Free, no card. Saved encrypted in your cloud, never on this device." : "Free, no card. Sign in with Cloudflare to save it encrypted in your cloud."}
                             </motion.p>
-                            <motion.div layout className="settings-input-row">
+                            <motion.div layout="position" className="settings-input-row">
                               <ShadeInput
                                 type="password"
                                 value={keyInput}
@@ -6479,7 +6479,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 style={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
                               />
                             </motion.div>
-                            <motion.div layout className="settings-card-actions">
+                            <motion.div layout="position" className="settings-card-actions">
                               <Button
                                 type="button"
                                 variant="primary"
@@ -6501,24 +6501,24 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               </Button>
                             </motion.div>
 
-                            <motion.div layout className="ai-settings">
-                              <motion.div layout className="ai-setting"><motion.span layout="position">Gemini model</motion.span>
+                            <motion.div layout="position" className="ai-settings">
+                              <motion.div layout="position" className="ai-setting"><motion.span layout="position">Gemini model</motion.span>
                                 <ShadeSelect className="shade-select" ariaLabel="Gemini model" value={ai.geminiModel} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
                                   options={GEMINI_MODELS.map((m) => ({ value: m.id, label: m.label }))}
                                   onChange={(e) => setAi({ ...ai, geminiModel: e.target.value })} /></motion.div>
-                              <motion.div layout className="ai-setting"><motion.span layout="position">Voice</motion.span>
+                              <motion.div layout="position" className="ai-setting"><motion.span layout="position">Voice</motion.span>
                                 <ShadeSelect className="shade-select" ariaLabel="Gemini voice" value={voice} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
                                   options={LIVE_VOICES.map((v) => ({ value: v, label: v }))}
                                   onChange={(e) => { setVoice(e.target.value); try { localStorage.setItem(STORAGE_KEYS.voice, e.target.value); } catch { /* private mode */ } }} /></motion.div>
-                              <motion.div layout className="ai-setting ai-setting-segmented"><motion.span layout="position">Thinking</motion.span>
+                              <motion.div layout="position" className="ai-setting ai-setting-segmented"><motion.span layout="position">Thinking</motion.span>
                                 <SegmentedTab ariaLabel="Thinking" layoutId="gemini-thinking-alt" activeTab={thinking}
                                   tabs={[{ id: "MINIMAL", title: "Fast" }, { id: "LOW", title: "Balanced" }, { id: "MEDIUM", title: "Deep" }, { id: "HIGH", title: "Deepest" }]}
                                   onTabClick={(id) => { setThinking(id as ThinkingLevel); try { localStorage.setItem(STORAGE_KEYS.thinking, id); } catch { /* private mode */ } }} /></motion.div>
-                              <motion.div layout className="ai-setting ai-setting-segmented"><motion.span layout="position">Creativity</motion.span>
+                              <motion.div layout="position" className="ai-setting ai-setting-segmented"><motion.span layout="position">Creativity</motion.span>
                                 <SegmentedTab ariaLabel="Creativity" layoutId="gemini-creativity-alt" activeTab={ai.geminiCreativity}
                                   tabs={[{ id: "calm", title: "Calm" }, { id: "balanced", title: "Balanced" }, { id: "creative", title: "Creative" }]}
                                   onTabClick={(id) => setAi({ ...ai, geminiCreativity: id as AiSettings["geminiCreativity"] })} /></motion.div>
-                              <motion.div layout className="ai-setting ai-setting-segmented"><motion.span layout="position">Reply length</motion.span>
+                              <motion.div layout="position" className="ai-setting ai-setting-segmented"><motion.span layout="position">Reply length</motion.span>
                                 <SegmentedTab ariaLabel="Gemini reply length" layoutId="gemini-length-alt" activeTab={ai.geminiLength}
                                   tabs={[{ id: "short", title: "Short" }, { id: "normal", title: "Normal" }, { id: "long", title: "Long" }]}
                                   onTabClick={(id) => setAi({ ...ai, geminiLength: id as AiSettings["geminiLength"] })} /></motion.div>
@@ -6529,10 +6529,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           </motion.section>
                         )}
                         </MorphSwap>
-                        <motion.section layout className="settings-card">
+                        <motion.section layout="position" className="settings-card">
                           <motion.div layout="position" className="settings-card-head">
                             <motion.h3 layout="position" className="settings-card-title">ChatGPT plan</motion.h3>
-                            <motion.span layout className="settings-status-pill">{chatgpt?.connected ? "Using ChatGPT plan" : "Optional"}</motion.span>
+                            <motion.span layout="position" className="settings-status-pill">{chatgpt?.connected ? "Using ChatGPT plan" : "Optional"}</motion.span>
                           </motion.div>
                           <motion.p layout="position" className="settings-card-helper">
                             {chatgpt?.connected
@@ -6546,29 +6546,29 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               Continue is the one visible next step, not a
                               button buried under dead controls. */}
                           <MorphPresence open={Boolean(chatgpt?.connected)} collapseGap={shadeTokens.Space.S}>
-                          <motion.div layout className="ai-settings">
-                            <motion.div layout className="ai-setting"><motion.span layout="position">ChatGPT model</motion.span>
+                          <motion.div layout="position" className="ai-settings">
+                            <motion.div layout="position" className="ai-setting"><motion.span layout="position">ChatGPT model</motion.span>
                               <ShadeSelect className="shade-select" ariaLabel="ChatGPT model" value={ai.chatgptModel} disabled={!chatgpt?.connected} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
                                 options={[{ value: "", label: chatgpt?.connected ? `Plan default${chatgpt.modelName ? ` · ${chatgpt.modelName}` : ""}` : "Plan default" }, ...(chatgpt?.models ?? []).map((m) => ({ value: m.slug, label: m.name }))]}
                                 onChange={(e) => setAi({ ...ai, chatgptModel: e.target.value })} /></motion.div>
-                            <motion.div layout className="ai-setting"><motion.span layout="position">Voice</motion.span>
+                            <motion.div layout="position" className="ai-setting"><motion.span layout="position">Voice</motion.span>
                               <ShadeSelect className="shade-select" ariaLabel="ChatGPT voice" value={voice} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
                                 options={LIVE_VOICES.map((v) => ({ value: v, label: `${v} · Gemini` }))}
                                 onChange={(e) => { setVoice(e.target.value); try { localStorage.setItem(STORAGE_KEYS.voice, e.target.value); } catch { /* private mode */ } }} /></motion.div>
-                            <motion.div layout className="ai-setting ai-setting-segmented"><motion.span layout="position">Reasoning</motion.span>
+                            <motion.div layout="position" className="ai-setting ai-setting-segmented"><motion.span layout="position">Reasoning</motion.span>
                               <SegmentedTab ariaLabel="Reasoning" layoutId="chatgpt-reasoning" activeTab={ai.chatgptReasoning}
                                 tabs={[{ id: "low", title: "Fast" }, { id: "medium", title: "Balanced" }, { id: "high", title: "Deep" }]}
                                 onTabClick={(id) => setAi({ ...ai, chatgptReasoning: id as AiSettings["chatgptReasoning"] })} /></motion.div>
-                            <motion.div layout className="ai-setting ai-setting-segmented"><motion.span layout="position">Reply length</motion.span>
+                            <motion.div layout="position" className="ai-setting ai-setting-segmented"><motion.span layout="position">Reply length</motion.span>
                               <SegmentedTab ariaLabel="ChatGPT reply length" layoutId="chatgpt-length" activeTab={ai.chatgptLength}
                                 tabs={[{ id: "short", title: "Short" }, { id: "normal", title: "Normal" }, { id: "long", title: "Long" }]}
                                 onTabClick={(id) => setAi({ ...ai, chatgptLength: id as AiSettings["chatgptLength"] })} /></motion.div>
                           </motion.div>
                           </MorphPresence>
-                          <motion.div layout className="settings-card-actions" style={{ position: "relative" }}>
+                          <motion.div layout="position" className="settings-card-actions" style={{ position: "relative" }}>
                             <MorphSwap activeKey={chatgpt?.connected ? "connected" : "connect"}>
                             {chatgpt?.connected ? (
-                              <motion.div layout className="settings-card-actions" style={{ marginTop: 0 }}>
+                              <motion.div layout="position" className="settings-card-actions" style={{ marginTop: 0 }}>
                                 <Button type="button" variant="secondary" size="M"
                                   onClick={() => window.open("https://chatgpt.com/settings/usage", "_blank", "noopener,noreferrer")}>
                                   Manage usage
@@ -6580,7 +6580,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 </Button>
                               </motion.div>
                             ) : (
-                              <motion.div layout className="settings-card-actions" style={{ marginTop: 0 }}>
+                              <motion.div layout="position" className="settings-card-actions" style={{ marginTop: 0 }}>
                               <Button type="button" variant="secondary" size="M"
                                 onClick={() => {
                                   void fetch("/api/chatgpt/start", { method: "POST" })
@@ -6595,7 +6595,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 Continue with ChatGPT
                               </Button>
                               <MorphPresence open={chatgptStarted} collapseGap={shadeTokens.Space.S}>
-                                <motion.div layout className="field-row">
+                                <motion.div layout="position" className="field-row">
                                   <ShadeInput type="text" value={chatgptPaste}
                                     placeholder="Paste the 127.0.0.1 address here…"
                                     ariaLabel="ChatGPT callback address"
@@ -6630,13 +6630,13 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                   )}
 
                   {section === "account" && (
-                    <motion.section layout className="settings-section" id="account" aria-labelledby="account-heading">
+                    <motion.section layout="position" className="settings-section" id="account" aria-labelledby="account-heading">
                       <h2 id="account-heading" className="sr-only">Account</h2>
-                      <motion.div layout className="settings-detail-stack">
+                      <motion.div layout="position" className="settings-detail-stack">
                         <MorphSwap activeKey={github?.user ? "user" : github?.configured ? "configured" : "device"} className="settings-detail-stack" collapseGap={shadeTokens.Space["2XL"]}>
                         {github?.user ? (
                           <>
-                            <motion.div layout className="account-profile">
+                            <motion.div layout="position" className="account-profile">
                               <motion.span layout="position" className="account-profile-avatar" aria-hidden="true">
                                   {avatarUrl && !avatarFailed ? <img src={avatarUrl} alt="" width={44} height={44} referrerPolicy="no-referrer" onError={() => setAvatarTry((t) => t + 1)} /> : <span className="avatar-initials avatar-initials-lg">{avatarInitials}</span>}
                                 </motion.span>
@@ -6644,14 +6644,14 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 <motion.strong layout="position" className="account-profile-name">{github.user.name || github.user.login}</motion.strong>
                                 <motion.span layout="position" className="account-profile-handle">@{github.user.login}</motion.span>
                               </motion.div>
-                              <motion.span layout className="pill account-status-pill">Signed in</motion.span>
+                              <motion.span layout="position" className="pill account-status-pill">Signed in</motion.span>
                             </motion.div>
                             <MorphSwap activeKey={github.owner ? "ready" : "setup"}>
                             {github.owner ? (
-                              <motion.section layout className="settings-card" aria-label="Your Starfall cloud">
+                              <motion.section layout="position" className="settings-card" aria-label="Your Starfall cloud">
                                 <motion.div layout="position" className="settings-card-head">
                                   <motion.h3 layout="position" className="settings-card-title">Your Starfall cloud</motion.h3>
-                                  <motion.span layout className="settings-status-pill" role="status">Ready</motion.span>
+                                  <motion.span layout="position" className="settings-status-pill" role="status">Ready</motion.span>
                                 </motion.div>
                                 <motion.p layout="position" className="settings-card-helper">
                                   Computer, memory and 24/7 jobs are on.
@@ -6659,7 +6659,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               </motion.section>
                             ) : cloudSetupCard}
                             </MorphSwap>
-                            <motion.div layout className="account-actions">
+                            <motion.div layout="position" className="account-actions">
                               <MorphPresence open={Boolean(github.entryUrl)}>
                               {github.entryUrl ? (
                                 <Button type="button" variant="secondary" size="M"
@@ -6697,14 +6697,14 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 >
                                 </Button>
                               ) : (
-                                <motion.div layout className="account-confirm-row">
-                                  <motion.span layout className="pill">Delete cloud data?</motion.span>
+                                <motion.div layout="position" className="account-confirm-row">
+                                  <motion.span layout="position" className="pill">Delete cloud data?</motion.span>
                                   {/* No fullWidth in a row pair: Button fullWidth is
                                       width:100% + flex:none, so two of them push the
                                       second off-screen (2026-12-30 audit: destructive
                                       action at left 344/right 656 on 360px).
                                       Auto width = same confirm pattern as Forget all. */}
-                                  <motion.div layout className="account-actions-pair">
+                                  <motion.div layout="position" className="account-actions-pair">
                                     <Button
                                       type="button"
                                       variant="tertiary"
@@ -6746,7 +6746,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             {cloudSetupCard}
                           </>
                         ) : (
-                          <motion.section layout className="settings-card">
+                          <motion.section layout="position" className="settings-card">
                             <motion.h3 layout="position" className="settings-card-title">This device</motion.h3>
                             <motion.p layout="position" className="settings-card-helper">
                               Sign-in is off here. Everything stays on this device.
@@ -6759,7 +6759,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           <p className="hint" role="status">{syncMsg}</p>
                         </MorphPresence>
 
-                        <motion.div layout className="settings-group">
+                        <motion.div layout="position" className="settings-group">
                           <motion.h3 layout="position" className="settings-group-heading">Preferences</motion.h3>
                           <HoverPillRows className="settings-row-list" role="group" aria-label="Preferences" pillRadius={`${shadeTokens.Radius.L}px`}>
                             <SwitchRow
@@ -6769,12 +6769,12 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               onToggle={() => { const next = !soundsOn; setSoundsOn(next); setSoundsEnabled(next); }}
                             />
                             {/* No hover StateLayer on tabs (Shifat 2026-12-30). */}
-                            <motion.div layout className="settings-theme-row" role="group" aria-label="Theme">
+                            <motion.div layout="position" className="settings-theme-row" role="group" aria-label="Theme">
                               <motion.span layout="position" className="settings-row-text">
                                 <motion.span layout="position" className="settings-row-label">Theme</motion.span>
                                 <span className="settings-row-helper">System, light, or dark.</span>
                               </motion.span>
-                              <motion.span layout className="settings-theme-segmented">
+                              <motion.span layout="position" className="settings-theme-segmented">
                                 <SegmentedTab ariaLabel="Theme" layoutId="theme" activeTab={themeMode}
                                   tabs={[{ id: "system", title: "System" }, { id: "light", title: "Light" }, { id: "dark", title: "Dark" }]}
                                   onTabClick={(id) => setThemeMode(id as ShadeThemeMode)} />
@@ -6788,10 +6788,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
 
 
                   {section === "install" && (
-                    <motion.section layout className="settings-section" id="install" aria-labelledby="install-heading">
+                    <motion.section layout="position" className="settings-section" id="install" aria-labelledby="install-heading">
                       <h2 id="install-heading" className="sr-only">Install</h2>
-                      <motion.div layout className="settings-detail-stack">
-                        <motion.section layout className="settings-card">
+                      <motion.div layout="position" className="settings-detail-stack">
+                        <motion.section layout="position" className="settings-card">
                           <motion.h3 layout="position" className="settings-card-title">
                             {installed ? "Installed" : "Add to home screen"}
                           </motion.h3>
@@ -6806,7 +6806,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           </motion.p>
                           <MorphSwap activeKey={!installed && installEvent ? "install" : !installed && !isIos() ? "back" : "none"} collapseGap={shadeTokens.Space.S}>
                           {!installed && installEvent ? (
-                            <motion.div layout className="settings-card-actions">
+                            <motion.div layout="position" className="settings-card-actions">
                               <Button 
                                 type="button"
                                 variant="primary"
@@ -6821,7 +6821,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               </Button>
                             </motion.div>
                           ) : !installed && !isIos() ? (
-                            <motion.div layout className="settings-card-actions">
+                            <motion.div layout="position" className="settings-card-actions">
                               <Button 
                                 type="button"
                                 variant="tertiary"

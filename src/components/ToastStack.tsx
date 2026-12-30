@@ -54,12 +54,12 @@ export function ToastStack({
   );
   const orbInk = getShadePalette(resolvedTheme).Base.Content[2];
   return (
-    <motion.div layout className={`toast-stack${aboveComposer ? " is-above-composer" : ""}`} aria-label="Notifications">
+    <motion.div layout="position" className={`toast-stack${aboveComposer ? " is-above-composer" : ""}`} aria-label="Notifications">
       <AnimatePresence initial={false}>
         {toasts.map((toast) => (
           <motion.div
             key={toast.id}
-            layout
+            layout="position"
             className={`toast${toast.actionLabel ? " has-action" : ""}`}
             role={toast.tone === "error" ? "alert" : "status"}
             aria-live={toast.tone === "error" ? "assertive" : "polite"}
@@ -73,7 +73,7 @@ export function ToastStack({
           >
             <AnimatePresence initial={false} mode="popLayout">
             {toast.key === HOME_STATUS_KEY && homeStatusOrbState(toast.text) && (
-              <motion.span key="orb" layout initial={reducedMotion ? false : { scale: 0.8 }} animate={{ scale: 1, transition: appearTransition }} exit={{ scale: 0.8, transition: departTransition }} style={{ display: "inline-flex", flex: "none" }}>
+              <motion.span key="orb" layout="position" initial={reducedMotion ? false : { scale: 0.8 }} animate={{ scale: 1, transition: appearTransition }} exit={{ scale: 0.8, transition: departTransition }} style={{ display: "inline-flex", flex: "none" }}>
               <Suspense fallback={null}>
                 <ThinkingOrb
                   className="toast-orb"
@@ -91,7 +91,7 @@ export function ToastStack({
             <motion.span layout="position" className="toast-text"><SwapText text={toast.text} wrap /></motion.span>
             <AnimatePresence initial={false} mode="popLayout">
             {toast.actionLabel && toast.onAction && (
-              <motion.span key="action" layout initial={reducedMotion ? false : { scale: 0.9 }} animate={{ scale: 1, transition: appearTransition }} exit={{ scale: 0.9, transition: departTransition }} style={{ display: "inline-flex", flex: "none" }}>
+              <motion.span key="action" layout="position" initial={reducedMotion ? false : { scale: 0.9 }} animate={{ scale: 1, transition: appearTransition }} exit={{ scale: 0.9, transition: departTransition }} style={{ display: "inline-flex", flex: "none" }}>
               <Button
                 type="button"
                 variant="tertiary"

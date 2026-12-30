@@ -439,9 +439,9 @@ export const HoverLayerGroup: React.FC<{
   const shared = useContext(HoverLayerContext);
   const { containerRef, layer, handlers } = useHoverLayer(pillRadius);
   // Nested group delegates: still exactly one layer for all Settings.
-  if (shared) return <motion.div layout initial={initial as never} animate={animate as never} exit={exit as never} className={className} style={{ position: 'relative' }}>{children}</motion.div>;
+  if (shared) return <motion.div layout="position" initial={initial as never} animate={animate as never} exit={exit as never} className={className} style={{ position: 'relative' }}>{children}</motion.div>;
   return (
-    <motion.div layout initial={initial as never} animate={animate as never} exit={exit as never} ref={containerRef as React.RefObject<HTMLDivElement>} className={className}
+    <motion.div layout="position" initial={initial as never} animate={animate as never} exit={exit as never} ref={containerRef as React.RefObject<HTMLDivElement>} className={className}
       style={{ position: 'relative' }} {...handlers}>
       <HoverLayerContext.Provider value={{ layer: null, handlers }}>
         {layer}
@@ -459,7 +459,7 @@ export const HoverPillRows: React.FC<HoverPillRowsProps> = ({
   return React.createElement(
     motion[as] as React.ElementType,
     {
-      layout: true,
+      layout: "position",
       initial, animate, exit,
       ref: shared ? undefined : own.containerRef,
       className, role, 'aria-label': ariaLabel,

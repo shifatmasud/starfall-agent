@@ -18,12 +18,12 @@ export function GenUiCard({
 }) {
   const morph = useMorphItemProps();
   return (
-    <motion.div layout className="genui-card">
+    <motion.div layout="position" className="genui-card">
       {card.media && <OutputView outputs={[card.media]} />}
       {card.title && <motion.div layout="position" className="genui-title">{card.title}</motion.div>}
       {card.body && <motion.div layout="position" className="genui-body">{card.body}</motion.div>}
       {card.items.length > 0 && (
-        <motion.dl layout className="genui-items" style={{ position: "relative" }}>
+        <motion.dl layout="position" className="genui-items" style={{ position: "relative" }}>
           <AnimatePresence initial={false} mode="popLayout">
           {card.items.map((item, i) => (
             <motion.div {...morph} className="genui-item" key={`${item.label}-${i}`}>
@@ -35,7 +35,7 @@ export function GenUiCard({
         </motion.dl>
       )}
       {card.actions.length > 0 && (
-        <motion.div layout className="genui-actions">
+        <motion.div layout="position" className="genui-actions">
           {card.actions.map((action, i) => (
             <Button
               key={`${action.label}-${i}`}

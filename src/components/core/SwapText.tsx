@@ -14,7 +14,7 @@ export function SwapText({ text, wrap = false }: { text: string; wrap?: boolean 
   const reduced = useReducedMotion();
   return (
     <motion.span
-      layout={!reduced}
+      layout={reduced ? false : "position"}
       data-swap-text={text}
       style={{
         position: "relative",
