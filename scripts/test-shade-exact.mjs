@@ -10,10 +10,10 @@ const theme = read("src/designTokens.js"), css = read("src/styles.css"),
 let bad = 0;
 const ok = (cond, msg) => { if (!cond) { console.error("FAIL", msg); bad++; } };
 
-// Divider single-edge geometry: upstream offsets ±2px, blur 1, spread -1.
-for (const s of ["0 -2px 1px -1px", "inset 0 2px 1px -1px", "0 2px 1px -1px",
-  "inset 0 -2px 1px -1px", "2px 0 1px -1px", "inset -2px 0 1px -1px",
-  "-2px 0 1px -1px", "inset 2px 0 1px -1px"])
+// Divider single-edge geometry: inset-only 1px (Shifat 2026-12-30:
+// all sides same, zero clipping — outer half clipped by overflow).
+for (const s of ["inset 0 0 0 1px", "inset 0 1px 0 0", "inset -1px 0 0 0",
+  "inset 0 -1px 0 0", "inset 1px 0 0 0"])
   ok(theme.includes(s), `divider edge missing ${s}`);
 // Focus = exact getOutline2px, no invented 1px outline anywhere.
 ok(!theme.includes("getOutline1px") && !css.includes("outline-1px") &&
