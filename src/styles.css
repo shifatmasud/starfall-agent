@@ -1428,9 +1428,21 @@ button[data-success] svg { flex: none; display: block; }
   flex: 1;
   min-height: 0;
   height: 100%;
-  width: 100%;
-  max-width: var(--layout-settings-max);
-  margin: 0 auto;
+  /* Bleed compensation on the scroller itself (visual audit
+     2026-12-30): settings rows/cards/back button pull Space M into
+     the gutter on both sides, but this scroller's clip sat exactly
+     on the page edge, so a focused row's outline lost both sides —
+     only straight top/bottom lines painted, square-cut at the clip
+     while the rounded StateLayer showed past them. Widening the
+     scroller by Space M each side (equal padding-inline, centred
+     with align-self so phone overflow splits evenly) moves the
+     clip to the row edge; content column, text and layout are
+     unchanged. Same pattern as the rail list / thread scrollers. */
+  width: calc(100% + 2 * var(--shade-space-m));
+  max-width: calc(var(--layout-settings-max) + 2 * var(--shade-space-m));
+  margin: 0;
+  align-self: center;
+  padding-inline: var(--shade-space-m);
   display: flex;
   flex-direction: column;
   gap: var(--shade-space-l);
@@ -2026,8 +2038,8 @@ select {
     padding: var(--shade-space-m) var(--shade-space-l) 0;
   }
   .settings-page {
-    max-width: var(--layout-settings-max);
-    margin: 0 auto;
+    /* Width/max-width/centering come from the base rule (Space M
+       bleed compensation included); desktop only widens the gap. */
     gap: var(--shade-space-xl);
   }
   .settings-header {

@@ -1017,4 +1017,25 @@ check("base content passes AA on every base surface", () => {
   }
 });
 
+// Settings focus ring sides clipped (visual audit 2026-12-30):
+// rows bleed Space M into the gutter, but the .settings-page
+// scroller clip sat on the page edge, so a focused row painted
+// only straight top/bottom outline lines, square-cut at the clip,
+// while its rounded StateLayer showed past them. The scroller
+// itself carries the bleed compensation (wider by Space M each
+// side + equal padding-inline, centred), like the rail/thread
+// scrollers; content column unchanged.
+check("settings scroller clip clears the Space M row bleed", () => {
+  assert.match(styles, /\.settings-page \{[^}]*width: calc\(100% \+ 2 \* var\(--shade-space-m\)\)/s,
+    "settings scroller must widen by Space M each side");
+  assert.match(styles, /\.settings-page \{[^}]*max-width: calc\(var\(--layout-settings-max\) \+ 2 \* var\(--shade-space-m\)\)/s,
+    "settings scroller max-width must include the bleed");
+  assert.match(styles, /\.settings-page \{[^}]*padding-inline: var\(--shade-space-m\)/s,
+    "settings scroller padding must offset the widening");
+  assert.match(styles, /\.settings-page \{[^}]*align-self: center/s,
+    "settings scroller must centre so phone overflow splits evenly");
+  assert.doesNotMatch(styles, /\.settings-page \{\s*max-width: var\(--layout-settings-max\);\s*margin: 0 auto;/s,
+    "desktop override must not undo the bleed compensation");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
