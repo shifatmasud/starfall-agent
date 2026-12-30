@@ -5474,6 +5474,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   type="button"
                                   variant="primary"
                                   size="M"
+                                  aria-label={isPairing ? `Connecting to ${server.name}…` : `Connect ${server.name}`}
                                   onClick={() => void testMcp(server)}
                                 >
                                   {isPairing ? "Connecting…" : "Connect"}
@@ -5486,6 +5487,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   type="button"
                                   variant="secondary"
                                   size="M"
+                                  aria-label={`Sign in to ${server.name} with OAuth`}
                                   onClick={() => {
                                     savePendingIntent(window.localStorage, { serverId: server.id, text: typedRef.current, now: Date.now() });
                                     void startOAuth(server.id, server.url).catch((err) => {
@@ -5507,6 +5509,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 type="button"
                                 variant="secondary"
                                 size="M"
+                                aria-label={server.paused ? `Resume ${server.name}` : `Pause ${server.name}`}
                                 onClick={() => updateServer(server.id, { paused: !server.paused })}
                               >
                                 <MorphIcon iconKey={server.paused ? "play" : "pause"} size={16}>
@@ -5520,6 +5523,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 type="button"
                                 variant="destructive"
                                 size="M"
+                                aria-label={`Disconnect ${server.name}`}
                                 onClick={() => {
                                   invalidateConnectionAttempt(server.id);
                                   void disconnectMcp(server.id);
@@ -5565,6 +5569,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   type="button"
                                   variant="destructive"
                                   size="M"
+                                  aria-label={`Remove saved key & headers for ${server.name}`}
                                   onClick={() => void clearConnectorAuth(server.id)}
                                 >
                                   Remove saved key &amp; headers

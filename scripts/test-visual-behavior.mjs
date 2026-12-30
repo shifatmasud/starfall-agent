@@ -784,6 +784,25 @@ check("AI key controls name their card (Gemini vs ChatGPT)", () => {
   assert.ok(!app.includes('ariaLabel="Voice"'), "bare Voice name must not return");
   assert.ok(!app.includes('ariaLabel="Reply length"'), "bare Reply length name must not return");
 });
+check("connector action buttons name their server", () => {
+  // Every connector card shared the identical action names Connect /
+  // Sign in with OAuth / Pause / Resume / Disconnect / Remove saved
+  // key & headers (measured headless 2026-12-30: InstaBox and
+  // DroidPod rows in sequence both said just "Connect"), while the
+  // same card's inputs already said `${server.name} link` etc., so a
+  // screen-reader or voice user could not tell which server an
+  // action would hit. Accessible names now carry the server,
+  // mirroring the input naming; visible labels are unchanged.
+  for (const name of [
+    "aria-label={isPairing ? `Connecting to ${server.name}\u2026` : `Connect ${server.name}`}",
+    "aria-label={`Sign in to ${server.name} with OAuth`}",
+    "aria-label={server.paused ? `Resume ${server.name}` : `Pause ${server.name}`}",
+    "aria-label={`Disconnect ${server.name}`}",
+    "aria-label={`Remove saved key & headers for ${server.name}`}",
+  ]) {
+    assert.ok(app.includes(name), `${name} named`);
+  }
+});
 check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
   // Correction 2026-12-25: sidebar account click (clean swap, rail
   // active-bg morph, drawer slide) feels better than blur fade.
