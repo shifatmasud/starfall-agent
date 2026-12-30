@@ -179,8 +179,12 @@ export default {
       return res;
     }
     if(req.method!=="GET"&&req.method!=="HEAD")return json({error:"not found"},404);
-    // SPA shell fallback for hash/deep links.
-    return env.ASSETS.fetch(new Request(new URL("/index.html",url),req));
+    // SPA shell fallback for hash/deep links. Never reuse req here:
+    // ASSETS.fetch(req) above already consumed its body stream, so
+    // new Request(url,req) throws "ReadableStream is disturbed" and
+    // the visitor gets a plain 500 (STARFALL-3) whenever a GET/HEAD
+    // arrives carrying a body. The shell needs method+headers only.
+    return env.ASSETS.fetch(new Request(new URL("/index.html",url),{method:req.method,headers:req.headers}));
   },
   async scheduled(event:ScheduledEvent,env:Env,ctx:ExecutionContext):Promise<void>{
     if(env.STARFALL_MODE==="entry")return; // entry runs no user cron

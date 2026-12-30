@@ -202,4 +202,29 @@ delete globalThis.__STARFALL_BROWSER;
     assert.equal(forged.status,400,"forged/expired state is expected auth traffic, not a 5xx Sentry error (STARFALL-2)");
   }finally{globalThis.fetch=realFetch}
 }
+// STARFALL-3: SPA shell fallback must not reuse the request after
+// ASSETS.fetch(req) consumed its body stream — a GET/HEAD arriving
+// with a body (scanner/bot traffic) threw "ReadableStream is
+// disturbed" in Cloudflare and got a plain 500 on entry deep links.
+// Node's Request constructor forbids GET-with-body, so build a
+// POST-with-body and override the method getter, as Cloudflare can
+// deliver such a request to the Worker.
+{
+  const shellEnv={STARFALL_MODE:"entry",ASSETS:{async fetch(req){
+    if(req.body)await req.text().catch(()=>{});
+    return new URL(req.url).pathname==="/index.html"
+      ? new Response("<!doctype html><title>shell</title>",{status:200,headers:{"Content-Type":"text/html"}})
+      : new Response("not found",{status:404});
+  }}};
+  const ctx={waitUntil(p){Promise.resolve(p).catch(()=>{})}};
+  const getWithBody=new Request("https://start.example/some/deep/link",{method:"POST",body:"probe-body",headers:{Accept:"text/html"}});
+  Object.defineProperty(getWithBody,"method",{value:"GET"});
+  const res=await workerMod.default.fetch(getWithBody,shellEnv,ctx);
+  assert.equal(res.status,200,"GET-with-body deep link serves shell, never disturbed-stream 500");
+  assert.match(await res.text(),/shell/);
+  const plain=await workerMod.default.fetch(new Request("https://start.example/some/deep/link"),shellEnv,ctx);
+  assert.equal(plain.status,200,"plain deep link still serves shell");
+  const post=await workerMod.default.fetch(new Request("https://start.example/some/deep/link",{method:"POST",body:"x"}),shellEnv,ctx);
+  assert.equal(post.status,404,"POST asset-miss stays plain 404, never shell");
+}
 console.log("cloudflare tests passed");
