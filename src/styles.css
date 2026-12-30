@@ -69,6 +69,45 @@ html {
 *::-webkit-scrollbar-thumb:active {
   --scrollbar-thumb-current: var(--shade-scrollbar-thumb-active);
 }
+/* Smaller cozy thumb, sidebar/settings only (Shifat 2026-12-30 23:31
+   "Scroll thumb should be smaller & cozy"): the native thumb box
+   stays Space.XS wide on the true right edge (hit area and layout
+   unchanged, no shift), but the painted pill inside it is 1px
+   narrower (Space.XS - Space.2XS/2 = 3px) with Space.2XS breathing
+   room at each end and round caps — a small soft pill hugging the
+   edge instead of a full-bleed bar. Position truth kept: pill
+   center and travel are the native thumb's, only paint insets.
+   Hover/drag grows paint back to the full Space.XS width and
+   deepens (existing tokens), so grabbing it feels generous.
+   Min-height Space.7XL keeps the thumb cozy, never a tiny nub,
+   on very long pages. Composer/thread/dropdown thumbs untouched. */
+.settings-page::-webkit-scrollbar-thumb,
+.rail-chat-list::-webkit-scrollbar-thumb {
+  --cozy-thumb-w: calc(var(--shade-space-xs) - var(--shade-space-2xs) / 2);
+  min-height: var(--shade-space-7xl);
+  background-color: transparent;
+  background-image:
+    radial-gradient(circle, var(--scrollbar-thumb-current) calc(var(--cozy-thumb-w) / 2), transparent calc(var(--cozy-thumb-w) / 2)),
+    radial-gradient(circle, var(--scrollbar-thumb-current) calc(var(--cozy-thumb-w) / 2), transparent calc(var(--cozy-thumb-w) / 2)),
+    linear-gradient(var(--scrollbar-thumb-current), var(--scrollbar-thumb-current));
+  background-size:
+    var(--cozy-thumb-w) var(--cozy-thumb-w),
+    var(--cozy-thumb-w) var(--cozy-thumb-w),
+    var(--cozy-thumb-w) calc(100% - var(--shade-space-xs) - var(--cozy-thumb-w));
+  background-position:
+    right 0 top var(--shade-space-2xs),
+    right 0 bottom var(--shade-space-2xs),
+    right 0 top calc(var(--shade-space-2xs) + var(--cozy-thumb-w) / 2);
+  background-repeat: no-repeat;
+}
+.settings-page::-webkit-scrollbar-thumb:hover,
+.rail-chat-list::-webkit-scrollbar-thumb:hover,
+.settings-page::-webkit-scrollbar-thumb:active,
+.rail-chat-list::-webkit-scrollbar-thumb:active {
+  background-image: linear-gradient(var(--scrollbar-thumb-current), var(--scrollbar-thumb-current));
+  background-size: 100% 100%;
+  background-position: right 0 top 0;
+}
 html, body, #root {
   height: 100%;
 }

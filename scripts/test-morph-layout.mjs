@@ -326,4 +326,25 @@ check("scrollbar right-edged, content column unchanged (Shifat 2026-12-30 23:13)
     "rail list scrollbar stays at rail right edge");
 });
 
+check("scroll thumb smaller cozy, sidebar/settings only (Shifat 2026-12-30 23:31)", () => {
+  // Painted pill 3px (Space.XS - Space.2XS/2) inside the unchanged
+  // Space.XS right-edge thumb box, Space.2XS end breathing room,
+  // round caps, Space.7XL min-height floor; hover/drag paint grows
+  // to full width. Scoped to settings + rail list: composer/thread
+  // thumbs keep the global full-paint rule.
+  const cozy = styles.match(/\.settings-page::-webkit-scrollbar-thumb,\s*\.rail-chat-list::-webkit-scrollbar-thumb \{[^}]*\}/)?.[0] ?? "";
+  assert.match(cozy, /--cozy-thumb-w: calc\(var\(--shade-space-xs\) - var\(--shade-space-2xs\) \/ 2\);/,
+    "cozy thumb paint must be 1px narrower than the Space.XS box");
+  assert.match(cozy, /min-height: var\(--shade-space-7xl\);/,
+    "cozy thumb needs the Space.7XL min-height floor, never a tiny nub");
+  assert.match(cozy, /radial-gradient\(circle/, "cozy thumb caps must be round");
+  assert.match(cozy, /right 0 top var\(--shade-space-2xs\)/,
+    "cozy thumb keeps Space.2XS end breathing room, right edge gap 0");
+  const hover = styles.match(/\.settings-page::-webkit-scrollbar-thumb:hover,[\s\S]*?background-position: right 0 top 0;\s*\}/)?.[0] ?? "";
+  assert.match(hover, /background-size: 100% 100%;/,
+    "hover/drag thumb paint must grow back to full width");
+  assert.ok(!/\.thread-area[^{]*::-webkit-scrollbar-thumb|\.composer[^{]*::-webkit-scrollbar-thumb|textarea[^{]*::-webkit-scrollbar-thumb/.test(styles),
+    "composer/thread thumb must stay untouched by the cozy rule");
+});
+
 console.log(`morph-layout: ${n} checks passed`);
