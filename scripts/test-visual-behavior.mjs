@@ -402,8 +402,8 @@ check("connector + settings rows share the one hover pill StateLayer", () => {
     "stationary pointerover/leave can steal the focus pill");
   assert.match(hoverRows, /const handleScroll = \(\) => \{[\s\S]*?if \(anchorOnCardRef\.current\) return;/,
     "scroll coupling can retarget away from keyboard focus");
-  assert.match(hoverRows, /anchorOnCardRef\.current && !stationaryPointer\(e\)\) \{ handlePointerOver\(e\); return; \}/,
-    "real pointer move must hand the focus pill to hover");
+  assert.match(hoverRows, /\(anchorOnCardRef\.current \|\| !rowRef\.current\) && !stationaryPointer\(e\)\) \{ handlePointerOver\(e\); return; \}/,
+    "real pointer move must hand the focus pill to hover and revive a shrunk pill inside a row");
 });
 check("expandable cards: full-area StateLayer clipped to card, not button row", () => {
   // Connector item + disclosure sections are the hover targets;

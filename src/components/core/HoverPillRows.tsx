@@ -37,6 +37,9 @@
  * pointerover then stole or shrank the keyboard-focus surface.
  * While focus anchors the layer, only a real pointer move hands
  * it to hover — scroll and stationary re-hit-tests never do.
+ * A real move also revives hover after the layer shrank for a
+ * non-row focus/pointer target (Back): moving inside one row
+ * fires no pointerover, so hover stayed dead under a moving mouse.
  */
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
@@ -176,8 +179,12 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
     pointerInsideRef.current = true;
     // A real move while keyboard focus anchors the layer is hover
     // intent: hand over through the same retarget path as pointerover
-    // (moving inside one row fires no pointerover to do it).
-    if (anchorOnCardRef.current && !stationaryPointer(e)) { handlePointerOver(e); return; }
+    // (moving inside one row fires no pointerover to do it). Same
+    // when the layer already shrank (focus on a non-row control like
+    // Back, pointer on a non-row control): no active row means a
+    // real move inside a row must revive hover, not stay dead until
+    // the pointer crosses a child boundary and pointerover fires.
+    if ((anchorOnCardRef.current || !rowRef.current) && !stationaryPointer(e)) { handlePointerOver(e); return; }
     lastPointerRef.current = { x: e.clientX, y: e.clientY, type: e.pointerType };
     trackPointer(e.clientX, e.clientY);
   };
