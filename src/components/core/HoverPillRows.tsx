@@ -32,6 +32,11 @@
  * Focus leaving the container shrinks the layer too (blur to a
  * non-focusable area / tab out): focus-in alone never fired on
  * the way out, so the surface stayed stuck on the last card.
+ * Resting-mouse guard (2026-12-30): Tab focus-scroll moves rows
+ * under a stationary mouse; scroll coupling / re-hit-test
+ * pointerover then stole or shrank the keyboard-focus surface.
+ * While focus anchors the layer, only a real pointer move hands
+ * it to hover — scroll and stationary re-hit-tests never do.
  */
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
@@ -130,9 +135,20 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
     };
   };
 
+  // A pointer event at the exact resting coordinates is a re-hit-test
+  // (content scrolled/moved under a stationary mouse), not intent.
+  const stationaryPointer = (e: React.PointerEvent) => {
+    const last = lastPointerRef.current;
+    return !!last && e.clientX === last.x && e.clientY === last.y;
+  };
+
   const handlePointerOver = (e: React.PointerEvent) => {
     if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
     pointerInsideRef.current = true;
+    // Keyboard focus owns the surface until the pointer really moves:
+    // a stationary re-hit-test must not retarget it or shrink it via
+    // the non-row branch below.
+    if (anchorOnCardRef.current && stationaryPointer(e)) return;
     const el = (e.target as HTMLElement).closest?.('[data-hover-row]') as HTMLElement | null;
     const next = el && containerRef.current?.contains(el) ? el : null;
     // Gap between rows: keep the same layer visible — hiding here
@@ -158,6 +174,10 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
     if (e.pointerType === 'touch') { handleTouchMove(e); return; }
     if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
     pointerInsideRef.current = true;
+    // A real move while keyboard focus anchors the layer is hover
+    // intent: hand over through the same retarget path as pointerover
+    // (moving inside one row fires no pointerover to do it).
+    if (anchorOnCardRef.current && !stationaryPointer(e)) { handlePointerOver(e); return; }
     lastPointerRef.current = { x: e.clientX, y: e.clientY, type: e.pointerType };
     trackPointer(e.clientX, e.clientY);
   };
@@ -184,6 +204,9 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
     const next = e.relatedTarget as Node | null;
     if (next && containerRef.current?.contains(next)) return;
     pointerInsideRef.current = false;
+    // Content scrolling away from a stationary mouse is not the user
+    // leaving: never shrink the keyboard-focus surface for it.
+    if (anchorOnCardRef.current && stationaryPointer(e)) return;
     leave();
   };
 
@@ -326,6 +349,11 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
      (scrollCoupled zeroes the move transition below), so the pill
      tracks content 1:1 instead of vanishing or lagging behind. */
   const handleScroll = () => {
+    // Keyboard focus anchors the layer inside the scrolling content,
+    // so it already travels glued to the focused card. Retargeting to
+    // the resting mouse here stole/shrank it on every Tab
+    // focus-scroll; scroll coupling is for hover only.
+    if (anchorOnCardRef.current) return;
     const last = lastPointerRef.current;
     if (!last || last.type === 'touch') { leave(); return; }
     if (!visible && !rowRef.current) return;

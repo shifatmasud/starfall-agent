@@ -394,6 +394,16 @@ check("connector + settings rows share the one hover pill StateLayer", () => {
   // tab out); focus-in alone left it stuck on the last card.
   assert.match(hoverRows, /onBlurCapture: handleBlur/, "pill must shrink when focus leaves the container");
   assert.match(hoverRows, /pointerInsideRef/, "blur must keep a real resting hover, not a stale pointer");
+  // Resting mouse must not steal/shrink the keyboard-focus pill when
+  // Tab focus-scroll moves rows under it; only a real pointer move
+  // hands the surface to hover.
+  assert.match(hoverRows, /stationaryPointer/, "stationary re-hit-test guard missing");
+  assert.match(hoverRows, /anchorOnCardRef\.current && stationaryPointer\(e\)\) return;/,
+    "stationary pointerover/leave can steal the focus pill");
+  assert.match(hoverRows, /const handleScroll = \(\) => \{[\s\S]*?if \(anchorOnCardRef\.current\) return;/,
+    "scroll coupling can retarget away from keyboard focus");
+  assert.match(hoverRows, /anchorOnCardRef\.current && !stationaryPointer\(e\)\) \{ handlePointerOver\(e\); return; \}/,
+    "real pointer move must hand the focus pill to hover");
 });
 check("expandable cards: full-area StateLayer clipped to card, not button row", () => {
   // Connector item + disclosure sections are the hover targets;
