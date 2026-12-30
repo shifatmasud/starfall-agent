@@ -1199,4 +1199,17 @@ check("rail rows are honest 48px hit targets", () => {
     "invisible hit extension must not return (it shifts the boundary)");
 });
 
+// Connector guide links (visual audit 2026-12-30): expanded connector
+// help ended in blue inline links 19px tall at 360px — the only blue
+// text in settings and under half the 48px touch rule, while the
+// settings-link style sat unused. Links now ride that style in a
+// full-height touch row.
+check("connector guide links are settings links with 48px targets", () => {
+  assert.match(app, /connector-guide-links[\s\S]{0,300}className="settings-link"/,
+    "guide links must use the settings link style, not global blue");
+  const settingsCss = readFileSync(new URL("../src/styles.settings.css", import.meta.url), "utf8");
+  assert.match(settingsCss, /\.connector-guide-links \.settings-link \{[^}]*min-height: var\(--shade-space-5xl\);/s,
+    "guide link targets must keep the 48px touch height");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

@@ -5397,11 +5397,9 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             {catalog.instructions.map((line) => (
                               <motion.p layout="position" className="settings-card-helper" key={line}>{line}</motion.p>
                             ))}
-                            <motion.p layout="position" className="settings-card-helper">
-                              {catalog.links.map((link, i) => (
-                                <span key={link.url}>{i > 0 ? " · " : ""}
-                                  <a href={link.url} target="_blank" rel="noreferrer">{link.label}</a>
-                                </span>
+                            <motion.p layout="position" className="settings-card-helper connector-guide-links">
+                              {catalog.links.map((link) => (
+                                <a key={link.url} className="settings-link" href={link.url} target="_blank" rel="noreferrer">{link.label}</a>
                               ))}
                             </motion.p>
                           </motion.div>

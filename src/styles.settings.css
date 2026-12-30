@@ -462,6 +462,20 @@
   text-underline-offset: calc(var(--shade-space-xs) - var(--layout-sr));
 }
 
+/* Connector guide links: one row of full-height touch targets in the
+   settings link style, never blue inline text inside the helper copy. */
+.connector-guide-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-group);
+}
+.connector-guide-links .settings-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--shade-space-5xl);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .settings-row-btn,
   .settings-choice-row,
