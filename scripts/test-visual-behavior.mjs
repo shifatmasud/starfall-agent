@@ -573,6 +573,22 @@ check("confirm bars return focus to opener, Escape cancels topmost only", () => 
   assert.equal((app.match(/e\.key === "Escape"[^}]*stopPropagation/g) ?? []).length >= 2, true,
     "Escape cancels each confirm bar without closing the page");
 });
+check("cloud Needs-your-yes rows return focus on Allow/Dismiss", () => {
+  // Allow/Dismiss removed the focused row and focus dropped to
+  // <body> (measured headless 2026-12-30), even with rows left.
+  // Row position + action are captured before removal; focus lands
+  // on the same action of the next remaining row, or the
+  // new-schedule input when the queue empties — only when focus
+  // sat inside the removed row or was already lost.
+  assert.match(app, /data-cloud-confirm=\{item\.id\}/,
+    "queue rows carry a focus-return anchor");
+  assert.match(app, /data-cloud-action="allow"/, "Allow is a focus target");
+  assert.match(app, /data-cloud-action="dismiss"/, "Dismiss is a focus target");
+  assert.match(app, /cloudFocusReturnRef\.current = \{/,
+    "row position + action captured before removal");
+  assert.match(app, /input\[aria-label="New schedule in plain words"\]/,
+    "empty queue falls back to the new-schedule input");
+});
 check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
   // Correction 2026-12-25: sidebar account click (clean swap, rail
   // active-bg morph, drawer slide) feels better than blur fade.

@@ -457,7 +457,42 @@ export default function App() {
       .catch(() => undefined);
     return () => { live = false; };
   }, [route, github?.user]);
+  // "Needs your yes" focus return (2026-12-30 audit): Allow/Dismiss
+  // removes the row the person is focused on and focus dropped to
+  // <body> (measured headless), same loss the confirm bars had.
+  // Remember the row position + action before removal; the effect
+  // below lands focus on the same action of the next remaining row,
+  // or the new-schedule input when the queue empties. Focus only
+  // moves when it sat inside the removed row (or was already lost),
+  // so resolving from elsewhere never steals it.
+  const cloudFocusReturnRef = useRef<{ index: number; action: string } | null>(null);
+  useEffect(() => {
+    const intent = cloudFocusReturnRef.current;
+    if (!intent) return;
+    cloudFocusReturnRef.current = null;
+    const ae = document.activeElement;
+    if (ae && ae !== document.body &&
+      !(ae instanceof HTMLElement && ae.closest("[data-cloud-confirm]"))) return;
+    const remaining = [...document.querySelectorAll<HTMLElement>("[data-cloud-confirm]")]
+      .filter((row) => cloudQueue.some((x) => x.id === row.dataset.cloudConfirm));
+    const row = remaining[Math.min(intent.index, remaining.length - 1)];
+    const target = row?.querySelector<HTMLElement>(`[data-cloud-action="${intent.action}"]`)
+      ?? row?.querySelector<HTMLElement>("button")
+      ?? document.querySelector<HTMLElement>('input[aria-label="New schedule in plain words"]');
+    target?.focus({ preventScroll: true });
+  }, [cloudQueue]);
   const clearCloudConfirm = useCallback((id: string) => {
+    const ae = document.activeElement;
+    if (ae instanceof HTMLElement) {
+      const rows = [...document.querySelectorAll<HTMLElement>("[data-cloud-confirm]")];
+      const row = ae.closest<HTMLElement>("[data-cloud-confirm]");
+      if (row && row.dataset.cloudConfirm === id) {
+        cloudFocusReturnRef.current = {
+          index: rows.indexOf(row),
+          action: ae.dataset.cloudAction ?? "dismiss",
+        };
+      }
+    }
     setCloudQueue((q) => q.filter((x) => x.id !== id));
     void fetch("/api/automation?mode=github", {
       method: "POST", credentials: "same-origin",
@@ -5913,7 +5948,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 <HoverPillRows as="ul" className="settings-row-list" pillRadius={`${shadeTokens.Radius.L}px`}>
                                   <AnimatePresence initial={false} mode="popLayout">
                                   {cloudQueue.map((item) => (
-                                    <motion.li {...morph} className="settings-row-item settings-record-item" key={item.id}>
+                                    <motion.li {...morph} className="settings-row-item settings-record-item" key={item.id} data-cloud-confirm={item.id}>
                                       <motion.p layout="position" className="settings-record-text">{item.actionText}</motion.p>
                                       <motion.p layout="position" className="hint">Waited in your cloud since {new Date(item.at).toLocaleString()}. Risky steps never run silently.</motion.p>
                                       <motion.div layout className="settings-card-actions">
@@ -5921,6 +5956,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                           type="button"
                                           variant="primary"
                                           size="M"
+                                          data-cloud-action="allow"
                                           onClick={() => {
                                             const schedule = memory.schedules.find((x) => x.id === item.scheduleId && !x.deleted);
                                             clearCloudConfirm(item.id);
@@ -5933,6 +5969,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                           type="button"
                                           variant="tertiary"
                                           size="M"
+                                          data-cloud-action="dismiss"
                                           onClick={() => clearCloudConfirm(item.id)}
                                         >
                                           Dismiss
