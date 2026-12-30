@@ -572,7 +572,13 @@ const Select = <T extends string = string>({ label, value, onChange, options, st
     else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       if (options[activeIdx]) handleSelect(options[activeIdx].value);
-    } else if (e.key === 'Escape') { e.preventDefault(); handleClose(); }
+    } else if (e.key === 'Escape') {
+      // Topmost layer only: stopPropagation so the window-level Escape
+      // handlers (Settings detail back, rail close) do not also fire on
+      // the same keypress (2026-12-30 audit: one Escape closed the
+      // dropdown AND left the AI key page for the settings list).
+      e.preventDefault(); e.stopPropagation(); handleClose();
+    }
     else if (e.key === 'Tab') { handleClose(); }
   };
 

@@ -32,6 +32,12 @@ for (const s of ["touchMovedRef", "TOUCH_SLOP", "scrollIntoView", "aria-haspopup
 ok(!select.includes("onTouchEnd={() => {\n        const targetIdx = hoveredIdx"),
   "Select still selects on any touch end (scroll-to-browse picks an option)");
 ok(select.includes("theme.space['Space.5XL']"), "Select option/trigger touch height missing");
+// Escape closes only the dropdown (topmost layer): it must stopPropagation
+// or the window-level Escape handlers also fire and leave the page
+// (2026-12-30 audit: one Escape closed the model list AND went back to
+// the settings list).
+ok(/e\.key === 'Escape'[\s\S]{0,400}e\.stopPropagation\(\); handleClose\(\);/.test(select),
+  "Select Escape does not stopPropagation (one Escape would close list + leave page)");
 ok(!select.includes("duration: 0.3"), "Select hardcoded hover duration returned (reuse Shade Time token)");
 ok(!select.includes("stiffness: 500, damping: 38"), "Select fast hover spring returned (must be shared 300ms transition)");
 
