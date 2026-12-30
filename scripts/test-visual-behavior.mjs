@@ -1050,4 +1050,15 @@ check("disclosure body bottom inset matches Space M", () => {
     "disclosure body must keep Space M below its last control");
 });
 
+// Empty Memory must not show Forget everything (visual audit
+// 2026-12-30): the red destructive pill contradicted "Nothing
+// saved yet" and grabbed the eye first (von Restorff) for an
+// action that can do nothing on zero records.
+check("forget everything hidden when memory empty", () => {
+  const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+  assert.match(app,
+    /<MorphPresence open=\{visibleRecords\(memory\.records\)\.length > 0\}[^>]*>\s*<motion\.div layout className="settings-danger-row">/s,
+    "danger row must exist only when a visible record exists");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

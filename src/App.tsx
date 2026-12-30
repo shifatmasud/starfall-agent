@@ -6052,6 +6052,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               <p className="hint" role="status">{syncMsg}</p>
                             </MorphPresence>
 
+                            <MorphPresence open={visibleRecords(memory.records).length > 0} collapseGap={shadeTokens.Space["2XL"]}>
                             <motion.div layout className="settings-danger-row">
                               <MorphSwap activeKey={confirmForgetAll ? "confirm" : "action"}>
                               {!confirmForgetAll ? (
@@ -6090,6 +6091,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               )}
                               </MorphSwap>
                             </motion.div>
+                            </MorphPresence>
                           </motion.div>
                         )}
                         </AnimatePresence>
