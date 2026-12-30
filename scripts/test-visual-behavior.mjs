@@ -772,6 +772,18 @@ check("message Copy buttons name their message", () => {
   assert.ok(!app.includes('aria-label={copiedMsgId === m.id ? "Copied" : "Copy"}'),
     "bare Copy/Copied names must not return");
 });
+check("AI key controls name their card (Gemini vs ChatGPT)", () => {
+  // Gemini and ChatGPT cards share the AI key page; both had a
+  // "Voice" select and a "Reply length" group (measured headless
+  // 2026-12-30: Reply length x2, different settings), while the
+  // model selects already said Gemini/ChatGPT model. Accessible
+  // names now carry the card; visible labels stay Voice/Reply length.
+  for (const name of ["Gemini voice", "ChatGPT voice", "Gemini reply length", "ChatGPT reply length"]) {
+    assert.ok(app.includes(`ariaLabel="${name}"`), `${name} named`);
+  }
+  assert.ok(!app.includes('ariaLabel="Voice"'), "bare Voice name must not return");
+  assert.ok(!app.includes('ariaLabel="Reply length"'), "bare Reply length name must not return");
+});
 check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
   // Correction 2026-12-25: sidebar account click (clean swap, rail
   // active-bg morph, drawer slide) feels better than blur fade.

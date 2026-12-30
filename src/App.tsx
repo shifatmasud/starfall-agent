@@ -6394,7 +6394,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   options={GEMINI_MODELS.map((m) => ({ value: m.id, label: m.label }))}
                                   onChange={(e) => setAi({ ...ai, geminiModel: e.target.value })} /></motion.div>
                               <motion.div layout className="ai-setting"><motion.span layout="position">Voice</motion.span>
-                                <ShadeSelect className="shade-select" ariaLabel="Voice" value={voice} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
+                                <ShadeSelect className="shade-select" ariaLabel="Gemini voice" value={voice} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
                                   options={LIVE_VOICES.map((v) => ({ value: v, label: v }))}
                                   onChange={(e) => { setVoice(e.target.value); try { localStorage.setItem(STORAGE_KEYS.voice, e.target.value); } catch { /* private mode */ } }} /></motion.div>
                               <motion.div layout className="ai-setting ai-setting-segmented"><motion.span layout="position">Thinking</motion.span>
@@ -6406,7 +6406,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   tabs={[{ id: "calm", title: "Calm" }, { id: "balanced", title: "Balanced" }, { id: "creative", title: "Creative" }]}
                                   onTabClick={(id) => setAi({ ...ai, geminiCreativity: id as AiSettings["geminiCreativity"] })} /></motion.div>
                               <motion.div layout className="ai-setting ai-setting-segmented"><motion.span layout="position">Reply length</motion.span>
-                                <SegmentedTab ariaLabel="Reply length" layoutId="gemini-length" activeTab={ai.geminiLength}
+                                <SegmentedTab ariaLabel="Gemini reply length" layoutId="gemini-length" activeTab={ai.geminiLength}
                                   tabs={[{ id: "short", title: "Short" }, { id: "normal", title: "Normal" }, { id: "long", title: "Long" }]}
                                   onTabClick={(id) => setAi({ ...ai, geminiLength: id as AiSettings["geminiLength"] })} /></motion.div>
                             </motion.div>
@@ -6460,7 +6460,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   options={GEMINI_MODELS.map((m) => ({ value: m.id, label: m.label }))}
                                   onChange={(e) => setAi({ ...ai, geminiModel: e.target.value })} /></motion.div>
                               <motion.div layout className="ai-setting"><motion.span layout="position">Voice</motion.span>
-                                <ShadeSelect className="shade-select" ariaLabel="Voice" value={voice} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
+                                <ShadeSelect className="shade-select" ariaLabel="Gemini voice" value={voice} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
                                   options={LIVE_VOICES.map((v) => ({ value: v, label: v }))}
                                   onChange={(e) => { setVoice(e.target.value); try { localStorage.setItem(STORAGE_KEYS.voice, e.target.value); } catch { /* private mode */ } }} /></motion.div>
                               <motion.div layout className="ai-setting ai-setting-segmented"><motion.span layout="position">Thinking</motion.span>
@@ -6472,7 +6472,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   tabs={[{ id: "calm", title: "Calm" }, { id: "balanced", title: "Balanced" }, { id: "creative", title: "Creative" }]}
                                   onTabClick={(id) => setAi({ ...ai, geminiCreativity: id as AiSettings["geminiCreativity"] })} /></motion.div>
                               <motion.div layout className="ai-setting ai-setting-segmented"><motion.span layout="position">Reply length</motion.span>
-                                <SegmentedTab ariaLabel="Reply length" layoutId="gemini-length-alt" activeTab={ai.geminiLength}
+                                <SegmentedTab ariaLabel="Gemini reply length" layoutId="gemini-length-alt" activeTab={ai.geminiLength}
                                   tabs={[{ id: "short", title: "Short" }, { id: "normal", title: "Normal" }, { id: "long", title: "Long" }]}
                                   onTabClick={(id) => setAi({ ...ai, geminiLength: id as AiSettings["geminiLength"] })} /></motion.div>
                             </motion.div>
@@ -6499,7 +6499,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 options={[{ value: "", label: chatgpt?.connected ? `Plan default${chatgpt.modelName ? ` · ${chatgpt.modelName}` : ""}` : "Plan default" }, ...(chatgpt?.models ?? []).map((m) => ({ value: m.slug, label: m.name }))]}
                                 onChange={(e) => setAi({ ...ai, chatgptModel: e.target.value })} /></motion.div>
                             <motion.div layout className="ai-setting"><motion.span layout="position">Voice</motion.span>
-                              <ShadeSelect className="shade-select" ariaLabel="Voice" value={voice} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
+                              <ShadeSelect className="shade-select" ariaLabel="ChatGPT voice" value={voice} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
                                 options={LIVE_VOICES.map((v) => ({ value: v, label: `${v} · Gemini` }))}
                                 onChange={(e) => { setVoice(e.target.value); try { localStorage.setItem(STORAGE_KEYS.voice, e.target.value); } catch { /* private mode */ } }} /></motion.div>
                             <motion.div layout className="ai-setting ai-setting-segmented"><motion.span layout="position">Reasoning</motion.span>
@@ -6507,7 +6507,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 tabs={[{ id: "low", title: "Fast" }, { id: "medium", title: "Balanced" }, { id: "high", title: "Deep" }]}
                                 onTabClick={(id) => setAi({ ...ai, chatgptReasoning: id as AiSettings["chatgptReasoning"] })} /></motion.div>
                             <motion.div layout className="ai-setting ai-setting-segmented"><motion.span layout="position">Reply length</motion.span>
-                              <SegmentedTab ariaLabel="Reply length" layoutId="chatgpt-length" activeTab={ai.chatgptLength}
+                              <SegmentedTab ariaLabel="ChatGPT reply length" layoutId="chatgpt-length" activeTab={ai.chatgptLength}
                                 tabs={[{ id: "short", title: "Short" }, { id: "normal", title: "Normal" }, { id: "long", title: "Long" }]}
                                 onTabClick={(id) => setAi({ ...ai, chatgptLength: id as AiSettings["chatgptLength"] })} /></motion.div>
                           </motion.div>
