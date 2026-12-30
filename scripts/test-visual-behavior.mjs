@@ -530,4 +530,28 @@ check("StateLayer follows instant in-body card growth to settle", () => {
     "follow loop must clean up on unmount/retarget");
 });
 
+// Position-only shift (growth above a keyboard-focused card pushes
+// it down, its own size unchanged) never fires ResizeObserver on
+// the card itself, so the shared StateLayer stayed highlighting the
+// old spot: the follow must also watch the container + direct
+// children + direct-child insertions, snap glued while shifting,
+// and carry the card-centre focus anchor with the card or the
+// circle leaves the surface (2026-12-30).
+check("StateLayer follows position-only card shift under focus", () => {
+  assert.match(hoverRows, /ro\.observe\(container\)/,
+    "hover layer must watch the container for growth above the active card");
+  assert.match(hoverRows, /for \(const child of container\.children\) ro\.observe\(child\)/,
+    "hover layer must watch direct children (fixed-height scroll lists)");
+  assert.match(hoverRows, /while \(ancestor && ancestor !== container\) \{[\s\S]*?for \(const sibling of ancestor\.parentElement\.children\) ro\.observe\(sibling\)/,
+    "hover layer must watch ancestors and their siblings (scroll-container groups)");
+  assert.match(hoverRows, /mo\?\.observe\(container, \{ childList: true \}\)/,
+    "hover layer must watch direct-child insertions above the active card");
+  assert.match(hoverRows, /scrollCoupled \|\| layoutCoupled \? \{ duration: 0 \}/,
+    "layout shift must snap glued like scroll coupling, not trail 300ms");
+  assert.match(hoverRows, /anchorOnCardRef\.current\) \{\s*pointerX\.set\(pointerX\.get\(\) \+ \(r\.left - prev\.left\)\)/,
+    "focus anchor must move with the shifted card");
+  assert.match(hoverRows, /mo\?\.disconnect\(\)/,
+    "insertion watch must clean up on unmount/retarget");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

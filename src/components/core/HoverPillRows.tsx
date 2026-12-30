@@ -25,6 +25,10 @@
  * list/group morphs size+position when rows are added, removed,
  * reordered, filtered or expanded, and ancestors morph with it.
  * The hover pill itself is untouched (shared StateLayer glide).
+ * Layout-shift coupling (2026-12-30): growth above the focused
+ * card pushes it without resizing it; the layer re-measures from
+ * container/sibling resizes and snaps glued to the moved card,
+ * focus anchor carried with it (hover re-hit-tests by itself).
  */
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
@@ -82,6 +86,15 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
   const lastPointerRef = useRef<{ x: number; y: number; type: string } | null>(null);
   const [scrollCoupled, setScrollCoupled] = useState(false);
   const scrollEndRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Layout-coupled: while the active card is being pushed by growth
+  // above it, the layer snaps glued to it (zero move transition,
+  // same coupling as scroll) instead of trailing 300ms behind.
+  const [layoutCoupled, setLayoutCoupled] = useState(false);
+  const layoutEndRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Focus anchors the circle at the card centre; pointer anchors it
+  // at the real pointer. Only a card-centre anchor moves with the
+  // card when layout pushes it, or the circle leaves the surface.
+  const anchorOnCardRef = useRef(false);
   const rectRef = useRef<Rect | null>(null);
   // Pointer in container coords; circle centre follows it exactly
   // like Button StateLayer (motion values, no re-render per move).
@@ -125,6 +138,7 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
       return;
     }
     lastPointerRef.current = { x: e.clientX, y: e.clientY, type: e.pointerType };
+    anchorOnCardRef.current = false;
     trackPointer(e.clientX, e.clientY);
     if (next !== rowRef.current) {
       rowRef.current = next; setActiveEl(next);
@@ -140,7 +154,7 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
     trackPointer(e.clientX, e.clientY);
   };
 
-  const leave = () => { setVisible(false); rowRef.current = null; setActiveEl(null); };
+  const leave = () => { setVisible(false); rowRef.current = null; setActiveEl(null); anchorOnCardRef.current = false; };
   // Keyboard: the same shared pill follows focus row to row (grow
   // origin = row centre); focus on a non-row control shrinks it.
   const handleFocus = (e: React.FocusEvent) => {
@@ -148,6 +162,7 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
     const next = el && containerRef.current?.contains(el) ? el : null;
     if (!next) { leave(); return; }
     const r = next.getBoundingClientRect();
+    anchorOnCardRef.current = true;
     trackPointer(r.left + r.width / 2, r.top + r.height / 2);
     if (next !== rowRef.current) {
       rowRef.current = next; setActiveEl(next);
@@ -178,6 +193,7 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
   };
   const handleTouchDown = (e: React.PointerEvent) => {
     if (e.pointerType !== 'touch') return;
+    anchorOnCardRef.current = false;
     scrubRef.current = beginScrub(e.clientX, e.clientY);
     rowRef.current = null; setActiveEl(null);
     setGeneration((g) => g + 1);
@@ -203,6 +219,8 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
   // scale-only at constant opacity (zero fade).
   useEffect(() => {
     if (!activeEl || !visible || typeof ResizeObserver === 'undefined') return;
+    const container = containerRef.current;
+    if (!container) return;
     let raf = 0;
     let frames = 0;
     const follow = () => {
@@ -212,7 +230,18 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
       const prev = rectRef.current;
       if (!prev || Math.abs(prev.top - r.top) > 0.5 || Math.abs(prev.left - r.left) > 0.5
         || Math.abs(prev.width - r.width) > 0.5 || Math.abs(prev.height - r.height) > 0.5) {
+        // Position-only shift (growth above pushes the focused card
+        // down, its own size unchanged): snap glued like scroll
+        // coupling, and carry a card-centre focus anchor with the
+        // card so the circle stays inside the surface.
+        if (prev && anchorOnCardRef.current) {
+          pointerX.set(pointerX.get() + (r.left - prev.left));
+          pointerY.set(pointerY.get() + (r.top - prev.top));
+        }
         rectRef.current = r; setRect(r);
+        setLayoutCoupled(true);
+        if (layoutEndRef.current) clearTimeout(layoutEndRef.current);
+        layoutEndRef.current = setTimeout(() => setLayoutCoupled(false), shadeTokens.Time['1x']);
       }
       // Instant in-body growth (e.g. a refusal alert mounting inside
       // an open card) layout-morphs the card via transform: the
@@ -227,9 +256,38 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
         raf = requestAnimationFrame(follow);
       }
     };
-    const ro = new ResizeObserver(() => { frames = 0; if (!raf) raf = requestAnimationFrame(follow); });
+    const schedule = () => { frames = 0; if (!raf) raf = requestAnimationFrame(follow); };
+    const ro = new ResizeObserver(schedule);
     ro.observe(activeEl);
-    return () => { ro.disconnect(); if (raf) cancelAnimationFrame(raf); };
+    // Position-only shift: the active card's own size never changes
+    // when growth above it (accordion/alert/async content) pushes it
+    // down, so observing it alone never fires and the surface stayed
+    // highlighting the old spot while keyboard focus sat on the
+    // moved card. What does resize is the growing branch: the
+    // container/direct children in flow lists, the card's ancestors
+    // (its list/group) inside a fixed-height scroll container, or a
+    // sibling of an ancestor (growth in the group above). Watch all
+    // of those, plus direct-child insertions above the card. Hover
+    // needs none of this — the browser re-hit-tests the stationary
+    // pointer and retargets — focus has no such event.
+    ro.observe(container);
+    for (const child of container.children) ro.observe(child);
+    let ancestor = activeEl.parentElement;
+    while (ancestor && ancestor !== container) {
+      ro.observe(ancestor);
+      if (ancestor.parentElement) {
+        for (const sibling of ancestor.parentElement.children) ro.observe(sibling);
+      }
+      ancestor = ancestor.parentElement;
+    }
+    const mo = typeof MutationObserver === 'undefined' ? null : new MutationObserver(schedule);
+    mo?.observe(container, { childList: true });
+    return () => {
+      ro.disconnect(); mo?.disconnect();
+      if (raf) cancelAnimationFrame(raf);
+      if (layoutEndRef.current) clearTimeout(layoutEndRef.current);
+      setLayoutCoupled(false);
+    };
     // measure is stable enough: it only reads refs + pillRadius.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeEl, visible]);
@@ -242,6 +300,7 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
     const last = lastPointerRef.current;
     if (!last || last.type === 'touch') { leave(); return; }
     if (!visible && !rowRef.current) return;
+    anchorOnCardRef.current = false;
     setScrollCoupled(true);
     if (scrollEndRef.current) clearTimeout(scrollEndRef.current);
     scrollEndRef.current = setTimeout(() => setScrollCoupled(false), shadeTokens.Time['1x']);
@@ -259,7 +318,7 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
       aria-hidden="true"
       initial={false}
       animate={{ x: rect.left, y: rect.top }}
-      transition={reducedMotion || scrollCoupled ? { duration: 0 } : {
+      transition={reducedMotion || scrollCoupled || layoutCoupled ? { duration: 0 } : {
         x: stateLayerMoveTransition, y: stateLayerMoveTransition,
       }}
       style={{
