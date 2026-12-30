@@ -414,6 +414,18 @@
   flex-wrap: wrap;
   gap: var(--space-related) var(--space-group);
   min-width: 0;
+  /* The 48px edit hit box must not double-count its invisible
+     padding (same pattern as .rail-chat-actions): without this the
+     kind label sat 28px from the card top and 20px from its text —
+     nearly the XL gap between cards — so label and text read as
+     separate chunks. Negative Space M top/bottom keeps the 48x48
+     target while the label hugs at Space L inset, Space S above
+     its text. */
+  /* Only while the edit button is present: in edit state the head
+     is the label alone and must keep its normal Space L inset. */
+}
+.settings-record-head:has(> button) {
+  margin-block: calc(-1 * var(--shade-space-m));
 }
 
 .settings-record-text {

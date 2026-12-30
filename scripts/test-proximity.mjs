@@ -35,6 +35,11 @@ assert.match(rule(settings, ".settings-disclosure-body"), /padding: var\(--shade
 assert.match(rule(settings, ".settings-subblock"), /padding-top: var\(--shade-space-s\)/);
 // Record cards: XL between cards, never tighter than card padding.
 assert.match(settings, /\.settings-record-item \+ \.settings-record-item \{ margin-top: var\(--space-section\); \}/);
+// Record head: the 48px edit hit box must not inflate the label row
+// (label was 28px from card top, 20px from its text vs XL between
+// cards). Negative Space M keeps the target, label hugs its text.
+assert.match(rule(settings, ".settings-record-head:has(> button)"),
+  /margin-block: calc\(-1 \* var\(--shade-space-m\)\)/);
 // AI selector rows separate at L, label->control stays XS.
 assert.match(settings, /\.ai-settings \{[^}]*gap: var\(--shade-space-l\)/);
 // Sidebar nav one clean list (Shifat 2026-12-29): no group labels,
