@@ -505,6 +505,16 @@ export default function App() {
   // inside the removed row (or was already lost), so forgetting
   // by voice or from elsewhere never steals it.
   const memoryFocusReturnRef = useRef<{ index: number } | null>(null);
+  // Attachment-chip remove focus return (2026-12-30 audit):
+  // removing a chip removed the focused remove button and focus
+  // dropped to <body> (measured headless), even with chips
+  // remaining — same loss as the rows above. removeAttachment
+  // remembers the chip position before removal; the effect by
+  // attachments lands focus on Remove of the next remaining chip,
+  // or "Add files" when the strip empties. Focus only moves when
+  // it sat inside the removed chip (or was already lost), so
+  // removing from elsewhere never steals it.
+  const attachmentFocusReturnRef = useRef<{ index: number } | null>(null);
   useEffect(() => {
     const intent = cloudFocusReturnRef.current;
     if (!intent) return;
@@ -2367,6 +2377,15 @@ export default function App() {
   };
 
   const removeAttachment = (id: string) => {
+    const ae = document.activeElement;
+    if (ae instanceof HTMLElement) {
+      const chips = [...document.querySelectorAll<HTMLElement>("[data-attachment-chip]")]
+        .filter((chip) => attachmentsRef.current.some((x) => x.id === chip.dataset.attachmentChip));
+      const chip = ae.closest<HTMLElement>("[data-attachment-chip]");
+      if (chip && chip.dataset.attachmentChip === id) {
+        attachmentFocusReturnRef.current = { index: chips.indexOf(chip) };
+      }
+    }
     const target = attachmentsRef.current.find((a) => a.id === id);
     if (target) revokeUrl(target.previewUrl);
     setAttachments((prev) => prev.filter((a) => a.id !== id));
@@ -3884,6 +3903,20 @@ export default function App() {
       ?? document.querySelector<HTMLElement>("[data-memory-add]");
     target?.focus({ preventScroll: true });
   }, [memory?.records]);
+  useEffect(() => {
+    const intent = attachmentFocusReturnRef.current;
+    if (!intent) return;
+    attachmentFocusReturnRef.current = null;
+    const ae = document.activeElement;
+    if (ae && ae !== document.body &&
+      !(ae instanceof HTMLElement && ae.closest("[data-attachment-chip]"))) return;
+    const remaining = [...document.querySelectorAll<HTMLElement>("[data-attachment-chip]")]
+      .filter((chip) => attachments.some((x) => x.id === chip.dataset.attachmentChip));
+    const chip = remaining[Math.min(intent.index, remaining.length - 1)];
+    const target = chip?.querySelector<HTMLElement>('[data-attachment-action="remove"]')
+      ?? document.querySelector<HTMLElement>("[data-attachment-add]");
+    target?.focus({ preventScroll: true });
+  }, [attachments]);
   const activeWorking = listening || liveState === "connecting" || busy;
   // All status — outcomes anywhere, ongoing Listening/Connecting/
   // Working on the Hello homepage only — is the stacked bottom-center
@@ -5120,7 +5153,7 @@ export default function App() {
                 style={{ paddingBottom: attachments.length > 0 ? shadeTokens.Space.S : 0 }}>
                   <AnimatePresence initial={false} mode="popLayout">
                   {attachments.map((a) => (
-                    <motion.div {...morph} key={a.id} className="attach-chip" role="listitem" data-layout="true">
+                    <motion.div {...morph} key={a.id} className="attach-chip" role="listitem" data-layout="true" data-attachment-chip={a.id}>
                       {a.kind === "image" && a.previewUrl ? (
                         <img className="attach-thumb" src={a.previewUrl} alt="" />
                       ) : (
@@ -5137,6 +5170,7 @@ export default function App() {
                         variant="tertiary"
                         size="S"
                         tone="muted"
+                        data-attachment-action="remove"
                         onClick={() => removeAttachment(a.id)}
                         aria-label={`Remove ${a.name}`}
                         title={`Remove ${a.name}`}
@@ -5154,6 +5188,7 @@ export default function App() {
                     variant="tertiary"
                     size="M"
                     tone="muted"
+                    data-attachment-add=""
                     onClick={() => fileInputRef.current?.click()}
                     aria-label="Add files"
                     title="Add files"

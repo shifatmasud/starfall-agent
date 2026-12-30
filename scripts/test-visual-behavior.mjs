@@ -732,6 +732,26 @@ check("memory rows return focus on forget", () => {
   assert.match(app, /\[data-memory-add\]/,
     "empty list falls back to Add a memory");
 });
+check("attachment chips return focus on remove", () => {
+  // Removing an attachment chip removed the focused remove button
+  // and focus dropped to <body> (measured headless 2026-12-30),
+  // even with chips left. Chip position is captured before
+  // removal; focus lands on the named Remove of the next
+  // remaining chip, or "Add files" when the strip empties — only
+  // when focus sat inside the removed chip or was already lost,
+  // so removing from elsewhere never steals it. Mirrors memory
+  // rows.
+  assert.match(app, /data-attachment-chip=\{a\.id\}/,
+    "chips carry a focus-return anchor");
+  assert.match(app, /data-attachment-action="remove"/,
+    "remove is a focus target");
+  assert.match(app, /attachmentFocusReturnRef\.current = \{/,
+    "chip position captured before removal");
+  assert.match(app, /\[data-attachment-action="remove"\]/,
+    "focus lands on next chip remove");
+  assert.match(app, /\[data-attachment-add\]/,
+    "empty strip falls back to Add files");
+});
 check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
   // Correction 2026-12-25: sidebar account click (clean swap, rail
   // active-bg morph, drawer slide) feels better than blur fade.
