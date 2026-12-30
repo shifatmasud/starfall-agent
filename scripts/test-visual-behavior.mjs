@@ -493,6 +493,27 @@ check("attachment-only composer primary is Send, Talk secondary", () => {
   assert.match(slot, /hasSendable \? sendTyped : startTalking/);
   assert.match(slot, /!activeWorking && hasSendable/);
 });
+check("Enter while a typed turn is busy keeps words, no parallel turn", () => {
+  // A typed turn never set busy, so Enter mid-turn cleared the
+  // composer and ran a second concurrent dispatch/text-reply;
+  // replies landed out of order (2026-12-30 audit). One in-flight
+  // typed turn only; Live voice typing stays exempt.
+  assert.match(app, /const typedTurnRef = useRef\(false\);/);
+  const gate = app.slice(app.indexOf("const beginTypedTurn"), app.indexOf("const sendTyped"));
+  assert.match(gate, /if \(liveState === "live"\) return true;/);
+  assert.match(gate, /typedTurnRef\.current \|\| busy \|\| busyRef\.current/);
+  assert.match(gate, /still working on the last one\. Your words stay here/);
+  const send = app.slice(app.indexOf("const sendTyped"), app.indexOf("Drain the offline outbox"));
+  assert.ok(send.indexOf("beginTypedTurn(true)") < send.indexOf("setAttachments([]);"),
+    "gate must run before the composer/attachments are cleared");
+  assert.match(send, /beginTypedTurn\(false\)/, "GenUI prompt tap shares the gate");
+  assert.equal((send.match(/typedTurnRef\.current = false/g) || []).length, 2,
+    "both send paths release the turn in finally");
+  assert.match(app, /await handleDemoGoalRef\.current\(text\);/,
+    "demo turn awaited so the guard covers it");
+  assert.match(app, /e\.key === "Enter" && !e\.shiftKey && !e\.nativeEvent\.isComposing/,
+    "IME-composing Enter still never sends");
+});
 check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
   // Correction 2026-12-25: sidebar account click (clean swap, rail
   // active-bg morph, drawer slide) feels better than blur fade.

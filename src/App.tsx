@@ -731,6 +731,11 @@ export default function App() {
   const pendingRef = useRef(pending);
   pendingRef.current = pending;
   const busyRef = useRef(false);
+  // One typed turn in-flight at a time (2026-12-30 audit): a typed
+  // turn never set busy, so Enter mid-turn cleared the composer and
+  // ran a second concurrent dispatch/text-reply; replies landed out
+  // of order and tool actions could double-run.
+  const typedTurnRef = useRef(false);
   const userTextRef = useRef("");
   const agentTextRef = useRef("");
   const memoryRef = useRef<MemoryState | null>(null);
@@ -2129,7 +2134,9 @@ export default function App() {
           pushMessage("assistant", String(outcome.error));
         }
       } else {
-        void handleDemoGoalRef.current(text);
+        // Awaited so the typed-turn guard covers the whole demo
+        // turn, not just the pushMessage before it.
+        await handleDemoGoalRef.current(text);
       }
       return;
     }
@@ -2201,7 +2208,7 @@ export default function App() {
     } else {
       pushMessage("user", text, payload.threadMeta);
       log(text ? `You: “${text}” (${fileSummary})` : `You shared ${fileSummary}.`, "you");
-      void handleDemoGoalRef.current(payload.combinedText);
+      await handleDemoGoalRef.current(payload.combinedText);
     }
   }, [getDispatcher, log, pushMessage, serverDispatch, setFileMessage]);
 
@@ -2587,6 +2594,23 @@ export default function App() {
     }
   };
 
+  // Enter/button send share this gate: while a typed turn (or a
+  // running tool/demo goal) is in-flight, a second send keeps its
+  // words in the composer instead of clearing them into a parallel
+  // turn. Typing during a Live voice session is exempt — Live owns
+  // its own turn-taking and sendText is conversational there.
+  const beginTypedTurn = (keepWords: boolean): boolean => {
+    if (liveState === "live") return true;
+    if (typedTurnRef.current || busy || busyRef.current) {
+      setStatus(keepWords
+        ? "One moment — Starfall is still working on the last one. Your words stay here; send again when it answers."
+        : "One moment — Starfall is still working on the last one. Try again when it answers.");
+      return false;
+    }
+    typedTurnRef.current = true;
+    return true;
+  };
+
   const sendTyped = () => {
     const rawText = typed.trim();
     const text = expandMacro(rawText, memoryRef.current?.records ?? []);
@@ -2603,6 +2627,8 @@ export default function App() {
       setStatus("Offline. Saved here — Starfall will send it when you reconnect.");
       return;
     }
+    const guarded = liveState !== "live";
+    if (!beginTypedTurn(true)) return;
     unlockUiSounds();
     playUiSound("send");
     setTyped("");
@@ -2611,15 +2637,15 @@ export default function App() {
     if (fileInputRef.current) fileInputRef.current.value = "";
     // Text never waits on the voice button: await the saved key, then
     // route live / typed-pipeline / demo by state alone.
-    void ensureKeyLoaded().then((key) => {
+    void ensureKeyLoaded().then(async (key) => {
       const route = textSendRoute({
         liveOpen: liveState === "live",
         keyReady: Boolean(key),
       });
-      void sendAttachmentsAndText(
+      await sendAttachmentsAndText(
         text, items, route === "typed-pipeline" ? "not-live" : route,
       );
-    });
+    }).finally(() => { if (guarded) typedTurnRef.current = false; });
   };
 
   // Generative UI action tap: the person's own tap sends the prompt
@@ -2627,17 +2653,19 @@ export default function App() {
   const sendPrompt = (prompt: string) => {
     const text = prompt.trim();
     if (!text) return;
+    const guarded = liveState !== "live";
+    if (!beginTypedTurn(false)) return;
     unlockUiSounds();
     playUiSound("send");
-    void ensureKeyLoaded().then((key) => {
+    void ensureKeyLoaded().then(async (key) => {
       const route = textSendRoute({
         liveOpen: liveState === "live",
         keyReady: Boolean(key),
       });
-      void sendAttachmentsAndText(
+      await sendAttachmentsAndText(
         text, [], route === "typed-pipeline" ? "not-live" : route,
       );
-    });
+    }).finally(() => { if (guarded) typedTurnRef.current = false; });
   };
 
   sendPromptRef.current = sendPrompt;
