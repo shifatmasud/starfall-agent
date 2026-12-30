@@ -966,13 +966,33 @@ check("connector helper spans full row width", () => {
     "connector rows must carry the wrap layout class");
   assert.match(app, /className="connector-row-helper"/,
     "connector helper must render as the full-width row line");
-  assert.match(app, /className="settings-row-helper connector-row-helper">Your apps and memory/,
+  assert.match(app, /className="settings-row-helper connector-row-helper-text">Your apps and memory/,
     "Upsy helper must use the same full-width line");
   const settingsCss = readFileSync(new URL("../src/styles.settings.css", import.meta.url), "utf8");
   assert.match(settingsCss, /\.connector-row-btn \{[^}]*flex-wrap: wrap/,
     "connector row must wrap the helper to its own line");
   assert.match(settingsCss, /\.connector-row-helper \{[^}]*flex: 1 1 100%/,
     "connector helper must span the full row width");
+});
+
+// Connector title squeezed by status (visual audit 2026-12-30):
+// status in the title trail left a 156px label column at 360px, so
+// "InstaBox (cloud computer)" (207px natural) and "BrowserPod
+// (browser)" (172px) wrapped to 2 lines, rows 114px vs 93px
+// siblings. Status pill now rides the helper line right-aligned;
+// chevron alone keeps the title line, every title one line.
+check("connector status rides helper line, title one line", () => {
+  assert.match(app, /settings-status-pill connector-row-status \$\{statusTone\}/,
+    "connector status pill must sit on the helper line");
+  assert.match(app, /settings-status-pill connector-row-status \$\{upsyStatusTone\}/,
+    "Upsy status pill must sit on the helper line");
+  assert.ok(!/settings-row-trail">[\s\S]{0,200}settings-status-pill/.test(app),
+    "no status pill may return to the title trail");
+  const settingsCss = readFileSync(new URL("../src/styles.settings.css", import.meta.url), "utf8");
+  assert.match(settingsCss, /\.connector-row-helper \{[^}]*display: flex/,
+    "helper line must lay out helper text + status");
+  assert.match(settingsCss, /\.connector-row-status \{[^}]*flex: none/,
+    "status pill must keep its natural width on the helper line");
 });
 
 // Base color a11y (visual audit 2026-12-30): every Base Content

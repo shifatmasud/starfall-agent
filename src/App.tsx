@@ -5383,9 +5383,6 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                         </motion.span>
                       </motion.span>
                       <motion.span layout="position" className="settings-row-trail">
-                        <motion.span layout className={`settings-status-pill ${statusTone}`}>
-                          {plainServerStatus(server)}{routeLabel ? ` · ${routeLabel}` : ""}
-                        </motion.span>
                         <CaretDown
                           size={16}
                           aria-hidden="true"
@@ -5396,9 +5393,8 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           (visual audit 2026-12-30): inside the lead column
                           it measured 156px of the 336px row and wrapped to
                           3 lines beside an empty right half. */}
-                      {(isConnected && server.tools.length > 0) || DEFAULT_PRESET_NOTES.has(server.note) ? (
                       <motion.span layout="position" className="connector-row-helper">
-                        <MorphSwap activeKey={isConnected && server.tools.length > 0 ? "tools" : DEFAULT_PRESET_NOTES.has(server.note) ? "note" : "none"}>
+                        <MorphSwap fill className="connector-row-helper-text" activeKey={isConnected && server.tools.length > 0 ? "tools" : DEFAULT_PRESET_NOTES.has(server.note) ? "note" : "none"}>
                         {isConnected && server.tools.length > 0 ? (
                           <span className="settings-row-helper">
                             {server.tools.length} action{server.tools.length === 1 ? "" : "s"} ready
@@ -5407,8 +5403,17 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           <span className="settings-row-helper">{server.note}</span>
                         ) : null}
                         </MorphSwap>
+                        {/* Status sits on the helper line (visual audit
+                            2026-12-30): in the title trail it squeezed the
+                            label column to 156px, wrapping "InstaBox
+                            (cloud computer)" (207px natural) and
+                            "BrowserPod (browser)" (172px) to 2 lines and
+                            those rows to 114px vs 93px siblings at 360px.
+                            Chevron alone keeps the title line. */}
+                        <motion.span layout className={`settings-status-pill connector-row-status ${statusTone}`}>
+                          {plainServerStatus(server)}{routeLabel ? ` · ${routeLabel}` : ""}
+                        </motion.span>
                       </motion.span>
-                      ) : null}
                     </RowButton>
                     <AccordionBody open={isExpanded} id={`connector-body-${server.id}`} className="settings-disclosure-body connector-body">
                         <MorphPresence open={showNote} collapseGap={shadeTokens.Space.M}>
@@ -5663,12 +5668,14 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   </motion.span>
                                 </motion.span>
                                 <motion.span layout="position" className="settings-row-trail">
-                                  <motion.span layout className={`settings-status-pill ${upsyStatusTone}`}>
-                                    {upsyStatusLabel}
-                                  </motion.span>
                                   <CaretRight size={16} aria-hidden="true" />
                                 </motion.span>
-                                <span className="settings-row-helper connector-row-helper">Your apps and memory — runs in the cloud.</span>
+                                <span className="connector-row-helper">
+                                  <span className="settings-row-helper connector-row-helper-text">Your apps and memory — runs in the cloud.</span>
+                                  <motion.span layout className={`settings-status-pill connector-row-status ${upsyStatusTone}`}>
+                                    {upsyStatusLabel}
+                                  </motion.span>
+                                </span>
                               </RowButton>
                             </motion.li>
                             <AnimatePresence initial={false} mode="popLayout">

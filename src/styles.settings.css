@@ -184,6 +184,20 @@
   flex: 1 1 100%;
   min-width: 0;
   padding-left: calc(var(--shade-space-xl) + var(--shade-space-m));
+  /* Status pill rides the helper line, right-aligned in one column;
+     the title line keeps only the chevron so long connector names
+     stay on one line at 360px (visual audit 2026-12-30). */
+  display: flex;
+  align-items: flex-start;
+  gap: var(--shade-space-s);
+}
+.connector-row-helper-text {
+  flex: 1;
+  min-width: 0;
+}
+.connector-row-status {
+  flex: none;
+  white-space: nowrap;
 }
 
 .connector-app-icon img {
