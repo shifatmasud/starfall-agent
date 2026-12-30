@@ -943,4 +943,16 @@ check("connector disclosures name their server", () => {
     "Accordion header must carry the accessible name");
 });
 
+// Rail avatar initials clipped (visual audit 2026-12-30): the circle
+// is label-l-lh (20px) with overflow:hidden, but .avatar-initials set
+// no font-size, so two letters inherited Label L 14px and measured
+// 21.1px wide — both sides clipped. Initials use Label S tokens; the
+// large profile avatar keeps Label L.
+check("rail avatar initials fit their 20px circle", () => {
+  assert.match(styles, /\.avatar-initials\{[^}]*font-size:var\(--shade-label-s-size\)/,
+    "initials must use Label S size, not inherit Label L");
+  assert.match(styles, /\.avatar-initials-lg\{[^}]*font-size:var\(--shade-label-l-size\)/,
+    "large profile initials keep Label L size");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

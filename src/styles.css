@@ -2143,8 +2143,12 @@ p, .settings-row-helper, .settings-intro, .rail-chats-empty {
 .mcp-consent-title{margin:0;font-size:var(--shade-title-l-size);line-height:var(--shade-title-l-lh);font-weight:var(--shade-title-l-weight);letter-spacing:var(--shade-title-l-ls)}
 .mcp-consent-actions{width:100%;display:flex;flex-direction:column;gap:var(--shade-space-s);margin-top:var(--shade-space-m)}
 .mcp-consent-actions form{width:100%}
-.avatar-initials{display:grid;place-items:center;width:100%;height:100%;font-weight:var(--shade-label-l-weight);color:var(--shade-base-content-1)}
-.avatar-initials-lg{font-size:var(--shade-label-l-size)}
+/* Rail avatar circle is label-l-lh (20px) wide: initials must use
+   Label S (11px), not inherit Label L (14px) — two letters measured
+   21.1px in the 20px circle and overflow:hidden clipped both sides
+   (visual audit 2026-12-30). Large profile avatar keeps Label L. */
+.avatar-initials{display:grid;place-items:center;width:100%;height:100%;font-size:var(--shade-label-s-size);line-height:var(--shade-label-s-lh);letter-spacing:var(--shade-label-s-ls);font-weight:var(--shade-label-l-weight);color:var(--shade-base-content-1)}
+.avatar-initials-lg{font-size:var(--shade-label-l-size);line-height:var(--shade-label-l-lh);letter-spacing:var(--shade-label-l-ls)}
 .account-profile-avatar{display:grid;place-items:center}
 
 /* Every hover = one shared Button StateLayer pill (HoverLayerGroup);
