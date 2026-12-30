@@ -353,6 +353,13 @@ export const getShadeCssVars = (resolved = "dark") => {
     "--shade-space-12xl": px(Space["12XL"]),
     "--shade-space-13xl": px(Space["13XL"]),
     "--shade-space-14xl": px(Space["14XL"]),
+    // Unified spacing relationships (Shifat 2026-12-30): one ladder,
+    // inside always smaller than between — related S, group L,
+    // section XL, page 2XL. Never equal, never inverted.
+    "--space-related": px(Space.S),
+    "--space-group": px(Space.L),
+    "--space-section": px(Space.XL),
+    "--space-page": px(Space["2XL"]),
     "--shade-panel-width": px(Space.Panel.Width),
     "--shade-panel-height": px(Space.Panel.Height),
 

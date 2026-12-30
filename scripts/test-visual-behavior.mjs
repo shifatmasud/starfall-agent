@@ -53,7 +53,7 @@ check("memory Save idle icon is Brain, success check kept", () => {
   assert.match(success, /AnimatedCheckIcon/, "success check removed");
 });
 check("Edit/Forget icons same exact size", () => {
-  const rec = app.slice(app.indexOf("settings-record-actions"), app.indexOf("settings-danger-row"));
+  const rec = app.slice(app.indexOf("data-memory-row"), app.indexOf("settings-danger-row"));
   assert.match(rec, /<PencilSimple size=\{18\}/);
   assert.match(rec, /<Trash size=\{18\}/);
 });
@@ -65,10 +65,10 @@ check("theme row class does not collide with record/list rows", () => {
   assert.match(settings, /\.settings-theme-row\s*\{/);
   assert.match(app, /settings-theme-row/);
 });
-check("record items stretch, actions equal balance, no shout", () => {
+check("record items stretch, actions natural size, no shout", () => {
   assert.match(settings, /\.settings-record-item\s*\{[^}]*align-items:\s*stretch/);
   assert.match(settings, /\.settings-record-actions\s*\{[^}]*width:\s*100%/);
-  assert.match(settings, /\.settings-record-actions > button\s*\{[^}]*flex:\s*1 1 0/);
+  assert.match(settings, /\.settings-record-actions > button\s*\{[^}]*flex:\s*none/);
 });
 
 // --- Accordion clip: visible after open animation completes ---
@@ -114,7 +114,7 @@ check("all settings pages present", () => {
     assert.ok(app.includes(`section === "${s}"`), `missing page ${s}`);
 });
 check("memory actions order: Edit (secondary) before Forget (destructive)", () => {
-  const rec = app.slice(app.indexOf("settings-record-actions"), app.indexOf("settings-danger-row"));
+  const rec = app.slice(app.indexOf("data-memory-row"), app.indexOf("settings-danger-row"));
   assert.ok(rec.indexOf('variant="secondary"') < rec.indexOf('variant="destructive"'));
 });
 check("empty Save/Add cannot look enabled", () => {
@@ -1072,6 +1072,22 @@ check("MCP primary is Copy link, key creation secondary", () => {
     "Copy link (first OAuth step) must be the primary");
   assert.match(app, /variant="secondary" size="M" data-mcp-key-create="true"/,
     "Create API key (the Or path) must stay secondary");
+});
+
+// Declutter redo (Shifat 2026-12-30 "too much buttons"): schedule card
+// shows ONE icon control (Pause/Resume in head) + one More disclosure;
+// Snooze/Trusted/Always-on/Run/Delete are labelled rows inside it.
+// Memory row shows ONE Edit icon; Forget lives in edit mode.
+check("record cards show at most two visible controls", () => {
+  assert.match(app, /MoreDisclosure label="More" ariaLabel=\{`More actions for schedule:/,
+    "secondary schedule actions must hide behind one More disclosure");
+  assert.match(app, /record-more-actions/,
+    "disclosure actions must use the unified related-gap column");
+  const settingsCss = readFileSync(new URL("../src/styles.settings.css", import.meta.url), "utf8");
+  assert.match(settingsCss, /\.record-more-actions \{[^}]*gap: var\(--space-related\);/s,
+    "more-actions gap must be the related rung of the spacing ladder");
+  assert.doesNotMatch(app, /settings-card-actions settings-record-actions/,
+    "memory view must not render a stretched action row");
 });
 
 console.log(`visual-behavior: ${n} checks passed`);

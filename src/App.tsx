@@ -5951,6 +5951,17 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     <motion.li {...morph} className="settings-row-item settings-record-item" key={r.id} data-memory-row={r.id}>
                                       <motion.div layout="position" className="settings-record-head">
                                         <motion.span layout className="pill">{MEMORY_KINDS.find((k) => k.id === r.kind)?.label ?? r.kind}</motion.span>
+                                        {editMemId !== r.id && (
+                                          <Button
+                                            type="button"
+                                            variant="tertiary"
+                                            size="M"
+                                            aria-label={`Edit memory: ${r.text}`} title="Edit"
+                                            onClick={() => { setEditMemId(r.id); setEditMemText(r.text); setEditMemMsg(""); }}
+                                          >
+                                            <PencilSimple size={18} weight="regular" aria-hidden="true" />
+                                          </Button>
+                                        )}
                                       </motion.div>
                                       <MorphSwap activeKey={editMemId === r.id ? "edit" : "view"}>
                                       {editMemId === r.id ? (
@@ -5996,6 +6007,30 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                             </Button>
                                           </motion.div>
                                         </motion.div>
+                                        <motion.div layout className="settings-card-actions">
+                                          <Button
+                                            type="button"
+                                            variant="destructive"
+                                            size="M"
+                                            data-memory-action="forget"
+                                            aria-label={`Forget memory: ${r.text}`}
+                                            onClick={() => {
+                                              const ae = document.activeElement;
+                                              if (ae instanceof HTMLElement) {
+                                                const rows = [...document.querySelectorAll<HTMLElement>("[data-memory-row]")]
+                                                  .filter((row) => visibleRecords(memory.records).some((x) => x.id === row.dataset.memoryRow));
+                                                const row = ae.closest<HTMLElement>("[data-memory-row]");
+                                                if (row && row.dataset.memoryRow === r.id) {
+                                                  memoryFocusReturnRef.current = { index: rows.indexOf(row) };
+                                                }
+                                              }
+                                              void deleteMemory(r.id).then(touchMemory);
+                                            }}
+                                          >
+                                            <Trash size={18} weight="regular" aria-hidden="true" />
+                                            <span>Forget</span>
+                                          </Button>
+                                        </motion.div>
                                         {editMemMsg && (
                                           <motion.p layout role="alert" className="settings-card-helper" style={{ marginTop: shadeTokens.Space.S }}>{editMemMsg}</motion.p>
                                         )}
@@ -6003,40 +6038,6 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                       ) : (
                                         <motion.div layout>
                                           <motion.p layout="position" className="settings-record-text">{r.text}</motion.p>
-                                          <motion.div layout className="settings-card-actions settings-record-actions">
-                                            <Button
-                                              type="button"
-                                              variant="secondary"
-                                              size="M"
-                                              aria-label={`Edit memory: ${r.text}`}
-                                              onClick={() => { setEditMemId(r.id); setEditMemText(r.text); setEditMemMsg(""); }}
-                                            >
-                                              <PencilSimple size={18} weight="regular" aria-hidden="true" />
-                                              <span>Edit</span>
-                                            </Button>
-                                            <Button
-                                              type="button"
-                                              variant="destructive"
-                                              size="M"
-                                              data-memory-action="forget"
-                                              aria-label={`Forget memory: ${r.text}`}
-                                              onClick={() => {
-                                                const ae = document.activeElement;
-                                                if (ae instanceof HTMLElement) {
-                                                  const rows = [...document.querySelectorAll<HTMLElement>("[data-memory-row]")]
-                                                    .filter((row) => visibleRecords(memory.records).some((x) => x.id === row.dataset.memoryRow));
-                                                  const row = ae.closest<HTMLElement>("[data-memory-row]");
-                                                  if (row && row.dataset.memoryRow === r.id) {
-                                                    memoryFocusReturnRef.current = { index: rows.indexOf(row) };
-                                                  }
-                                                }
-                                                void deleteMemory(r.id).then(touchMemory);
-                                              }}
-                                            >
-                                              <Trash size={18} weight="regular" aria-hidden="true" />
-                                              <span>Forget</span>
-                                            </Button>
-                                          </motion.div>
                                         </motion.div>
                                       )}
                                       </MorphSwap>
@@ -6118,7 +6119,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             exit={reducedMotion ? { scale: 1, y: 0 } : { scale: 0.99, y: -shadeTokens.Space.S, transition: departTransition }}>
                             <motion.section layout className="settings-card">
                               <motion.h3 layout="position" className="settings-card-title">Add a schedule</motion.h3>
-                              <motion.div layout className="field-row">
+                              <motion.div layout className="settings-input-row">
                                 <ShadeInput
                                   type="text"
                                   value={schedWords}
@@ -6140,9 +6141,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   align="start"
                                   enableSuccess={Boolean(schedWords.trim())}
                                   successLabel="Added"
+                                  aria-label="Add schedule" title="Add schedule"
                                   onClick={() => schedWords.trim() ? submitScheduleWords(schedWords) : false}
                                 >
-                                  Add schedule
+                                  <Plus size={18} weight="regular" aria-hidden="true" />
                                 </Button>
                               </motion.div>
                             </motion.section>
@@ -6250,6 +6252,22 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                       <motion.div layout="position" className="settings-record-head">
                                         <motion.strong layout="position" className="settings-row-label">{schedule.title}</motion.strong>
                                         <motion.span layout className="pill">{schedule.kind === "event" ? "automatic" : schedule.recurrence}{schedule.enabled ? "" : " · paused"}</motion.span>
+                                        <Button
+                                          type="button"
+                                          variant="tertiary"
+                                          size="M"
+                                          aria-label={`${schedule.enabled ? "Pause" : "Resume"} schedule: ${schedule.title}`} title={schedule.enabled ? "Pause" : "Resume"}
+                                          onClick={() => void upsertSchedule({
+                                            ...schedule, enabled: !schedule.enabled, updatedAt: Date.now(),
+                                            nextRunAt: !schedule.enabled ? computeNextRun({ ...schedule, enabled: true }) : schedule.nextRunAt,
+                                          })}
+                                        >
+                                          <MorphIcon iconKey={schedule.enabled ? "pause" : "play"} size={18}>
+                                            {schedule.enabled
+                                              ? <Pause size={18} weight="regular" aria-hidden="true" />
+                                              : <Play size={18} weight="regular" aria-hidden="true" />}
+                                          </MorphIcon>
+                                        </Button>
                                       </motion.div>
                                       <motion.p layout="position" className="settings-record-text">{describeSchedule(schedule)}</motion.p>
                                       <motion.p layout="position" className="hint">
@@ -6260,27 +6278,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                             : "No next run"}
                                         {schedule.lastRunAt ? ` · last ${new Date(schedule.lastRunAt).toLocaleString()}` : ""}
                                       </motion.p>
-                                      <motion.div layout className="settings-card-actions">
+                                      <MoreDisclosure label="More" ariaLabel={`More actions for schedule: ${schedule.title}`} bodyClassName="record-more-actions">
                                         <Button 
                                           type="button"
-                                          variant="secondary"
-                                          size="M"
-                                          aria-label={`${schedule.enabled ? "Pause" : "Resume"} schedule: ${schedule.title}`}
-                                          onClick={() => void upsertSchedule({
-                                            ...schedule, enabled: !schedule.enabled, updatedAt: Date.now(),
-                                            nextRunAt: !schedule.enabled ? computeNextRun({ ...schedule, enabled: true }) : schedule.nextRunAt,
-                                          })}
-                                        >
-                                          <MorphIcon iconKey={schedule.enabled ? "pause" : "play"} size={16}>
-                                            {schedule.enabled
-                                              ? <Pause size={16} weight="regular" aria-hidden="true" />
-                                              : <Play size={16} weight="regular" aria-hidden="true" />}
-                                          </MorphIcon>
-                                          <LabelSlot active={schedule.enabled ? "Pause" : "Resume"} candidates={["Pause", "Resume"]} />
-                                        </Button>
-                                        <Button 
-                                          type="button"
-                                          variant="secondary"
+                                          variant="tertiary"
                                           size="M"
                                           aria-label={`Snooze 30m schedule: ${schedule.title}`}
                                           onClick={() => void upsertSchedule({
@@ -6311,7 +6312,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                         </Button>
                                         <Button
                                           type="button"
-                                          variant="secondary"
+                                          variant="tertiary"
                                           size="M"
                                           data-schedule-run={schedule.id}
                                           aria-label={`Run now schedule: ${schedule.title}`}
@@ -6343,7 +6344,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                           <Trash size={16} weight="regular" aria-hidden="true" />
                                           <span>Delete</span>
                                         </Button>
-                                      </motion.div>
+                                      </MoreDisclosure>
                                     </motion.li>
                                   ))}
                                   </AnimatePresence>

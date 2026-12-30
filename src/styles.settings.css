@@ -69,8 +69,8 @@
 .settings-detail-stack {
   display: flex;
   flex-direction: column;
-  /* Detail cards/sections: 2XL, 2x the heading->content hug. */
-  gap: var(--shade-space-2xl);
+  /* Unified ladder: page stack = --space-page (2XL). */
+  gap: var(--space-page);
 }
 
 .settings-group {
@@ -342,8 +342,19 @@
 .settings-card-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--shade-space-s);
-  margin-top: var(--shade-space-xs);
+  /* Unified ladder: related gap; content->actions = group. */
+  gap: var(--space-related);
+  margin-top: var(--space-related);
+}
+
+/* Declutter (Shifat 2026-12-30 "too much buttons"): secondary record
+   actions live inside one More disclosure as labelled rows — hidden
+   until asked, recognition over recall when open. */
+.record-more-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-related);
 }
 
 .settings-field-label {
@@ -355,7 +366,7 @@
 .settings-input-row {
   display: flex;
   align-items: stretch;
-  gap: var(--shade-space-s);
+  gap: var(--space-related);
 }
 
 .settings-disclosure-body select {
@@ -382,11 +393,11 @@
   width: calc(100% - 2 * var(--shade-space-m));
   height: auto;
   flex: none;
-  padding: var(--shade-space-l);
+  padding: var(--space-group);
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: var(--shade-space-s);
+  gap: var(--space-related);
   background: var(--shade-base-surface-2);
   border-radius: var(--shade-radius-xl);
   box-shadow: var(--shade-border-1px-content3);
@@ -394,14 +405,14 @@
 }
 /* Between record cards = XL (pod card gap); was S, tighter than the
    card's own L padding, so records read as one blob. */
-.settings-record-item + .settings-record-item { margin-top: var(--shade-space-xl); }
+.settings-record-item + .settings-record-item { margin-top: var(--space-section); }
 
 .settings-record-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: var(--shade-space-s) var(--shade-space-m);
+  gap: var(--space-related) var(--space-group);
   min-width: 0;
 }
 
@@ -499,9 +510,9 @@
   }
 }
 
-/* Record actions: equal balance, neither button shouts. */
+/* Record actions: natural size only, never stretched pills. */
 .settings-record-actions { display: flex; width: 100%; }
-.settings-record-actions > button { flex: 1 1 0; }
+.settings-record-actions > button { flex: none; }
 .settings-record-head .pill { padding: 0; background: transparent; }
 
 /* Connector accordion body: list is negative-margin, so inline Space M

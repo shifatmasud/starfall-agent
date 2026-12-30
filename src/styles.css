@@ -1724,7 +1724,7 @@ button[data-success] svg { flex: none; display: block; }
 }
 
 /* ---- Shared controls inside rows ---- */
-.row { display: flex; gap: var(--shade-space-s); flex-wrap: wrap; align-items: center; }
+.row { display: flex; gap: var(--space-related); flex-wrap: wrap; align-items: center; }
 .row-between { justify-content: space-between; }
 .row-actions { margin-top: var(--shade-space-m); }
 .row-section-cta { margin-top: var(--shade-space-xl); }
@@ -1969,7 +1969,7 @@ select {
   .field-row {
     flex-direction: row;
     align-items: center;
-    gap: var(--shade-space-m);
+    gap: var(--space-related);
   }
   .field-row > .shade-select {
     flex: 0 0 var(--layout-field-label);
