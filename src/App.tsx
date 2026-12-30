@@ -486,6 +486,15 @@ export default function App() {
   // when it sat inside the removed row (or was already lost), so
   // deleting by voice or from elsewhere never steals it.
   const scheduleFocusReturnRef = useRef<{ index: number } | null>(null);
+  // MCP-key revoke focus return (2026-12-30 audit): revoking a key
+  // removed the focused row and focus dropped to <body> (measured
+  // headless), even with keys remaining — same loss as the rows
+  // above. The revoke handler remembers the row position before
+  // removal; the effect by mcpKeys lands focus on Revoke of the
+  // next remaining key, or "Create API key" when the list empties.
+  // Focus only moves when it sat inside the removed row (or was
+  // already lost), so revoking from elsewhere never steals it.
+  const mcpKeyFocusReturnRef = useRef<{ index: number } | null>(null);
   useEffect(() => {
     const intent = cloudFocusReturnRef.current;
     if (!intent) return;
@@ -3826,6 +3835,20 @@ export default function App() {
       ?? document.querySelector<HTMLElement>('input[aria-label="New schedule in plain words"]');
     target?.focus({ preventScroll: true });
   }, [memory?.schedules]);
+  useEffect(() => {
+    const intent = mcpKeyFocusReturnRef.current;
+    if (!intent) return;
+    mcpKeyFocusReturnRef.current = null;
+    const ae = document.activeElement;
+    if (ae && ae !== document.body &&
+      !(ae instanceof HTMLElement && ae.closest("[data-mcp-key-row]"))) return;
+    const remaining = [...document.querySelectorAll<HTMLElement>("[data-mcp-key-row]")]
+      .filter((row) => mcpKeys.some((x) => x.id === row.dataset.mcpKeyRow));
+    const row = remaining[Math.min(intent.index, remaining.length - 1)];
+    const target = row?.querySelector<HTMLElement>('[data-mcp-key-action="revoke"]')
+      ?? document.querySelector<HTMLElement>("[data-mcp-key-create]");
+    target?.focus({ preventScroll: true });
+  }, [mcpKeys]);
   const activeWorking = listening || liveState === "connecting" || busy;
   // All status — outcomes anywhere, ongoing Listening/Connecting/
   // Working on the Hello homepage only — is the stacked bottom-center
@@ -5676,17 +5699,30 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             <pre className="mcp-guide-code">{JSON.stringify({mcpServers:{starfall:{url:`${window.location.origin}/mcp`,headers:{Authorization:`Bearer ${mcpKeyOnce}`}}}},null,2)}</pre>
                           </MorphPresence>
                           <motion.div layout className="settings-card-actions">
-                            <Button type="button" variant="primary" size="M"
+                            <Button type="button" variant="primary" size="M" data-mcp-key-create="true"
                               onClick={() => { void fetch("/api/mcp-server?action=keys",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"API key"})}).then(r=>r.json()).then(j=>{setMcpKeyOnce(j.key??"");loadMcpKeys();}); }}>
                               <span>Create API key</span>
                             </Button>
                           </motion.div>
                           <AnimatePresence initial={false} mode="popLayout">
                           {mcpKeys.map(k=>(
-                            <motion.div {...morph} className="settings-input-row" key={k.id}>
+                            <motion.div {...morph} className="settings-input-row" key={k.id} data-mcp-key-row={k.id}>
                               <motion.span layout="position" className="mono mcp-guide-url">{k.name} · {k.prefix}…</motion.span>
                               <Button type="button" variant="destructive" size="M"
-                                onClick={() => { void fetch("/api/mcp-server?action=keys/revoke",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:k.id})}).then(()=>loadMcpKeys()); }}>
+                                data-mcp-key-action="revoke"
+                                aria-label={`Revoke API key: ${k.name} ${k.prefix}…`}
+                                onClick={() => {
+                                  const ae = document.activeElement;
+                                  if (ae instanceof HTMLElement) {
+                                    const rows = [...document.querySelectorAll<HTMLElement>("[data-mcp-key-row]")]
+                                      .filter((row) => mcpKeys.some((x) => x.id === row.dataset.mcpKeyRow));
+                                    const row = ae.closest<HTMLElement>("[data-mcp-key-row]");
+                                    if (row && row.dataset.mcpKeyRow === k.id) {
+                                      mcpKeyFocusReturnRef.current = { index: rows.indexOf(row) };
+                                    }
+                                  }
+                                  void fetch("/api/mcp-server?action=keys/revoke",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:k.id})}).then(()=>loadMcpKeys());
+                                }}>
                                 <span>Revoke</span>
                               </Button>
                             </motion.div>

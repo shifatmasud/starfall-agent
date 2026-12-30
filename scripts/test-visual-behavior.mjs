@@ -623,6 +623,26 @@ check("schedule rows return focus on delete", () => {
   assert.match(app, /\[data-schedule-action="delete"\]/,
     "focus lands on next row delete");
 });
+check("mcp key rows return focus on revoke", () => {
+  // Revoking an MCP API key removed the focused row and focus
+  // dropped to <body> (measured headless 2026-12-30), even with
+  // keys left, and every Revoke button shared the name "Revoke".
+  // Row position is captured before removal; focus lands on the
+  // named Revoke of the next remaining key, or "Create API key"
+  // when the list empties — only when focus sat inside the
+  // removed row or was already lost, so it never steals focus.
+  assert.match(app, /data-mcp-key-row=\{k\.id\}/,
+    "mcp key rows carry a focus-return anchor");
+  assert.match(app, /data-mcp-key-action="revoke"/, "revoke is a focus target");
+  assert.match(app, /aria-label=\{`Revoke API key: \$\{k\.name\} \$\{k\.prefix\}…`\}/,
+    "revoke buttons name their key");
+  assert.match(app, /mcpKeyFocusReturnRef\.current = \{/,
+    "row position captured before removal");
+  assert.match(app, /\[data-mcp-key-action="revoke"\]/,
+    "focus lands on next key revoke");
+  assert.match(app, /\[data-mcp-key-create\]/,
+    "empty list falls back to Create API key");
+});
 check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
   // Correction 2026-12-25: sidebar account click (clean swap, rail
   // active-bg morph, drawer slide) feels better than blur fade.
