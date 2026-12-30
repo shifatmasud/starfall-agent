@@ -2064,7 +2064,11 @@ export default function App() {
     if (!parsed) return "I need a time for that — like tomorrow 7pm, or every weekday 9am.";
     const schedule = makeSchedule(parsed);
     await upsertSchedule(schedule);
-    log(`Schedule set: ${describeSchedule(schedule)}`, "schedule");
+    // One semantic key for this one event: the Settings caller logs the
+    // returned "Done. …" words too, and that second notice must replace
+    // this pill in place, never stack a duplicate success pill under it.
+    const setText = `Schedule set: ${describeSchedule(schedule)}`;
+    log(setText, "schedule", { key: "schedule-set", text: setText, tone: "success" });
     return `Done. ${describeSchedule(schedule)}.`;
   }, [log, upsertSchedule]);
 
@@ -2074,7 +2078,11 @@ export default function App() {
   const submitScheduleWords = useCallback(async (words: string): Promise<boolean> => {
     try {
       const msg = await createScheduleFromWords(words);
-      log(msg, "schedule");
+      // Success shares createScheduleFromWords' "schedule-set" key, so
+      // one add shows one pill; a refusal still gets its own notice.
+      log(msg, "schedule", msg.startsWith("Done.")
+        ? { key: "schedule-set", text: msg, tone: "success" }
+        : undefined);
       if (!msg.startsWith("Done.")) return false;
       setSchedWords("");
       return true;

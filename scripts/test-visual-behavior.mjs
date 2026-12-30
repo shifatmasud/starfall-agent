@@ -1170,4 +1170,17 @@ check("schedule trust word matches state, Ask first when off", () => {
     "static Trusted label must not paint in both states");
 });
 
+// One schedule add, one success pill (visual audit 2026-12-30):
+// createScheduleFromWords logs "Schedule set: …" and the Settings
+// caller logs the returned "Done. …" — two 56px pills (120px stack,
+// 15% of a 360x800 phone) stating the same event, over the page.
+// Both notices share the semantic "schedule-set" key, so the second
+// replaces the first in place; refusals keep their own notice.
+check("schedule add shows one success pill, not two", () => {
+  assert.match(app, /log\(setText, "schedule", \{ key: "schedule-set", text: setText, tone: "success" \}\)/,
+    "createScheduleFromWords must key its success notice schedule-set");
+  assert.match(app, /msg\.startsWith\("Done\."\)\s*\?\s*\{ key: "schedule-set", text: msg, tone: "success" \}/,
+    "Settings Add success must reuse the schedule-set key");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
