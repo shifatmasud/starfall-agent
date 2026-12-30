@@ -6520,6 +6520,12 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               : "Plus or Pro can bring GPT here, no API key. Free plan cannot share usage yet."}
                           </motion.p>
 
+                          {/* Disconnected: model/reasoning/length cannot act
+                              yet and Voice duplicates the Gemini voice above,
+                              so the controls stay hidden until connected —
+                              Continue is the one visible next step, not a
+                              button buried under dead controls. */}
+                          <MorphPresence open={Boolean(chatgpt?.connected)} collapseGap={shadeTokens.Space.S}>
                           <motion.div layout className="ai-settings">
                             <motion.div layout className="ai-setting"><motion.span layout="position">ChatGPT model</motion.span>
                               <ShadeSelect className="shade-select" ariaLabel="ChatGPT model" value={ai.chatgptModel} disabled={!chatgpt?.connected} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
@@ -6538,6 +6544,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 tabs={[{ id: "short", title: "Short" }, { id: "normal", title: "Normal" }, { id: "long", title: "Long" }]}
                                 onTabClick={(id) => setAi({ ...ai, chatgptLength: id as AiSettings["chatgptLength"] })} /></motion.div>
                           </motion.div>
+                          </MorphPresence>
                           <motion.div layout className="settings-card-actions" style={{ position: "relative" }}>
                             <MorphSwap activeKey={chatgpt?.connected ? "connected" : "connect"}>
                             {chatgpt?.connected ? (

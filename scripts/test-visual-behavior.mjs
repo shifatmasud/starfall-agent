@@ -1103,4 +1103,15 @@ check("rail empty line keeps Space S above it", () => {
     "rail empty line must keep Space S above it");
 });
 
+// ChatGPT plan controls before connect (visual audit 2026-12-30):
+// disconnected, the section showed model (disabled) + Voice +
+// Reasoning + Reply length as live controls, burying Continue with
+// ChatGPT 308px below the phone fold. Controls exist only once
+// connected; Continue is the one visible next step.
+check("ChatGPT plan controls hidden until connected", () => {
+  assert.match(app,
+    /<MorphPresence open=\{Boolean\(chatgpt\?\.connected\)\} collapseGap=\{shadeTokens\.Space\.S\}>\s*<motion\.div layout className="ai-settings">/s,
+    "ChatGPT ai-settings must render only when connected");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
