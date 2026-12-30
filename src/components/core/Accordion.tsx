@@ -25,11 +25,12 @@ import { easeOutBack, easeInBack, accordionOpenTransition, accordionCloseTransit
 
 interface AccordionProps {
   title: string;
+  ariaLabel?: string;
   children: React.ReactNode;
   defaultOpen?: boolean;
 }
 
-const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = false }) => {
+const Accordion: React.FC<AccordionProps> = ({ title, ariaLabel, children, defaultOpen = false }) => {
   const { theme } = useTheme();
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [isHovered, setIsHovered] = useState(false);
@@ -94,6 +95,7 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
         type="button"
         aria-expanded={isOpen}
         aria-controls={bodyId}
+        aria-label={ariaLabel}
         style={{ ...headerStyle, width: '100%', border: 'none', font: 'inherit', textAlign: 'left' }}
         onClick={() => {
           playSound('tick');

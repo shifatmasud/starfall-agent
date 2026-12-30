@@ -5545,7 +5545,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           )}
                           </MorphSwap>
                         </motion.div>
-                        <MoreDisclosure label="Custom headers">
+                        <MoreDisclosure label="Custom headers" ariaLabel={`Custom headers for ${server.name}`}>
                             <motion.p layout="position" className="settings-card-helper">
                               Custom headers, one per line as Name: value.
                               {server.serverSide && !server.headers
@@ -5610,7 +5610,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             </MorphPresence>
                         </MoreDisclosure>
                         <MorphPresence open={isConnected && server.tools.length > 0} collapseGap={shadeTokens.Space.M}>
-                          <MoreDisclosure label={`${server.tools.length} actions`} bodyClassName="tool-list">
+                          <MoreDisclosure label={`${server.tools.length} actions`} ariaLabel={`${server.tools.length} actions for ${server.name}`} bodyClassName="tool-list">
                               <AnimatePresence initial={false} mode="popLayout">
                               {server.tools.map((tool) => (
                                 <motion.label {...morph} key={tool.name} data-hover-row className="tool-row">

@@ -925,4 +925,22 @@ check("text-bearing single child keeps button padding, icon-only stays bare", ()
     "icon-only must require no text in the child");
 });
 
+// Every connector card's disclosures said only "Custom headers" /
+// "N actions" (measured headless 2026-12-30: InstaBox and DroidPod
+// rows in sequence both said just "Custom headers"), naming no
+// server while the same card's inputs and action buttons already
+// carry ${server.name}. Disclosure accessible names now carry the
+// server too, through MoreDisclosure -> Accordion ariaLabel;
+// visible labels are unchanged.
+check("connector disclosures name their server", () => {
+  assert.match(app, /ariaLabel=\{`Custom headers for \$\{server\.name\}`\}/,
+    "Custom headers disclosure must name its server");
+  assert.match(app, /ariaLabel=\{`\$\{server\.tools\.length\} actions for \$\{server\.name\}`\}/,
+    "actions disclosure must name its server");
+  assert.match(primitives, /<Accordion title=\{label\} ariaLabel=\{ariaLabel\}>/,
+    "MoreDisclosure must pass ariaLabel through");
+  assert.match(accordion, /aria-label=\{ariaLabel\}/,
+    "Accordion header must carry the accessible name");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

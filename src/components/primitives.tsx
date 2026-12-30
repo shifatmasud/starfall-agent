@@ -246,13 +246,14 @@ export function MorphPageSwap({ activeKey, fill, children }: {
 // Nested connector disclosure ("More options" / actions) — literal Shade-DS
 // Accordion (src/components/core/Accordion.tsx), replacing native <details>
 // whose instant open/close popped inside the accordion.
-export function MoreDisclosure({ label, bodyClassName = "more-body", children }: {
+export function MoreDisclosure({ label, ariaLabel, bodyClassName = "more-body", children }: {
   label: string;
+  ariaLabel?: string;
   bodyClassName?: string;
   children: ReactNode;
 }) {
   return (
-    <Accordion title={label}>
+    <Accordion title={label} ariaLabel={ariaLabel}>
       <div className={bodyClassName}>{children}</div>
     </Accordion>
   );
