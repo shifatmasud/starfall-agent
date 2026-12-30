@@ -127,6 +127,16 @@ check("edit memory Enter saves like Add a memory", () => {
   assert.match(edit, /e\.key === "Enter" && editMemText\.trim\(\)/);
   assert.match(edit, /updateMemory\(r\.id, editMemText\)/);
 });
+check("Escape closes chat search only, not the rail (topmost layer)", () => {
+  // One Escape with search open must close+clear search and keep the
+  // rail; the rail-close branch runs only when search is closed.
+  const esc = app.slice(app.indexOf('if (e.key === "Escape") {'),
+    app.indexOf('if (e.key === "Escape") {') + 900);
+  assert.match(esc, /if \(chatSearchOpenRef\.current\) \{[\s\S]*setChatSearchOpen\(false\);[\s\S]*setChatSearch\(""\);[\s\S]*return;/);
+  assert.ok(esc.indexOf("chatSearchOpenRef.current") < esc.indexOf("setPanelOpen(false)"),
+    "search layer must be handled before rail close");
+  assert.match(app, /chatSearchOpenRef\.current = chatSearchOpen;/);
+});
 check("touch targets at least 48x48 (Space.5XL)", () => {
   assert.match(styles, /\.btn-tap \{ min-height: var\(--shade-space-5xl\); min-width: var\(--shade-space-5xl\); \}/); // touch target >=48x48 (Shifat 2026-12-28)
   assert.match(theme, /Height: \{ XS: 32, S: 40, M: 44/);

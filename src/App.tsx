@@ -601,6 +601,8 @@ export default function App() {
   routeRef.current = route;
   const panelOpenRef = useRef(panelOpen);
   panelOpenRef.current = panelOpen;
+  const chatSearchOpenRef = useRef(chatSearchOpen);
+  chatSearchOpenRef.current = chatSearchOpen;
   const attachmentsRef = useRef<PendingAttachment[]>([]);
   attachmentsRef.current = attachments;
   const typedRef = useRef("");
@@ -698,6 +700,7 @@ export default function App() {
   const importFileRef = useRef<HTMLInputElement | null>(null);
   const threadEndRef = useRef<HTMLDivElement | null>(null);
   const menuBtnRef = useRef<HTMLButtonElement | null>(null);
+  const chatSearchBtnRef = useRef<HTMLButtonElement | null>(null);
   const panelCloseRef = useRef<HTMLButtonElement | null>(null);
   const sidePanelRef = useRef<HTMLElement | null>(null);
   const settingsContentRef = useRef<HTMLDivElement | null>(null);
@@ -3307,6 +3310,18 @@ export default function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
+        // Topmost layer only (same rule as the Select dropdown fix):
+        // with chat search open, Escape closes + clears the search
+        // like its toggle does and keeps the rail open; a second
+        // Escape closes the rail. Before this, one Escape closed the
+        // whole rail and the stale filter was still there on reopen
+        // (2026-12-30 audit).
+        if (chatSearchOpenRef.current) {
+          setChatSearchOpen(false);
+          setChatSearch("");
+          chatSearchBtnRef.current?.focus({ preventScroll: true });
+          return;
+        }
         returnFocusRef.current = true;
         playUiSound("panelClose");
         setPanelOpen(false);
@@ -4412,7 +4427,7 @@ export default function App() {
               <Button type="button" variant="tertiary" size="M" aria-label="New chat" title="New chat" onClick={startNewChat} motion="none">
                 <Plus size={20} weight="regular" aria-hidden="true" />
               </Button>
-              <Button type="button" variant="tertiary" size="M"  selected={chatSearchOpen} aria-label="Search chats" title="Search chats" aria-expanded={chatSearchOpen} aria-controls="rail-chat-search" onClick={() => { setChatSearchOpen((v) => !v); if (chatSearchOpen) setChatSearch(""); }} motion="none">
+              <Button ref={chatSearchBtnRef} type="button" variant="tertiary" size="M"  selected={chatSearchOpen} aria-label="Search chats" title="Search chats" aria-expanded={chatSearchOpen} aria-controls="rail-chat-search" onClick={() => { setChatSearchOpen((v) => !v); if (chatSearchOpen) setChatSearch(""); }} motion="none">
                 <MagnifyingGlass size={20} weight="regular" aria-hidden="true" />
               </Button>
             </motion.span>
