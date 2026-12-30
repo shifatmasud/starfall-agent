@@ -3688,10 +3688,6 @@ export default function App() {
   const allChatSessions = chatSessions(currentThreadAll());
   const visibleChatSessions = searchChatSessions(allChatSessions, chatSearch);
   const activeWorking = listening || liveState === "connecting" || busy;
-  // Attachment-only is sendable too (sendTyped already accepts it):
-  // the composer primary must read Send, with Talk as secondary mic,
-  // exactly like typed text — not Talk-only with no way to just send.
-  const hasSendable = Boolean(typed.trim()) || attachments.length > 0;
   // All status — outcomes anywhere, ongoing Listening/Connecting/
   // Working on the Hello homepage only — is the stacked bottom-center
   // popup stack (ToastStack); no top or inline status label anymore.
@@ -5007,7 +5003,7 @@ export default function App() {
                     appears LEFT of it in the reserved space, so the
                     mic/send/stop button never moves between states. */}
                   <AnimatePresence initial={false} mode="popLayout">
-                  {!activeWorking && hasSendable && (
+                  {!activeWorking && typed.trim() && (
                     <motion.span key="mic" {...morph} style={{ display: "inline-flex", flex: "none" }}>
                     <Button type="button" variant="tertiary" size="M" tone="muted" onClick={startTalking} aria-label="Talk" title="Talk">
                       <Microphone size={18} weight="fill" aria-hidden="true" />
@@ -5017,15 +5013,15 @@ export default function App() {
                   </AnimatePresence>
                   <MagneticGlowButton
                     type="button"
-                    onPointerDown={() => { if (!hasSendable && liveState === "off") void liveTokenPrewarmRef.current?.warm(); }}
-                    onClick={activeWorking ? stopActive : hasSendable ? sendTyped : startTalking}
-                    aria-label={activeWorking ? "Stop" : hasSendable ? "Send" : "Talk"}
-                    title={activeWorking ? "Stop" : hasSendable ? "Send" : "Talk"}
+                    onPointerDown={() => { if (!typed.trim() && liveState === "off") void liveTokenPrewarmRef.current?.warm(); }}
+                    onClick={activeWorking ? stopActive : typed.trim() ? sendTyped : startTalking}
+                    aria-label={activeWorking ? "Stop" : typed.trim() ? "Send" : "Talk"}
+                    title={activeWorking ? "Stop" : typed.trim() ? "Send" : "Talk"}
                   >
-                    <MorphIcon iconKey={activeWorking ? "stop" : hasSendable ? "send" : "mic"} size={20}>
+                    <MorphIcon iconKey={activeWorking ? "stop" : typed.trim() ? "send" : "mic"} size={20}>
                       {activeWorking
                         ? <Stop size={20} weight="fill" aria-hidden="true" />
-                        : hasSendable
+                        : typed.trim()
                           ? <ArrowUp size={20} weight="regular" aria-hidden="true" />
                           : <Microphone size={20} weight="fill" aria-hidden="true" />}
                     </MorphIcon>
