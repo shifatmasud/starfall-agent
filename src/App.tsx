@@ -6124,12 +6124,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             exit={reducedMotion ? { scale: 1, y: 0 } : { scale: 0.99, y: -shadeTokens.Space.S, transition: departTransition }}>
                             <motion.section layout className="settings-card">
                               <motion.h3 layout="position" className="settings-card-title">Add a schedule</motion.h3>
-<<<<<<< HEAD
                               <motion.div layout className="settings-input-row">
-                                <ShadeInput
-                                  type="text"
-=======
-                              <motion.div layout className="field-row">
                                 {/* Plain-words schedule is a sentence, not a
                                     short code: a one-line input scrolled its
                                     start (day + time) out of sight at 360px,
@@ -6138,7 +6133,6 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     wraps the whole sentence (visual audit
                                     2026-12-30); Enter still submits. */}
                                 <ShadeTextArea
->>>>>>> 1bc539f (fix(ui): schedule sentence wraps instead of scrolling out of sight)
                                   value={schedWords}
                                   placeholder="Every weekday 9am open WhatsApp…"
                                   ariaLabel="New schedule in plain words"
