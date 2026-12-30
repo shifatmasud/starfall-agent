@@ -924,6 +924,7 @@ button[data-success] svg { flex: none; display: block; }
   border: none;
   font-size: var(--shade-body-m-size);
   line-height: var(--shade-body-m-lh);
+  overflow: visible; /* custom border zero clipping */
 }
 
 /* Generative UI card (A2UI pattern): model describes, Shade-DS draws.
@@ -940,6 +941,7 @@ button[data-success] svg { flex: none; display: block; }
   border-radius: var(--shade-radius-xl);
   background: var(--shade-base-surface-2);
   color: var(--shade-base-content-1);
+  overflow: visible; /* custom border zero clipping */
 }
 .genui-title {
   font-size: var(--shade-label-l-size);
@@ -1755,6 +1757,7 @@ button[data-success] svg { flex: none; display: block; }
   padding: 0;
   background: transparent;
   border: none;
+  overflow: visible; /* custom border zero clipping */
 }
 .key-note {
   margin: var(--shade-space-xl) 0 var(--shade-space-l);

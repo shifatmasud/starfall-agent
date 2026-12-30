@@ -29,20 +29,25 @@ const hexToRgba = (hex, alpha) => {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 };
 
-/** Exact Shade-DS Theme.tsx custom 1px border technique (zero CSS border). */
+/** Shade-DS Theme.tsx custom 1px border technique (zero CSS border),
+ *  inset-only ring (Shifat 2026-12-30: all sides same, zero clipping —
+ *  the outer half of the old outer+inset glow was cut by overflow
+ *  ancestors, so sides painted unequal; an inset ring paints inside
+ *  the border-box on all four sides identically and can never clip,
+ *  whatever the container overflow). */
 export const getBorder1px = (color) => ({
   border: "none",
-  boxShadow: `0 0 1px 0px ${color}, inset 0 0 1px 0px ${color}`,
+  boxShadow: `inset 0 0 0 1px ${color}`,
 });
 
 
 /** Single-edge variant of exact Shade-DS getBorder1px technique (zero corner/side bleed, zero CSS border). */
 export const getBorder1pxEdge = (color, edge) => {
   const shadows = {
-    top: `0 -2px 1px -1px ${color}, inset 0 2px 1px -1px ${color}`,
-    right: `2px 0 1px -1px ${color}, inset -2px 0 1px -1px ${color}`,
-    bottom: `0 2px 1px -1px ${color}, inset 0 -2px 1px -1px ${color}`,
-    left: `-2px 0 1px -1px ${color}, inset 2px 0 1px -1px ${color}`,
+    top: `inset 0 1px 0 0 ${color}`,
+    right: `inset -1px 0 0 0 ${color}`,
+    bottom: `inset 0 -1px 0 0 ${color}`,
+    left: `inset 1px 0 0 0 ${color}`,
   };
   return {
     border: "none",
@@ -614,7 +619,7 @@ export const getComponentTheme = (resolved) => {
       "Effect.Shadow.Drop.3": shadeTokens.Drop[3],
       "Effect.Shadow.Inset.1": shadeTokens.Inset[1],
     },
-    border: { getBorder1px, getOutline2px },
+    border: { getBorder1px, getBorder1pxEdge, getOutline2px },
     height: Object.fromEntries(Object.entries(shadeTokens.Height).map(([k, v]) => [`Height.${k}`, pxStr(v)])),
     space: Object.fromEntries(Object.entries(shadeTokens.Space).filter(([, v]) => typeof v === "number").map(([k, v]) => [`Space.${k}`, pxStr(v)])),
     radius: Object.fromEntries(Object.entries(shadeTokens.Radius).map(([k, v]) => [`Radius.${k}`, pxStr(v)])),

@@ -30,6 +30,9 @@ const cases = [
   ['tokens-border', 'src/Page.tsx', "outline: '1px solid red'", "outline: 'none'"],
   ['tokens-border', 'src/Page.tsx', 'border-top: 1px solid red', 'border: none'],
   ['ripple-soft', 'src/RippleLayer.tsx', "border: '2px solid red'", "border: 'none'"],
+  // theme./transparent inside a border value still paints a CSS border.
+  ['tokens-border', 'src/Page.tsx', "border: '1px solid transparent'", "border: 'none'"],
+  ['tokens-border', 'src/Page.tsx', "border: `1px solid ${theme.Color.Base.Content[3]}`", "...theme.border.getBorder1px(theme.Color.Base.Content[3])"],
   ['reuse', 'src/Page.tsx', '<textarea />', '<TextArea />'],
   ['contrast', 'src/Label.tsx', 'color: theme.Color.Base.Surface[1]', 'color: theme.Color.Base.Content[1]'],
   ['unknown-token', 'src/Page.tsx', "theme.space['Space.99XL']", "theme.space['Space.5XL']"],

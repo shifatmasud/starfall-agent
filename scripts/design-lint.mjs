@@ -59,7 +59,7 @@ function borderViolation(line) {
   for (const m of line.matchAll(decl)) {
     const value = m[2].trim();
     if (RESET.test(value) || value.startsWith('{')) continue; // token-object definition, paints nothing
-    if (/var\(--shade-|getBorder1px|getOutline2px|theme\.|transparent/.test(value)) continue;
+    if (/var\(--shade-(border|outline)|getBorder1px|getOutline2px/.test(value)) continue; // theme./transparent in a border value still paints a CSS border
     return true;
   }
   return false;

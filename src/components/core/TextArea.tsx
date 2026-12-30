@@ -43,7 +43,11 @@ const TextArea: React.FC<TextAreaProps> = ({ value, onChange, onFocus, onBlur, s
     backgroundColor: theme.Color.Base.Surface[3],
     padding: theme.space['Space.M'],
     borderRadius: theme.radius['Radius.M'],
-    border: 'none',
+    // Custom border only (Shifat 2026-12-30): Theme getBorder1px inset
+    // ring, all sides same, zero clipping — same resting border as
+    // Input/Select; never plain CSS border. Caller style may repaint
+    // background/radius, the ring stays.
+    ...theme.border.getBorder1px(theme.Color.Base.Surface[3]),
     color: theme.Color.Base.Content[1],
     resize: 'none',
     // No inline outline none: it overrides the global :focus-visible

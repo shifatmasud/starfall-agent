@@ -116,8 +116,16 @@ for (const [src, sel] of [
   assert.match(b, /height: auto/, sel + " height hugs contents");
   assert.doesNotMatch(b, /width: min\(/, sel + " no width cap");
   assert.doesNotMatch(b, /(?<!line-)(min-|max-)?height: (?!auto)/, sel + " no fixed height");
+  assert.match(b, /overflow: visible/, sel + " overflow visible, custom border zero clipping");
 }
 assert.match(css, /\.auth-gate-card\{width:100%;height:auto/, "auth card width 100% height auto");
 assert.match(accordion, /width: '100%',\s+height: 'auto'/, "accordion card width 100% height auto");
+
+// Custom border law (Shifat 2026-12-30): never CSS border; Theme
+// getBorder1px inset ring only — all sides same, zero clipping.
+const tokens = read("src/designTokens.js");
+assert.match(tokens, /boxShadow: `inset 0 0 0 1px \$\{color\}`/, "getBorder1px inset ring");
+assert.doesNotMatch(tokens, /0 0 1px 0px/, "no outer glow half to clip");
+assert.match(textarea, /theme\.border\.getBorder1px/, "textarea resting custom border");
 
 console.log("test-a11y-gestalt: ok");

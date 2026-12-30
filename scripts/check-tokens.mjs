@@ -122,18 +122,25 @@ for (const file of walk("src")) {
     ) {
       fail(file, i, "hardcoded font-family — use a Shade-DS font token", line);
     }
-    // Plain borders/outlines in any form, anywhere on the line.
+    // Plain borders/outlines in any form, anywhere on the line, core
+    // included (Shifat 2026-12-30: never CSS border, Theme custom
+    // getBorder1px/getOutline2px only — core is where borders live).
     // border-radius / borderRadius and none/var resets stay allowed.
-    if (!inCore && !COLOR_ALLOW.has(file)) {
+    if (!COLOR_ALLOW.has(file)) {
       const borderDecl = line.match(
         /\b(border(?:-(?:top|bottom|left|right|width|style|color|inline|block)(?:-(?:width|style|color))?)?|border(?:Top|Bottom|Left|Right|Width|Style|Color|Inline|Block)(?:Width|Style|Color)?|outline(?:-(?:width|style|color|offset))?|outline(?:Width|Style|Color|Offset)?)\s*:\s*["']?([^"',;}]+)/,
       );
       if (borderDecl) {
         const value = borderDecl[2].trim();
-        if (value !== "none" && !value.startsWith("var(--")) {
+        if (!/^(none|0|0px)$/.test(value) && !value.startsWith("var(--shade-border") && !value.startsWith("var(--shade-outline")) {
           fail(file, i, "plain CSS border/outline — use getBorder1px/getOutline2px technique", line);
         }
       }
+    }
+    // Border via assignment / setProperty / hand-rolled inset ring
+    // outside the token source is still a plain CSS border.
+    if (!COLOR_ALLOW.has(file) && (/\.style\.border\w*\s*=/.test(line) || /setProperty\(\s*['"]border/.test(line) || /inset 0 0 0 1px/.test(line))) {
+      fail(file, i, "plain CSS border — use getBorder1px/getOutline2px technique", line);
     }
     // One standalone designTokens.js (Shifat 2026-12-30): raw spring/ease
     // literals anywhere else (core included) fail — import Spring/ease tokens.
