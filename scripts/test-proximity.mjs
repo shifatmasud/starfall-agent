@@ -20,13 +20,13 @@ const rule = (css, sel) => {
 // (both 14/20 -> 16/24, Shifat 2026-12-24), group break 2.17x.
 // Groups 3XL, detail sections 2XL, group gap M + row inset M = 24.
 assert.match(rule(settings, ".settings-groups"), /gap: var\(--shade-space-3xl\)/);
-assert.match(rule(settings, ".settings-detail-stack"), /gap: var\(--shade-space-2xl\)/);
+assert.match(rule(settings, ".settings-detail-stack"), /gap: var\(--space-page\)/);
 assert.match(rule(settings, ".settings-group"), /gap: var\(--shade-space-m\);/);
 // Row vertical inset M: row text 24px apart, inside group separation.
 assert.match(settings, /\.settings-row-btn,\n\.settings-choice-row,\n\.settings-disclosure-trigger \{[^}]*padding: var\(--shade-space-m\);/s);
 // Card title/helper hug at S; actions separate by XS more (net M).
 assert.match(settings, /\.settings-card \{[^}]*gap: var\(--shade-space-s\);/s);
-assert.match(rule(settings, ".settings-card-actions"), /margin-top: var\(--shade-space-xs\)/);
+assert.match(rule(settings, ".settings-card-actions"), /margin-top: var\(--space-related\)/);
 // No double-counted void after a disclosure header or into a subblock.
 // Inline M cancels the expandable card's negative margin (full-area
 // StateLayer covers trigger padding; body content stays on page edge).
@@ -34,7 +34,7 @@ assert.match(rule(settings, ".settings-card-actions"), /margin-top: var\(--shade
 assert.match(rule(settings, ".settings-disclosure-body"), /padding: var\(--shade-space-xs\) var\(--shade-space-m\) var\(--shade-space-m\);/);
 assert.match(rule(settings, ".settings-subblock"), /padding-top: var\(--shade-space-s\)/);
 // Record cards: XL between cards, never tighter than card padding.
-assert.match(settings, /\.settings-record-item \+ \.settings-record-item \{ margin-top: var\(--shade-space-xl\); \}/);
+assert.match(settings, /\.settings-record-item \+ \.settings-record-item \{ margin-top: var\(--space-section\); \}/);
 // AI selector rows separate at L, label->control stays XS.
 assert.match(settings, /\.ai-settings \{[^}]*gap: var\(--shade-space-l\)/);
 // Sidebar nav one clean list (Shifat 2026-12-29): no group labels,
