@@ -183,19 +183,18 @@ button[data-success] svg { flex: none; display: block; }
   background: var(--shade-base-surface-1);
 }
 
-/* Scrim morphs in lockstep with the rail slide (same Shade Subtle-2 time
-   + drawer ease): instant full-dim on open / instant vanish on close read
-   as a flash while the rail was still moving (Shifat 2026-12-21 sidebar
-   jitter). Zero fade (Shifat 2026-12-27/29): the dim is constant-opacity
-   (--shade-scrim alpha never animates) and scaleX-morphs from the drawer
-   edge instead — compositor-only like the rail, so weak phones don't
-   repaint the page under it. The sweep front is feathered over one
-   Space-5XL (spatial gradient, like the StateLayer soft edge): the layer
-   is that much wider than the viewport, so at scaleX(1) the feather sits
-   offscreen and the open dim is uniform; back-ease overshoot past
-   scaleX(1) likewise only covers past the right edge, invisible.
-   Visibility flips after the close morph finishes so the dim never cuts
-   out mid-motion. */
+/* Scrim: uniform constant dim, NO animation (Shifat 2026-12-30
+   23:10 "Sidebar scrim animation looks off"). RCA measured headless
+   360px: the old scaleX wipe (408px layer, feathered gradient front)
+   could never match the 295px drawer — same 250ms ease, different
+   distances — so mid-slide the visible dim was a 26->92->65px band
+   beside the drawer while up to 267px of exposed page stayed bright,
+   with a compressed gradient feather sweeping the right edge on
+   close. Zero fade forbids the opacity ramp a scrim normally uses,
+   and a spatial wipe cannot dim all exposed page in sync, so the
+   honest zero-fade form is instant: full uniform dim the frame the
+   drawer starts, gone the frame it closes, one motion only (the
+   drawer slide). No transform, gradient, feather or transition. */
 /* No page transition (Shifat 2026-12-30 22:33 "Rm transitions from
    page. No ease or spring"): during the page-swap frame every CSS
    transition is off, so drawer/scrim/composer cannot ease along with
@@ -208,30 +207,15 @@ button[data-success] svg { flex: none; display: block; }
 
 .panel-scrim {
   position: fixed;
-  inset: 0 auto 0 0;
-  width: calc(100% + var(--shade-space-5xl));
+  inset: 0;
   z-index: var(--z-scrim);
-  background: linear-gradient(
-    to right,
-    var(--shade-scrim) calc(100% - var(--shade-space-5xl)),
-    transparent 100%
-  );
-  transform: scaleX(0);
-  transform-origin: left center;
+  background: var(--shade-scrim);
   visibility: hidden;
   pointer-events: none;
-  will-change: transform;
-  transition:
-    transform var(--shade-time-subtle-2) var(--ease-in-back-soft),
-    visibility 0s linear var(--shade-time-subtle-2);
 }
 .panel-scrim.is-open {
-  transform: scaleX(1);
   visibility: visible;
   pointer-events: auto;
-  transition:
-    transform var(--shade-time-subtle-2) var(--ease-out-back-soft),
-    visibility 0s;
 }
 
 /* Drawer <= 82vw and <= 300px (RCA-17) */
@@ -262,21 +246,23 @@ button[data-success] svg { flex: none; display: block; }
   overflow: visible;
   /* Compositor-only slide: translate3d + will-change keeps the drawer on
      its own layer so weak phones don't repaint the page under it each
-     frame; drawer ease (gentler start than the page ease) avoids the
-     front-loaded jump; visibility hides only after the close slide ends. */
+     frame; plain ease-out both ways, NO back overshoot (measured
+     2026-12-30: ease-out-back pushed the rail 5.8px past its edge,
+     opening a dim gap at the left; ease-in-back first moved it right
+     on close). Visibility hides only after the close slide ends. */
   transform: translate3d(-100%, 0, 0);
   visibility: hidden;
   will-change: transform;
   backface-visibility: hidden;
   transition:
-    transform var(--shade-time-subtle-2) var(--ease-in-back-soft),
+    transform var(--shade-time-subtle-2) var(--ease-out),
     visibility 0s linear var(--shade-time-subtle-2);
 }
 .rail.is-open {
   transform: translate3d(0, 0, 0);
   visibility: visible;
   transition:
-    transform var(--shade-time-subtle-2) var(--ease-out-back-soft),
+    transform var(--shade-time-subtle-2) var(--ease-out),
     visibility 0s;
 }
 
@@ -797,8 +783,11 @@ button[data-success] svg { flex: none; display: block; }
      horizontal scrollbar and its state layer clipped at the edge.
      Bleed compensation keeps the button fully inside the clip. */
   overflow-x: hidden;
-  margin-inline: calc(-1 * var(--shade-space-l));
-  padding-inline: var(--shade-space-l);
+  /* Scrollbar right-edged (Shifat 2026-12-30 23:13): bleed by the
+     full page gutter, not Space L, so the scroller spans edge to
+     edge (was 8px inside the viewport); content unchanged. */
+  margin-inline: calc(-1 * var(--page-gutter));
+  padding-inline: var(--page-gutter);
   overscroll-behavior: contain;
   /* No scrollbar-gutter reserve: equal left/right gaps (2026-12-30). */
   -webkit-overflow-scrolling: touch;
@@ -1404,21 +1393,19 @@ button[data-success] svg { flex: none; display: block; }
   flex: 1;
   min-height: 0;
   height: 100%;
-  /* Bleed compensation on the scroller itself (visual audit
-     2026-12-30): settings rows/cards/back button pull Space M into
-     the gutter on both sides, but this scroller's clip sat exactly
-     on the page edge, so a focused row's outline lost both sides —
-     only straight top/bottom lines painted, square-cut at the clip
-     while the rounded StateLayer showed past them. Widening the
-     scroller by Space M each side (equal padding-inline, centred
-     with align-self so phone overflow splits evenly) moves the
-     clip to the row edge; content column, text and layout are
-     unchanged. Same pattern as the rail list / thread scrollers. */
-  width: calc(100% + 2 * var(--shade-space-m));
-  max-width: calc(var(--layout-settings-max) + 2 * var(--shade-space-m));
+  /* Scrollbar at the true right edge (Shifat 2026-12-30 23:13
+     "Scrollbar should be right edged. But its in container now"):
+     widening by only Space M left the scroller (and its scrollbar)
+     12px inside the 360px viewport, floating in the container.
+     Widen by the full page gutter each side with equal padding:
+     scroller spans edge to edge, scrollbar sits on the screen
+     edge, content column/text/layout unchanged (24..336 at 360px),
+     and bleed rows (8..352) gain clip room instead of losing 4px. */
+  width: calc(100% + 2 * var(--page-gutter));
+  max-width: calc(var(--layout-settings-max) + 2 * var(--page-gutter));
   margin: 0;
   align-self: center;
-  padding-inline: var(--shade-space-m);
+  padding-inline: var(--page-gutter);
   display: flex;
   flex-direction: column;
   gap: var(--shade-space-l);

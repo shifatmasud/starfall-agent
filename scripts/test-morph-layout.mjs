@@ -134,13 +134,12 @@ check("zero fade: no opacity animation in morph surfaces", () => {
   }
 });
 
-check("panel scrim: constant-opacity scaleX morph, never opacity fade", () => {
+check("panel scrim: instant uniform dim, no animation, never opacity fade", () => {
+  // Superseded 2026-12-30 23:10: scaleX wipe looked off (band beside
+  // drawer, bright exposed page, feather sweep). See check 18.
   const scrim = styles.slice(styles.indexOf(".panel-scrim {"), styles.indexOf("/* Drawer"));
-  assert.match(scrim, /background: linear-gradient\(\s*to right,\s*var\(--shade-scrim\)/, "scrim dim must stay the Shade token (feathered sweep front)");
-  assert.match(scrim, /transform: scaleX\(0\)/, "closed scrim must scale-morph from drawer edge");
-  assert.match(scrim, /\.panel-scrim\.is-open \{\s*transform: scaleX\(1\)/, "open scrim must morph to full cover");
-  assert.ok(!/opacity/.test(scrim), "scrim must not declare/animate opacity (zero fade)");
-  assert.match(scrim, /transition:\s*transform var\(--shade-time-subtle-2\)/, "scrim morph must share rail Shade time");
+  assert.match(scrim, /background: var\(--shade-scrim\);/, "scrim dim must stay the Shade token, uniform");
+  assert.ok(!/opacity|transition|transform|gradient/.test(scrim), "scrim must not animate (zero fade, no wipe)");
 });
 
 check("full width equal gaps: no width pin on page wrapper, no scrollbar-gutter reserve", () => {
@@ -283,6 +282,48 @@ check("no text animations in sidebar/settings (Shifat 2026-12-30 22:53)", () => 
   assert.ok(!segmented.includes("transition: `color"), "segmented label color must swap instantly, no text color animation");
   assert.ok(!/animate=\{\{ color:/.test(select), "select option text color must swap instantly");
   assert.ok(!settingsView.includes("SwapText"), "settings title stays instant plain text");
+});
+
+check("sidebar scrim instant uniform, drawer no overshoot (Shifat 2026-12-30 23:10)", () => {
+  // Old scaleX wipe could never match the drawer (408px layer vs
+  // 295px rail, same ease): visible dim band 26->92->65px, up to
+  // 267px exposed page bright, feather sweeping on close. Zero fade
+  // forbids opacity ramp, so scrim is instant uniform dim, no
+  // animation at all; drawer ease-out, no back overshoot past edge.
+  const scrim = styles.match(/\.panel-scrim \{[^}]*\}/)?.[0] ?? "";
+  assert.match(scrim, /inset: 0;/, "scrim must cover viewport uniformly");
+  assert.match(scrim, /background: var\(--shade-scrim\);/, "scrim uniform token dim");
+  assert.ok(!/transition|transform|gradient|scaleX|will-change/.test(scrim),
+    `scrim must not animate (wipe/gradient/transform): ${scrim}`);
+  const scrimOpen = styles.match(/\.panel-scrim\.is-open \{[^}]*\}/)?.[0] ?? "";
+  assert.ok(!/transition|transform/.test(scrimOpen), "open scrim must not animate");
+  const rail = styles.match(/\.rail \{[^}]*\}/)?.[0] ?? "";
+  const railOpen = styles.match(/\.rail\.is-open \{[^}]*\}/)?.[0] ?? "";
+  assert.match(rail, /var\(--ease-out\)/, "drawer close plain ease-out");
+  assert.match(railOpen, /var\(--ease-out\)/, "drawer open plain ease-out");
+  assert.ok(!/ease-(in|out)-back/.test((rail + railOpen).replace(/\/\*[\s\S]*?\*\//g, "")),
+    "drawer must not back-overshoot past its edge / move right on close");
+});
+
+check("scrollbar right-edged, content column unchanged (Shifat 2026-12-30 23:13)", () => {
+  // Settings scroller widened by full page gutter (was Space M,
+  // scrollbar 12px inside 360px viewport); thread scroller bleeds
+  // full gutter (was Space L, 8px inside). Rail list already spans
+  // rail edge to edge via Space S bleed. Content padding = gutter,
+  // so column edges stay put; only scrollbar/clip move to edge.
+  const settings = styles.match(/\.settings-page \{[^}]*\}/)?.[0] ?? "";
+  assert.match(settings, /width: calc\(100% \+ 2 \* var\(--page-gutter\)\);/,
+    "settings scroller must span to viewport edge");
+  assert.match(settings, /padding-inline: var\(--page-gutter\);/,
+    "settings content column must keep gutter padding");
+  const thread = styles.match(/\.thread-area\.has-thread \{[^}]*\}/)?.[0] ?? "";
+  assert.match(thread, /margin-inline: calc\(-1 \* var\(--page-gutter\)\);/,
+    "thread scroller must bleed to viewport edge");
+  assert.match(thread, /padding-inline: var\(--page-gutter\);/,
+    "thread content must keep gutter padding");
+  const railList = styles.match(/\.rail-chat-list \{[^}]*\}/)?.[0] ?? "";
+  assert.match(railList, /margin-inline: calc\(-1 \* var\(--shade-space-s\)\);/,
+    "rail list scrollbar stays at rail right edge");
 });
 
 console.log(`morph-layout: ${n} checks passed`);

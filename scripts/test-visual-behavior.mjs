@@ -1022,16 +1022,18 @@ check("base content passes AA on every base surface", () => {
 // scroller clip sat on the page edge, so a focused row painted
 // only straight top/bottom outline lines, square-cut at the clip,
 // while its rounded StateLayer showed past them. The scroller
-// itself carries the bleed compensation (wider by Space M each
-// side + equal padding-inline, centred), like the rail/thread
-// scrollers; content column unchanged.
-check("settings scroller clip clears the Space M row bleed", () => {
-  assert.match(styles, /\.settings-page \{[^}]*width: calc\(100% \+ 2 \* var\(--shade-space-m\)\)/s,
-    "settings scroller must widen by Space M each side");
-  assert.match(styles, /\.settings-page \{[^}]*max-width: calc\(var\(--layout-settings-max\) \+ 2 \* var\(--shade-space-m\)\)/s,
-    "settings scroller max-width must include the bleed");
-  assert.match(styles, /\.settings-page \{[^}]*padding-inline: var\(--shade-space-m\)/s,
-    "settings scroller padding must offset the widening");
+// itself carries the bleed compensation. Superseded 2026-12-30
+// 23:13: widen by the FULL page gutter each side (Space M left the
+// scrollbar 12px inside the viewport, floating in the container);
+// equal padding-inline, centred, content column unchanged,
+// scrollbar on the true right edge.
+check("settings scroller clip clears row bleed, scrollbar right-edged", () => {
+  assert.match(styles, /\.settings-page \{[^}]*width: calc\(100% \+ 2 \* var\(--page-gutter\)\)/s,
+    "settings scroller must widen by page gutter each side (scrollbar right edge)");
+  assert.match(styles, /\.settings-page \{[^}]*max-width: calc\(var\(--layout-settings-max\) \+ 2 \* var\(--page-gutter\)\)/s,
+    "settings scroller max-width must include the gutter bleed");
+  assert.match(styles, /\.settings-page \{[^}]*padding-inline: var\(--page-gutter\)/s,
+    "settings scroller padding must offset the widening (content unchanged)");
   assert.match(styles, /\.settings-page \{[^}]*align-self: center/s,
     "settings scroller must centre so phone overflow splits evenly");
   assert.doesNotMatch(styles, /\.settings-page \{\s*max-width: var\(--layout-settings-max\);\s*margin: 0 auto;/s,
