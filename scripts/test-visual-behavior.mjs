@@ -695,4 +695,20 @@ check("StateLayer follows position-only card shift under focus", () => {
     "insertion watch must clean up on unmount/retarget");
 });
 
+// Text buttons always carry size padding, tertiary included
+// (Shifat 2026-12-30: "Tertiary button like always on must have
+// necessary padding like all buttons"). A lone LabelSlot/SwapText
+// child is text, not an icon: the old single-element heuristic
+// zeroed its padding (Always-on/This-device measured pad 0, w 66,
+// while every sibling button was 12px/24px). Only a child with no
+// text anywhere inside (Phosphor icon, MorphIcon slot) is icon-only.
+check("text-bearing single child keeps button padding, icon-only stays bare", () => {
+  assert.match(button, /const childHasText =/,
+    "Button must detect text inside a single element child");
+  assert.match(button, /props\.text|props\.active|props\.label/,
+    "LabelSlot active / SwapText text props must count as text");
+  assert.match(button, /isIconOnly =[\s\S]*?!childHasText\(children\)/,
+    "icon-only must require no text in the child");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

@@ -256,6 +256,20 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
 
   // Icon-only buttons (e.g. Talk 56px circle, menu/back/close/add/send 44px) must not receive
   // horizontal pill padding under border-box sizing, or their icon gets crushed to a few px.
+  // But a lone text component is NOT an icon (Shifat 2026-12-30:
+  // "Tertiary button like always on must have necessary padding like
+  // all buttons"): LabelSlot (active/candidates) and SwapText (text)
+  // measured padding 0 while every sibling button carried 12px/24px.
+  // Text anywhere inside the single child — string children or the
+  // text/active/label props — means full size padding, every variant.
+  const childHasText = (node: React.ReactNode): boolean => {
+    if (typeof node === 'string' || typeof node === 'number') return String(node).trim().length > 0;
+    if (Array.isArray(node)) return node.some(childHasText);
+    if (!React.isValidElement(node)) return false;
+    const props = node.props as Record<string, unknown>;
+    if (typeof props.text === 'string' || typeof props.active === 'string' || typeof props.label === 'string') return true;
+    return childHasText(props.children as React.ReactNode);
+  };
   const isIconOnly =
     !label &&
     ((Boolean(icon) && !children) ||
@@ -263,7 +277,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
         React.isValidElement(children) &&
         children.type !== 'span' &&
         children.type !== 'div' &&
-        children.type !== React.Fragment));
+        children.type !== React.Fragment &&
+        !childHasText(children)));
 
   // Min-size + auto (Shifat 2026-12-28): Height tokens are MINIMUMS only.
   // width/height stay auto so long labels, icon+label and large text grow
