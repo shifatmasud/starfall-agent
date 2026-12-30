@@ -118,6 +118,14 @@ check("memory actions order: Edit (secondary) before Forget (destructive)", () =
 });
 check("empty Save/Add cannot look enabled", () => {
   assert.match(app, /disabled=\{!newMemText\.trim\(\)\}/);
+  // Edit-memory Save mirrors Add: empty text cannot save or close silently.
+  assert.match(app, /disabled=\{!editMemText\.trim\(\)\}/);
+});
+check("edit memory Enter saves like Add a memory", () => {
+  const edit = app.slice(app.indexOf('ariaLabel="Edit memory"'),
+    app.indexOf('ariaLabel="Edit memory"') + 700);
+  assert.match(edit, /e\.key === "Enter" && editMemText\.trim\(\)/);
+  assert.match(edit, /updateMemory\(r\.id, editMemText\)/);
 });
 check("touch targets at least 48x48 (Space.5XL)", () => {
   assert.match(styles, /\.btn-tap \{ min-height: var\(--shade-space-5xl\); min-width: var\(--shade-space-5xl\); \}/); // touch target >=48x48 (Shifat 2026-12-28)

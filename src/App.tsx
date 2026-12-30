@@ -5521,12 +5521,21 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                             ariaLabel="Edit memory"
                                             wrapperStyle={{ flex: 1, minWidth: 0 }}
                                             onChange={(e) => setEditMemText(e.target.value)}
+                                            onKeyDown={(e) => {
+                                              // Enter saves, same as Add a memory
+                                              // and the AI key field above.
+                                              if (e.key === "Enter" && editMemText.trim()) {
+                                                void updateMemory(r.id, editMemText).then(touchMemory);
+                                                setEditMemId(null);
+                                              }
+                                            }}
                                           />
                                           <motion.div layout className="row btn-row-action">
                                             <Button 
                                               type="button"
                                               variant={editMemText.trim() && editMemText.trim() !== r.text.trim() ? "primary" : "secondary"}
                                               size="M"
+                                              disabled={!editMemText.trim()}
                                               enableSuccess={Boolean(editMemText.trim() && editMemText.trim() !== r.text.trim())}
                                               successLabel="Saved"
                                               onClick={() => {
