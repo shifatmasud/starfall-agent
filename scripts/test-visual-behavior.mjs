@@ -122,8 +122,8 @@ check("empty Save/Add cannot look enabled", () => {
   assert.match(app, /disabled=\{!editMemText\.trim\(\)\}/);
 });
 check("edit memory Enter saves like Add a memory", () => {
-  const edit = app.slice(app.indexOf('ariaLabel="Edit memory"'),
-    app.indexOf('ariaLabel="Edit memory"') + 700);
+  const edit = app.slice(app.indexOf('ariaLabel={`Edit memory:'),
+    app.indexOf('ariaLabel={`Edit memory:') + 700);
   assert.match(edit, /e\.key === "Enter" && editMemText\.trim\(\)/);
   assert.match(edit, /saveEditMemory\(r\.id\)/);
 });
@@ -695,6 +695,24 @@ check("schedule updates keep their row place, only new lands first", () => {
     "only a brand-new schedule lands first");
   assert.ok(!/persistSchedules\(\[schedule, \.\.\.rest\]\)/.test(app),
     "unconditional prepend on update must not return");
+});
+check("memory row buttons name their memory", () => {
+  // Every saved-memory row shared identical button names
+  // (2026-12-30 audit): Edit, Forget, and in edit mode Save,
+  // Cancel and the edit field named no memory at all, so a
+  // screen-reader or voice user could not tell which memory a
+  // button would change or forget. Each row control now carries
+  // a label naming its memory, mirroring schedule rows.
+  assert.match(app, /aria-label=\{`Edit memory: \$\{r\.text\}`\}/,
+    "edit buttons name their memory");
+  assert.match(app, /aria-label=\{`Forget memory: \$\{r\.text\}`\}/,
+    "forget buttons name their memory");
+  assert.match(app, /ariaLabel=\{`Edit memory: \$\{r\.text\}`\}/,
+    "edit field names its memory");
+  assert.match(app, /aria-label=\{`Save memory: \$\{r\.text\}`\}/,
+    "save buttons name their memory");
+  assert.match(app, /aria-label=\{`Cancel editing memory: \$\{r\.text\}`\}/,
+    "cancel buttons name their memory");
 });
 check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
   // Correction 2026-12-25: sidebar account click (clean swap, rail

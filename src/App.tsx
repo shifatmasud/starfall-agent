@@ -5870,7 +5870,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                             variant="row"
                                             type="text"
                                             value={editMemText}
-                                            ariaLabel="Edit memory"
+                                            ariaLabel={`Edit memory: ${r.text}`}
                                             wrapperStyle={{ flex: 1, minWidth: 0 }}
                                             onChange={(e) => { setEditMemText(e.target.value); setEditMemMsg(""); }}
                                             onKeyDown={(e) => {
@@ -5889,15 +5889,17 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                               disabled={!editMemText.trim()}
                                               enableSuccess={Boolean(editMemText.trim() && editMemText.trim() !== r.text.trim() && !looksSecret(editMemText))}
                                               successLabel="Saved"
+                                              aria-label={`Save memory: ${r.text}`}
                                               onClick={() => saveEditMemory(r.id)}
                                             >
                                               <Check size={16} weight="regular" aria-hidden="true" />
                                               <span>Save</span>
                                             </Button>
-                                            <Button 
+                                            <Button
                                               type="button"
                                               variant="tertiary"
                                               size="M"
+                                              aria-label={`Cancel editing memory: ${r.text}`}
                                               onClick={() => { setEditMemId(null); setEditMemMsg(""); }}
                                             >
                                               Cancel
@@ -5912,20 +5914,21 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                         <motion.div layout>
                                           <motion.p layout="position" className="settings-record-text">{r.text}</motion.p>
                                           <motion.div layout className="settings-card-actions settings-record-actions">
-                                            <Button 
+                                            <Button
                                               type="button"
                                               variant="secondary"
-                                              
                                               size="M"
+                                              aria-label={`Edit memory: ${r.text}`}
                                               onClick={() => { setEditMemId(r.id); setEditMemText(r.text); setEditMemMsg(""); }}
                                             >
                                               <PencilSimple size={18} weight="regular" aria-hidden="true" />
                                               <span>Edit</span>
                                             </Button>
-                                            <Button 
+                                            <Button
                                               type="button"
                                               variant="destructive"
                                               size="M"
+                                              aria-label={`Forget memory: ${r.text}`}
                                               onClick={() => void deleteMemory(r.id).then(touchMemory)}
                                             >
                                               <Trash size={18} weight="regular" aria-hidden="true" />
