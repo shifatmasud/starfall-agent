@@ -5771,7 +5771,11 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           <motion.h3 layout="position" className="settings-group-heading">Your MCP link</motion.h3>
                           <motion.div layout className="settings-input-row">
                             <motion.span layout="position" className="mono mcp-guide-url">{`${window.location.origin}/mcp`}</motion.span>
-                            <Button type="button" variant="secondary" size="M" enableSuccess successLabel="Copied"
+                            {/* Primary = first step of the OAuth path below (copy the
+                                link); creating a full-access key is the "Or" path and
+                                stays secondary, so the one loud button never pulls
+                                the eye to the riskier route first. */}
+                            <Button type="button" variant="primary" size="M" enableSuccess successLabel="Copied"
                               onClick={() => navigator.clipboard
                                 ? navigator.clipboard.writeText(`${window.location.origin}/mcp`)
                                   .then(() => { setCopiedMcp(true); return true; }, () => false)
@@ -5814,7 +5818,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             </motion.div>
                           </MorphPresence>
                           <motion.div layout className="settings-card-actions">
-                            <Button type="button" variant="primary" size="M" data-mcp-key-create="true"
+                            <Button type="button" variant="secondary" size="M" data-mcp-key-create="true"
                               onClick={() => { void fetch("/api/mcp-server?action=keys",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"API key"})}).then(r=>r.json()).then(j=>{setMcpKeyOnce(j.key??"");setCopiedMcpKey(false);loadMcpKeys();}); }}>
                               <span>Create API key</span>
                             </Button>

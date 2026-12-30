@@ -1061,4 +1061,17 @@ check("forget everything hidden when memory empty", () => {
     "danger row must exist only when a visible record exists");
 });
 
+// MCP primary pointed at the riskier path (visual audit 2026-12-30):
+// the page teaches OAuth first (copy link -> add -> approve), with
+// "Or use an API key" as the alternative, yet Create API key was the
+// one filled primary and Copy link secondary — the loudest surface
+// pulled the eye to minting a full-access key. Primary now rides the
+// first OAuth step; key creation stays secondary.
+check("MCP primary is Copy link, key creation secondary", () => {
+  assert.match(app, /variant="primary" size="M" enableSuccess successLabel="Copied"/,
+    "Copy link (first OAuth step) must be the primary");
+  assert.match(app, /variant="secondary" size="M" data-mcp-key-create="true"/,
+    "Create API key (the Or path) must stay secondary");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
