@@ -1128,4 +1128,18 @@ check("add-memory field wraps instead of hiding its start", () => {
     "wrapping field keeps the Body M type token, no legibility downgrade");
 });
 
+// Schedule sentence scrolled out of sight (visual audit 2026-12-30):
+// the plain-words schedule field was a one-line input; at 360px a
+// 57-char sentence measured scrollWidth 409 in a 288px client, so
+// its start (day + time) hid off the left edge while the user was
+// asked to confirm it. It must stay the wrapping ShadeTextArea.
+check("schedule plain-words field wraps the whole sentence", () => {
+  assert.match(app,
+    /<ShadeTextArea\s+value=\{schedWords\}[\s\S]*?ariaLabel="New schedule in plain words"/,
+    "schedule field must be the wrapping ShadeTextArea, not a one-line input");
+  assert.doesNotMatch(app,
+    /<ShadeInput[^>]*ariaLabel="New schedule in plain words"/s,
+    "schedule field must not regress to a one-line ShadeInput");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
