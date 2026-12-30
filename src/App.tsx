@@ -6184,25 +6184,24 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               ) : (
                                 <motion.div layout className="account-confirm-row">
                                   <motion.span layout className="pill">Delete cloud data?</motion.span>
+                                  {/* No fullWidth in a row pair: Button fullWidth is
+                                      width:100% + flex:none, so two of them push the
+                                      second off-screen (2026-12-30 audit: destructive
+                                      action at left 344/right 656 on 360px).
+                                      Auto width = same confirm pattern as Forget all. */}
                                   <motion.div layout className="account-actions-pair">
-                                    <Button 
+                                    <Button
                                       type="button"
                                       variant="tertiary"
                                       size="M"
-                                     
-                                     
-                                      fullWidth
                                       onClick={() => setConfirmDeleteAccount(false)}
                                     >
                                       Keep
                                     </Button>
-                                  <Button 
+                                  <Button
                                       type="button"
                                       variant="destructive"
                                       size="M"
-                                     
-                                     
-                                      fullWidth
                                       onClick={() => {
                                         void deleteAccountData()
                                           .then(async () => {

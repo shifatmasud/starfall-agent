@@ -72,4 +72,14 @@ assert.match(app, /label="Delete account data"/, "delete canonical label");
 assert.doesNotMatch(app, /account-action-btn/, "no bespoke account CTA class");
 assert.doesNotMatch(css, /\.account-action-btn/, "no bespoke account CTA CSS");
 
+// Delete-confirm pair: no fullWidth inside the row pair. Button
+// fullWidth is width:100% + flex:none, so two in a flex row push the
+// second off-screen (2026-12-30 audit: "Yes, delete" left 344/right
+// 656 at 360px, unreachable). Auto width, same as Forget-all confirm.
+const pairStart = app.indexOf('className="account-actions-pair"');
+assert.ok(pairStart > -1, "account-actions-pair present");
+const pairBlock = app.slice(pairStart, app.indexOf("</motion.div>", pairStart));
+assert.doesNotMatch(pairBlock, /fullWidth/, "no fullWidth in account confirm pair");
+assert.match(pairBlock, /Yes, delete/, "delete confirm action present");
+
 console.log("test-a11y-gestalt: ok");
