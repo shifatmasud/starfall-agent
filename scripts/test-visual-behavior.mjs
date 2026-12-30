@@ -966,7 +966,7 @@ check("connector helper spans full row width", () => {
     "connector rows must carry the wrap layout class");
   assert.match(app, /className="connector-row-helper"/,
     "connector helper must render as the full-width row line");
-  assert.match(app, /className="settings-row-helper connector-row-helper-text">Your apps and memory/,
+  assert.match(app, /className="settings-row-helper connector-row-helper-text">\{" · "\}Your apps and memory/,
     "Upsy helper must use the same full-width line");
   const settingsCss = readFileSync(new URL("../src/styles.settings.css", import.meta.url), "utf8");
   assert.match(settingsCss, /\.connector-row-btn \{[^}]*flex-wrap: wrap/,
@@ -979,8 +979,8 @@ check("connector helper spans full row width", () => {
 // status in the title trail left a 156px label column at 360px, so
 // "InstaBox (cloud computer)" (207px natural) and "BrowserPod
 // (browser)" (172px) wrapped to 2 lines, rows 114px vs 93px
-// siblings. Status pill now rides the helper line right-aligned;
-// chevron alone keeps the title line, every title one line.
+// siblings. Chevron alone keeps the title line, every title one
+// line; status lives on the helper line (next check).
 check("connector status rides helper line, title one line", () => {
   assert.match(app, /settings-status-pill connector-row-status \$\{statusTone\}/,
     "connector status pill must sit on the helper line");
@@ -988,11 +988,30 @@ check("connector status rides helper line, title one line", () => {
     "Upsy status pill must sit on the helper line");
   assert.ok(!/settings-row-trail">[\s\S]{0,200}settings-status-pill/.test(app),
     "no status pill may return to the title trail");
+});
+
+// Connector helper squeezed by status column (visual audit
+// 2026-12-30 22:21): status as a right column beside the helper
+// stole 92px, leaving the helper 184px of 276px at 360px;
+// DroidPod/WinPod helpers wrapped to 3 lines, rows 110px vs 90px
+// siblings, repeated "Not connected" x5. Status now leads the
+// helper line inline at the label edge (one predictable spot) and
+// the helper flows after it at full width; no flex column may
+// steal helper width again.
+check("connector status leads helper line, helper full width", () => {
   const settingsCss = readFileSync(new URL("../src/styles.settings.css", import.meta.url), "utf8");
-  assert.match(settingsCss, /\.connector-row-helper \{[^}]*display: flex/,
-    "helper line must lay out helper text + status");
-  assert.match(settingsCss, /\.connector-row-status \{[^}]*flex: none/,
-    "status pill must keep its natural width on the helper line");
+  assert.ok(!/\.connector-row-helper \{[^}]*display: flex/.test(settingsCss),
+    "helper line must not be a flex row with a status column");
+  assert.match(settingsCss, /\.connector-row-helper \.connector-row-status \{[^}]*display: inline/,
+    "status must flow inline at the head of the helper line");
+  assert.match(settingsCss, /\.connector-row-helper \.connector-row-status \{[^}]*white-space: nowrap/,
+    "status phrase must never break across lines");
+  assert.ok(app.indexOf("connector-row-status ${statusTone}") <
+    app.indexOf('{" · "}{server.note}'),
+    "catalog status must precede the helper text");
+  assert.ok(app.indexOf("connector-row-status ${upsyStatusTone}") <
+    app.indexOf('{" · "}Your apps and memory'),
+    "Upsy status must precede the helper text");
 });
 
 // Base color a11y (visual audit 2026-12-30): every Base Content

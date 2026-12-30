@@ -5366,25 +5366,29 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           it measured 156px of the 336px row and wrapped to
                           3 lines beside an empty right half. */}
                       <motion.span layout="position" className="connector-row-helper">
-                        <MorphSwap fill className="connector-row-helper-text" activeKey={isConnected && server.tools.length > 0 ? "tools" : DEFAULT_PRESET_NOTES.has(server.note) ? "note" : "none"}>
+                        {/* Status leads the helper line inline (visual
+                            audit 2026-12-30): as a right column beside
+                            the helper it stole 92px, leaving the helper
+                            184px of 276px and wrapping DroidPod/WinPod
+                            to 3 lines (rows 110px vs 90px siblings) at
+                            360px. In the title trail it squeezed the
+                            label column to 156px and wrapped long names
+                            to 2 lines. Leading the helper line keeps one
+                            predictable status spot at the label edge,
+                            the helper flows at full width after it, and
+                            the chevron alone keeps the title line. */}
+                        <MorphSwap className="connector-row-helper-text" activeKey={isConnected && server.tools.length > 0 ? "tools" : DEFAULT_PRESET_NOTES.has(server.note) ? "note" : "none"}>
+                        <span className={`settings-status-pill connector-row-status ${statusTone}`}>
+                          {plainServerStatus(server)}{routeLabel ? ` · ${routeLabel}` : ""}
+                        </span>
                         {isConnected && server.tools.length > 0 ? (
                           <span className="settings-row-helper">
-                            {server.tools.length} action{server.tools.length === 1 ? "" : "s"} ready
+                            {" · "}{server.tools.length} action{server.tools.length === 1 ? "" : "s"} ready
                           </span>
                         ) : DEFAULT_PRESET_NOTES.has(server.note) ? (
-                          <span className="settings-row-helper">{server.note}</span>
+                          <span className="settings-row-helper">{" · "}{server.note}</span>
                         ) : null}
                         </MorphSwap>
-                        {/* Status sits on the helper line (visual audit
-                            2026-12-30): in the title trail it squeezed the
-                            label column to 156px, wrapping "InstaBox
-                            (cloud computer)" (207px natural) and
-                            "BrowserPod (browser)" (172px) to 2 lines and
-                            those rows to 114px vs 93px siblings at 360px.
-                            Chevron alone keeps the title line. */}
-                        <motion.span layout="position" className={`settings-status-pill connector-row-status ${statusTone}`}>
-                          {plainServerStatus(server)}{routeLabel ? ` · ${routeLabel}` : ""}
-                        </motion.span>
                       </motion.span>
                     </RowButton>
                     <AccordionBody open={isExpanded} id={`connector-body-${server.id}`} className="settings-disclosure-body connector-body">
@@ -5641,10 +5645,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   <CaretRight size={16} aria-hidden="true" />
                                 </motion.span>
                                 <span className="connector-row-helper">
-                                  <span className="settings-row-helper connector-row-helper-text">Your apps and memory — runs in the cloud.</span>
-                                  <motion.span layout="position" className={`settings-status-pill connector-row-status ${upsyStatusTone}`}>
+                                  <span className={`settings-status-pill connector-row-status ${upsyStatusTone}`}>
                                     {upsyStatusLabel}
-                                  </motion.span>
+                                  </span>
+                                  <span className="settings-row-helper connector-row-helper-text">{" · "}Your apps and memory — runs in the cloud.</span>
                                 </span>
                               </RowButton>
                             </motion.li>

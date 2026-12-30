@@ -184,19 +184,25 @@
   flex: 1 1 100%;
   min-width: 0;
   padding-left: calc(var(--shade-space-xl) + var(--shade-space-m));
-  /* Status pill rides the helper line, right-aligned in one column;
-     the title line keeps only the chevron so long connector names
-     stay on one line at 360px (visual audit 2026-12-30). */
-  display: flex;
-  align-items: flex-start;
-  gap: var(--shade-space-s);
+  /* Status leads this line inline at the label edge and the helper
+     flows after it at full width (visual audit 2026-12-30): as a
+     right column it stole 92px from the helper (184px of 276px,
+     3-line wraps, 110px rows vs 90px siblings at 360px). The title
+     line keeps only the chevron so long names stay on one line. */
+  /* Helper type on the line itself: the inline strut then matches
+     the helper line height instead of inflating each line box. */
+  font-size: var(--shade-body-m-size);
+  line-height: var(--shade-body-m-lh);
 }
 .connector-row-helper-text {
-  flex: 1;
   min-width: 0;
 }
-.connector-row-status {
-  flex: none;
+.connector-row-helper .connector-row-status {
+  /* Inline in the helper sentence: no pill padding, helper line
+     height, phrase never breaks across lines. */
+  display: inline;
+  padding: 0;
+  line-height: var(--shade-body-m-lh);
   white-space: nowrap;
 }
 
