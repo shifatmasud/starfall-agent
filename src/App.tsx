@@ -5096,7 +5096,7 @@ export default function App() {
                             tone={copiedMsgId === m.id ? "success" : "muted"}
                             inset="start"
                             onClick={() => void copyAssistantMessage(m.id, m.text)}
-                            aria-label={copiedMsgId === m.id ? "Copied" : "Copy"}
+                            aria-label={copiedMsgId === m.id ? `Copied message: ${m.text}` : `Copy message: ${m.text}`}
                             title={copiedMsgId === m.id ? "Copied" : "Copy"}
                           >
                             <AnimatedCopyIcon isCopied={copiedMsgId === m.id} />

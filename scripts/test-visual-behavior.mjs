@@ -760,6 +760,18 @@ check("chat search clear returns focus to the search field", () => {
   assert.match(app, /input\[aria-label="Search chats"\]'\)\?\.focus\(\{ preventScroll: true \}\);\s*\n\s*setChatSearch\(""\);/,
     "clear hands focus to search field before clearing");
 });
+check("message Copy buttons name their message", () => {
+  // Every assistant reply shared the identical button name "Copy"
+  // (measured headless 2026-12-30: 3 replies, 1 distinct name), and
+  // the copied state said only "Copied", so a screen-reader or
+  // voice user could not tell which reply a button would copy or
+  // had copied. Each button now names its message, mirroring
+  // memory/schedule rows; the visible tooltip stays Copy/Copied.
+  assert.match(app, /aria-label=\{copiedMsgId === m\.id \? `Copied message: \$\{m\.text\}` : `Copy message: \$\{m\.text\}`\}/,
+    "copy buttons name their message in both states");
+  assert.ok(!app.includes('aria-label={copiedMsgId === m.id ? "Copied" : "Copy"}'),
+    "bare Copy/Copied names must not return");
+});
 check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
   // Correction 2026-12-25: sidebar account click (clean swap, rail
   // active-bg morph, drawer slide) feels better than blur fade.
