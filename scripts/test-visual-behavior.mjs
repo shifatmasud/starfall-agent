@@ -1183,4 +1183,18 @@ check("schedule add shows one success pill, not two", () => {
     "Settings Add success must reuse the schedule-set key");
 });
 
+// Rail hit rows shifted 8px (visual audit 2026-12-30): 32px rows
+// touching with invisible +-8px extensions overlap the neighbour,
+// so the effective hit row stayed 32px shifted up and the bottom
+// quarter of each visual row tapped the row below. Rows are now
+// an honest Space 5XL (48) with no extension.
+check("rail rows are honest 48px hit targets", () => {
+  assert.match(styles, /\.rail-item \{[^}]*min-height: var\(--shade-space-5xl\);/s,
+    "rail nav rows must be Space 5XL tall");
+  assert.match(styles, /\.rail-chat-open \{[^}]*min-height: var\(--shade-space-5xl\);/s,
+    "rail chat rows must be Space 5XL tall");
+  assert.ok(!/\.rail-item::after/.test(styles),
+    "invisible hit extension must not return (it shifts the boundary)");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

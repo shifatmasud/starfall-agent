@@ -62,15 +62,15 @@ assert.match(rule(styles, ".rail"), /calc\(var\(--shade-space-xs\) \+ env\(safe-
 assert.match(styles, /\.rail \{[^}]*padding: var\(--shade-space-s\);/s);
 assert.match(rule(styles, ".rail-head"), /padding: 0 0 0 var\(--shade-space-m\);/);
 assert.match(rule(styles, ".rail-chat-head"), /margin-top:var\(--shade-space-xs\); padding:0 0 0 var\(--shade-space-m\);/);
-assert.match(styles, /\n\.rail-item \{[^}]*gap: var\(--shade-space-s\);[^}]*min-height: var\(--shade-space-2xl\);[^}]*padding: 0 var\(--shade-space-m\);/s);
-assert.match(styles, /\n\.rail-chat-open \{[^}]*gap: var\(--shade-space-s\);[^}]*min-height: var\(--shade-space-2xl\);[^}]*padding: 0 var\(--shade-space-m\);/s);
+assert.match(styles, /\n\.rail-item \{[^}]*gap: var\(--shade-space-s\);[^}]*min-height: var\(--shade-space-5xl\);[^}]*padding: 0 var\(--shade-space-m\);/s);
+assert.match(styles, /\n\.rail-chat-open \{[^}]*gap: var\(--shade-space-s\);[^}]*min-height: var\(--shade-space-5xl\);[^}]*padding: 0 var\(--shade-space-m\);/s);
 assert.match(rule(styles, ".rail-chat-list"), /margin-top: 0;/);
 assert.match(rule(styles, ".rail-controls"), /gap: 0;/);
 
-// No-gap rows (Shifat 2026-12-29): pitch Space 2XL (32), hover/
-// active pill fills full row (inset 0, rows touch, zero gap),
-// invisible Space S hit extension back to 48.
-assert.match(styles, /\.rail-item::after, \.rail-chat-open::after \{[^}]*top: calc\(-1 \* var\(--shade-space-s\)\);/s);
+// No-gap rows, honest pitch Space 5XL (48, approved 2026-12-30):
+// hover/active pill fills full row, no invisible hit extension
+// (it shifted the tap boundary into the row below).
+assert.doesNotMatch(styles, /\.rail-item::after/);
 assert.match(styles, /\.rail-active-bg \{[^}]*top: 0; bottom: 0;/s);
 assert.doesNotMatch(styles, /pillInsetY/);
 console.log("proximity scale ok");

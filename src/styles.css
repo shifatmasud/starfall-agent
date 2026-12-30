@@ -413,7 +413,7 @@ button[data-success] svg { flex: none; display: block; }
   flex: 1;
   min-width: 0;
   position: relative;
-  min-height: var(--shade-space-2xl);
+  min-height: var(--shade-space-5xl);
   padding: 0 var(--shade-space-m);
   border: none;
   background: transparent;
@@ -461,10 +461,15 @@ button[data-success] svg { flex: none; display: block; }
   flex-direction: column;
 }
 /* One clean list, no gap rows (Shifat 2026-12-29): no group
-   labels, no group breaks, no gap — pitch Space 2XL (32),
-   hover/active pill fills the full row (inset 0), rows touch.
-   Text gap 12, invisible hit extension back to 48. Settings
-   page keeps its group headings; the rail is just the list. */
+   labels, no group breaks, no gap — hover/active pill fills
+   the full row (inset 0), rows touch. Pitch Space 5XL (48,
+   visual audit 2026-12-30): the old 32px pitch plus invisible
+   +-8px hit extension never made a 48px target — extensions
+   overlapped the touching neighbour, so the effective hit row
+   stayed 32px shifted 8px up and the bottom quarter of every
+   visual row tapped the row below (Fitts slip). Visual row
+   and hit row are now the same honest 48px. Settings page
+   keeps its group headings; the rail is just the list. */
 .rail-item {
   isolation: isolate;
   position: relative;
@@ -472,7 +477,7 @@ button[data-success] svg { flex: none; display: block; }
   align-items: center;
   gap: var(--shade-space-s);
   width: 100%;
-  min-height: var(--shade-space-2xl);
+  min-height: var(--shade-space-5xl);
   padding: 0 var(--shade-space-m);
   border: none;
   border-radius: var(--shade-radius-l);
@@ -488,13 +493,6 @@ button[data-success] svg { flex: none; display: block; }
 .rail-item:hover { color: var(--shade-base-content-1); }
 .rail-item.active { background: transparent; color: var(--shade-base-content-1); }
 .rail-item.active:hover { background: transparent; }
-/* No-gap visual pitch, full touch: invisible Space S extension
-   above/below each 32px row restores the 48px hit target. */
-.rail-item::after, .rail-chat-open::after {
-  content: ""; position: absolute; left: 0; right: 0;
-  top: calc(-1 * var(--shade-space-s));
-  bottom: calc(-1 * var(--shade-space-s));
-}
 .rail-active-bg {
   position: absolute;
   left: 0; right: 0;
