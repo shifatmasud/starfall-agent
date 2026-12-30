@@ -367,7 +367,11 @@ button[data-success] svg { flex: none; display: block; }
 .rail-search input::placeholder { color: var(--shade-base-content-2); }
 .rail-chats-empty {
   margin: 0;
-  padding: 0 var(--shade-space-m);
+  /* Space S above: at 0 the empty line touched the search pill /
+     Chat head (measured gap 0px), reading as part of the field
+     above it instead of the list state below. Space S matches the
+     optical glyph gap of the first chat row. */
+  padding: var(--shade-space-s) var(--shade-space-m) 0;
   font-size: var(--shade-body-s-size);
   line-height: var(--shade-body-s-lh);
   color: var(--shade-base-content-muted);

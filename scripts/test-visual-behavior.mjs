@@ -1090,4 +1090,17 @@ check("record cards show at most two visible controls", () => {
     "memory view must not render a stretched action row");
 });
 
+// Rail empty line glued to what is above it (visual audit
+// 2026-12-30): "No chats found" / "Past chats will appear here"
+// had padding-top 0, measured 0px below the search pill and the
+// Chat head, so Gestalt proximity grouped the list's empty state
+// with the field above it. Space S restores the first-row glyph
+// gap.
+check("rail empty line keeps Space S above it", () => {
+  const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+  assert.match(css,
+    /\.rail-chats-empty \{[^}]*padding: var\(--shade-space-s\) var\(--shade-space-m\) 0;/s,
+    "rail empty line must keep Space S above it");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
