@@ -50,7 +50,7 @@ check("accordion expand morphs ancestors/siblings (nested propagation)", () => {
 
 check("rail: search, chat list, install, account morph", () => {
   assert.match(app, /<MorphPresence open=\{chatSearchOpen\} id="rail-chat-search">/, "search open must height-morph, list shifts smoothly");
-  assert.match(app, /<motion\.div \{\.\.\.morph\} key=\{chat\.id\} role="listitem">/, "chat rows must be morph items");
+  assert.match(app, /<motion\.div \{\.\.\.morph\} key=\{chat\.id\} role="listitem" data-chat-row=\{chat\.id\}>/, "chat rows must be morph items");
   assert.doesNotMatch(app, /Delete this chat\?|onfirmDeleteChatId/, "chat delete: no second confirmation (Shifat 2026-12-30)");
   assert.match(app, /<motion\.a \{\.\.\.morph\}/, "install nav row must morph in/out");
   assert.match(app, /layoutId="rail-active-bg"/, "rail active pill shared-element morph kept");

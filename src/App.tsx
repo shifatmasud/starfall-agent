@@ -466,6 +466,16 @@ export default function App() {
   // moves when it sat inside the removed row (or was already lost),
   // so resolving from elsewhere never steals it.
   const cloudFocusReturnRef = useRef<{ index: number; action: string } | null>(null);
+  // Chat-delete focus return (2026-12-30 audit): deleting a chat
+  // removed the focused rail row and focus dropped to <body>
+  // (measured headless), even with rows remaining — same loss as
+  // the queue above. deleteChat remembers the row position + action
+  // before removal; the effect by visibleChatSessions lands focus
+  // on the same action of the next remaining row, or "New chat"
+  // when the list empties. Focus only moves when it sat inside the
+  // removed row (or was already lost), so deleting by voice or from
+  // elsewhere never steals it.
+  const chatFocusReturnRef = useRef<{ index: number; action: string } | null>(null);
   useEffect(() => {
     const intent = cloudFocusReturnRef.current;
     if (!intent) return;
@@ -3698,6 +3708,17 @@ export default function App() {
      is the safety net instead of a confirm row. Account-data and
      forget-all confirmations stay — those are not chat threads. */
   const deleteChat = (chatId: string) => {
+    const ae = document.activeElement;
+    if (ae instanceof HTMLElement) {
+      const rows = [...document.querySelectorAll<HTMLElement>("[data-chat-row]")];
+      const row = ae.closest<HTMLElement>("[data-chat-row]");
+      if (row && row.dataset.chatRow === chatId) {
+        chatFocusReturnRef.current = {
+          index: rows.indexOf(row),
+          action: ae.dataset.chatAction ?? "delete",
+        };
+      }
+    }
     const before = currentThreadAll();
     const title = chatSessions(before).find((c) => c.id === chatId)?.title;
     const next = deleteChatMessages(before, chatId, Date.now(), deviceId());
@@ -3766,6 +3787,21 @@ export default function App() {
   void threadVersion;
   const allChatSessions = chatSessions(currentThreadAll());
   const visibleChatSessions = searchChatSessions(allChatSessions, chatSearch);
+  useEffect(() => {
+    const intent = chatFocusReturnRef.current;
+    if (!intent) return;
+    chatFocusReturnRef.current = null;
+    const ae = document.activeElement;
+    if (ae && ae !== document.body &&
+      !(ae instanceof HTMLElement && ae.closest("[data-chat-row]"))) return;
+    const remaining = [...document.querySelectorAll<HTMLElement>("[data-chat-row]")]
+      .filter((row) => visibleChatSessions.some((x) => x.id === row.dataset.chatRow));
+    const row = remaining[Math.min(intent.index, remaining.length - 1)];
+    const target = row?.querySelector<HTMLElement>(`[data-chat-action="${intent.action}"]`)
+      ?? row?.querySelector<HTMLElement>("button")
+      ?? document.querySelector<HTMLElement>('button[aria-label="New chat"]');
+    target?.focus({ preventScroll: true });
+  }, [visibleChatSessions]);
   const activeWorking = listening || liveState === "connecting" || busy;
   // All status — outcomes anywhere, ongoing Listening/Connecting/
   // Working on the Hello homepage only — is the stacked bottom-center
@@ -4656,11 +4692,12 @@ export default function App() {
               {visibleChatSessions.map((chat) => {
                 const isActive = chat.id === activeChatId && route.page === "main";
                 return (
-                  <motion.div {...morph} key={chat.id} role="listitem">
+                  <motion.div {...morph} key={chat.id} role="listitem" data-chat-row={chat.id}>
                     <motion.div layout data-hover-row className={`rail-chat-row ${isActive ? "is-active" : ""}`}>
                       <RowButton
                         type="button"
                         className="rail-chat-open"
+                        data-chat-action="open"
                         aria-current={isActive ? "page" : undefined}
                         title={chat.title}
                         onClick={() => openChat(chat.id)}
@@ -4671,6 +4708,7 @@ export default function App() {
                       <RowButton
                         type="button"
                         className="rail-chat-delete"
+                        data-chat-action="delete"
                         aria-label={`Delete chat: ${chat.title}`}
                         title="Delete chat"
                         onClick={() => deleteChat(chat.id)}

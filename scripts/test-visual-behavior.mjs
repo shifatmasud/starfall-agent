@@ -589,6 +589,22 @@ check("cloud Needs-your-yes rows return focus on Allow/Dismiss", () => {
   assert.match(app, /input\[aria-label="New schedule in plain words"\]/,
     "empty queue falls back to the new-schedule input");
 });
+check("chat rows return focus on delete", () => {
+  // Deleting a chat removed the focused rail row and focus dropped
+  // to <body> (measured headless 2026-12-30), even with rows left.
+  // Row position + action are captured before removal; focus lands
+  // on the same action of the next remaining row, or "New chat"
+  // when the list empties — only when focus sat inside the removed
+  // row or was already lost, so voice delete never steals it.
+  assert.match(app, /data-chat-row=\{chat\.id\}/,
+    "chat rows carry a focus-return anchor");
+  assert.match(app, /data-chat-action="open"/, "open is a focus target");
+  assert.match(app, /data-chat-action="delete"/, "delete is a focus target");
+  assert.match(app, /chatFocusReturnRef\.current = \{/,
+    "row position + action captured before removal");
+  assert.match(app, /button\[aria-label="New chat"\]/,
+    "empty list falls back to New chat");
+});
 check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
   // Correction 2026-12-25: sidebar account click (clean swap, rail
   // active-bg morph, drawer slide) feels better than blur fade.
