@@ -5899,16 +5899,21 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     <ShadeSelect className="shade-select" ariaLabel="Memory kind" value={newMemKind} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
                                       options={MEMORY_KINDS.map((k) => ({ value: k.id, label: k.label }))}
                                       onChange={(e) => setNewMemKind(e.target.value as MemoryKind)} />
-                                    <ShadeInput
-                                      type="text"
+                                    {/* Wrapping field (visual audit 2026-12-30): a
+                                        one-line input scrolled the start of a normal
+                                        memory sentence off the left edge, so what
+                                        would be saved could not be proofread before
+                                        Save. Same words/type token, text wraps. */}
+                                    <ShadeTextArea
                                       value={newMemText}
                                       placeholder="Remember that…"
                                       ariaLabel="New memory"
-                                      wrapperStyle={{ flex: 1, minWidth: 0 }}
-                                style={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
+                                      rows={2}
+                                      style={{ ...shadeTokens.Type.Readable.Body.M, backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px`, minHeight: shadeTokens.Space["7XL"], flex: 1, minWidth: 0 }}
                                       onChange={(e) => { setNewMemText(e.target.value); setNewMemMsg(""); }}
                                       onKeyDown={(e) => {
-                                        if (e.key === "Enter" && newMemText.trim()) {
+                                        if (e.key === "Enter" && !e.shiftKey && newMemText.trim()) {
+                                          e.preventDefault();
                                           void saveNewMemory();
                                         }
                                       }}

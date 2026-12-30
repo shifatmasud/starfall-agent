@@ -1114,4 +1114,18 @@ check("ChatGPT plan controls hidden until connected", () => {
     "ChatGPT ai-settings must render only when connected");
 });
 
+// Add-a-memory sentence scrolled out of sight (visual audit
+// 2026-12-30): the one-line input hid 97px (25% of the text) of a
+// 55-char memory sentence off its left edge at 360px, so the fact
+// about to be saved could not be proofread on screen. The field is
+// the wrapping ShadeTextArea at the same Body M type token.
+check("add-memory field wraps instead of hiding its start", () => {
+  assert.match(app, /<ShadeTextArea[\s\S]{0,600}ariaLabel="New memory"/,
+    "new memory field must be the wrapping textarea");
+  assert.doesNotMatch(app, /<ShadeInput[^>]*ariaLabel="New memory"/s,
+    "new memory must not return to a one-line input");
+  assert.match(app, /ariaLabel="New memory"[\s\S]{0,300}Type\.Readable\.Body\.M/,
+    "wrapping field keeps the Body M type token, no legibility downgrade");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
