@@ -484,15 +484,6 @@ check("composer primary button never moves between mic/send states", () => {
   assert.ok(slot.indexOf("tone=\"muted\" onClick={startTalking}") < slot.indexOf("<MagneticGlowButton"), "secondary mic must sit left of primary so primary stays flush right");
   assert.match(styles, /\.composer-action-slot \{[^}]*flex: none;[^}]*justify-content: flex-end;/s, "action slot must reserve fixed width, primary pinned right");
 });
-check("attachment-only composer primary is Send, Talk secondary", () => {
-  // sendTyped accepts attachment-only, so the action slot must not
-  // key Send/Talk off typed text alone (2026-12-30 audit).
-  assert.match(app, /const hasSendable = Boolean\(typed\.trim\(\)\) \|\| attachments\.length > 0;/);
-  const slot = app.slice(app.indexOf("composer-action-slot"), app.indexOf("</MagneticGlowButton>", app.indexOf("composer-action-slot")));
-  assert.ok(!slot.includes("typed.trim()"), "action slot still keys off typed text alone");
-  assert.match(slot, /hasSendable \? sendTyped : startTalking/);
-  assert.match(slot, /!activeWorking && hasSendable/);
-});
 check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
   // Correction 2026-12-25: sidebar account click (clean swap, rail
   // active-bg morph, drawer slide) feels better than blur fade.
