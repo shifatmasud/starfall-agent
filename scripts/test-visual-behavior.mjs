@@ -557,6 +557,22 @@ check("MorphPresence panels leave no invisible ghost after close", () => {
   assert.match(primitives, /exit=\{\{ height: 0, transition: accordionCloseTransition \}\}/,
     "close stays height-only morph, zero fade");
 });
+check("confirm bars return focus to opener, Escape cancels topmost only", () => {
+  // After Cancel/Allow the bar unmounts and focus dropped to
+  // <body> (measured headless 2026-12-30): keyboard/screen-reader
+  // users lost their place. Opener is captured at open, restored
+  // on close only when focus is in the bar or already lost.
+  assert.match(app, /captureConfirmReturn\(confirmReturnRef\)/,
+    "tool confirm captures opener focus");
+  assert.match(app, /captureConfirmReturn\(schedConfirmReturnRef\)/,
+    "schedule confirm captures opener focus");
+  assert.match(app, /restoreConfirmFocus\(confirmReturnRef, \(\) => composerRef\.current\)/,
+    "tool confirm falls back to composer");
+  assert.match(app, /data-schedule-run=\{schedule\.id\}/,
+    "Run now is the schedule confirm fallback anchor");
+  assert.equal((app.match(/e\.key === "Escape"[^}]*stopPropagation/g) ?? []).length >= 2, true,
+    "Escape cancels each confirm bar without closing the page");
+});
 check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
   // Correction 2026-12-25: sidebar account click (clean swap, rail
   // active-bg morph, drawer slide) feels better than blur fade.

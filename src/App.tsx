@@ -730,6 +730,47 @@ export default function App() {
   const testInFlightRef = useRef(new Set<string>());
   const pendingRef = useRef(pending);
   pendingRef.current = pending;
+  // Confirm-bar focus return (2026-12-30 audit): after Cancel/Allow
+  // the bar unmounts and focus dropped to <body>, so keyboard and
+  // screen-reader users lost their place (measured headless). The
+  // control focused when the bar opened is remembered; on close,
+  // focus returns there — or to the nearest logical control (the
+  // schedule's Run now / the composer) if the opener is gone.
+  // Focus is only moved when it sits inside the closing bar or was
+  // already lost to <body>: a voice-closed bar never steals focus
+  // from wherever the person is working.
+  const confirmReturnRef = useRef<HTMLElement | null>(null);
+  const schedConfirmReturnRef = useRef<HTMLElement | null>(null);
+  const schedConfirmIdRef = useRef("");
+  const captureConfirmReturn = (ref: { current: HTMLElement | null }) => {
+    const ae = document.activeElement;
+    if (ae instanceof HTMLElement && ae !== document.body && !ae.closest(".confirm-bar")) {
+      ref.current = ae;
+    }
+  };
+  const restoreConfirmFocus = (ref: { current: HTMLElement | null }, fallback: () => HTMLElement | null) => {
+    const ae = document.activeElement;
+    if (ae && ae !== document.body && !(ae instanceof HTMLElement && ae.closest(".confirm-bar"))) return;
+    const target = ref.current?.isConnected ? ref.current : fallback();
+    target?.focus({ preventScroll: true });
+  };
+  const wasPendingRef = useRef(false);
+  useEffect(() => {
+    if (pending) { wasPendingRef.current = true; return; }
+    if (!wasPendingRef.current) return;
+    wasPendingRef.current = false;
+    restoreConfirmFocus(confirmReturnRef, () => composerRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending]);
+  const wasPendingSchedRef = useRef(false);
+  useEffect(() => {
+    if (pendingSchedRun) { wasPendingSchedRef.current = true; return; }
+    if (!wasPendingSchedRef.current) return;
+    wasPendingSchedRef.current = false;
+    restoreConfirmFocus(schedConfirmReturnRef, () =>
+      document.querySelector<HTMLElement>(`[data-schedule-run="${CSS.escape(schedConfirmIdRef.current)}"]`));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingSchedRun]);
   const busyRef = useRef(false);
   // One typed turn in-flight at a time (2026-12-30 audit): a typed
   // turn never set busy, so Enter mid-turn cleared the composer and
@@ -1527,6 +1568,7 @@ export default function App() {
         && pendingRef.current.tool === toolName
         && argsKey(pendingRef.current.args) === argsKey(cleanArgs);
       if (!confirmed || !matchesPending) {
+        captureConfirmReturn(confirmReturnRef);
         setPending({ server, tool: toolName, args: cleanArgs, why });
         log(`Waiting for your yes: ${server.name} (${toolName.replaceAll("_", " ")})`, "trust-gate");
         return {
@@ -1952,6 +1994,8 @@ export default function App() {
     if (runningSchedRef.current.has(schedule.id)) return;
     const risky = /\b(send|delete|pay|buy|transfer|post|publish)\b/i.test(schedule.actionText);
     if (risky && !schedule.trusted && !confirmed) {
+      captureConfirmReturn(schedConfirmReturnRef);
+      schedConfirmIdRef.current = schedule.id;
       setPendingSchedRun(schedule);
       const msg = `Schedule time: ${schedule.actionText}. It can send or delete, so I need your yes first.`;
       log(msg, "schedule");
@@ -4886,7 +4930,9 @@ export default function App() {
               <MorphPresence open={Boolean(pending)} className="confirm-bar" role="alert" collapseGap={shadeTokens.Space.L}>
                 {pending && (<>
                   <motion.span layout="position">Allow <strong>{pending.tool.replaceAll("_", " ")}</strong> on {pending.server.name}?</motion.span>
-                  <motion.div layout className="row">
+                  <motion.div layout className="row" onKeyDown={(e) => {
+                    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancelPending(); }
+                  }}>
                     <Button  variant="primary" size="M" onClick={() => void confirmPending()}>Allow</Button>
                     <Button  variant="tertiary" size="M" onClick={cancelPending}>Cancel</Button>
                   </motion.div>
@@ -5834,7 +5880,9 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             <MorphPresence open={Boolean(pendingSchedRun)} className="confirm-bar" role="alert" collapseGap={shadeTokens.Space["2XL"]}>
                               {pendingSchedRun && (<>
                                 <motion.span layout="position">Run <strong>{pendingSchedRun.actionText}</strong>?</motion.span>
-                                <motion.div layout className="row">
+                                <motion.div layout className="row" onKeyDown={(e) => {
+                                  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setPendingSchedRun(null); }
+                                }}>
                                   <Button 
                                     type="button"
                                     variant="primary"
@@ -5985,10 +6033,11 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                         >
                                           <LabelSlot active={schedule.cloud !== false ? "Always-on" : "This device"} candidates={["Always-on", "This device"]} />
                                         </Button>
-                                        <Button 
+                                        <Button
                                           type="button"
                                           variant="secondary"
                                           size="M"
+                                          data-schedule-run={schedule.id}
                                           onClick={() => void runScheduleRef.current(schedule)}
                                         >
                                           <Play size={16} weight="regular" aria-hidden="true" />
