@@ -562,9 +562,12 @@
 .settings-theme-segmented{flex:1;min-width:min(var(--layout-segmented-min),100%);max-width:var(--layout-card-max)}
 @media (max-width:480px){.settings-theme-row{align-items:stretch;flex-direction:column}.settings-theme-segmented{max-width:none}}
 
-/* Essential AI selectors: label left, quiet select right. Tokens only. */
+/* Essential AI selectors: one scan column — label above a
+   full-width control, same pattern for selects and segmented
+   rows, so all five controls share both edges (visual audit
+   2026-12-30). Tokens only. */
 .ai-settings { display: flex; flex-direction: column; gap: var(--shade-space-l); }
-.ai-setting { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; gap: var(--shade-space-m); }
+.ai-setting { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--shade-space-xs); }
 .ai-setting > span { font-size: var(--shade-label-l-size); line-height: var(--shade-label-l-lh); font-weight: var(--shade-label-l-weight); color: var(--shade-base-content-2); }
 .ai-setting .shade-select, .ai-setting > div { min-width: 0; }
 .ai-setting-segmented { grid-template-columns: minmax(0, 1fr); gap: var(--shade-space-xs); }

@@ -1142,4 +1142,18 @@ check("schedule plain-words field wraps the whole sentence", () => {
     "schedule field must not regress to a one-line ShadeInput");
 });
 
+// AI settings one scan column (visual audit 2026-12-30): model
+// and voice selects sat half-width on the right while Thinking,
+// Creativity and Reply length were label-above full-width, so the
+// eye zigzagged between two control edges on one page. Every
+// .ai-setting row is label above a full-width control.
+check("AI settings rows share one full-width control column", () => {
+  const settingsCss = readFileSync(new URL("../src/styles.settings.css", import.meta.url), "utf8");
+  assert.match(settingsCss,
+    /\.ai-setting \{ display: grid; grid-template-columns: minmax\(0, 1fr\); gap: var\(--shade-space-xs\); \}/,
+    "ai-setting must be one column, label above control");
+  assert.doesNotMatch(settingsCss, /\.ai-setting \{[^}]*1\.4fr/s,
+    "no half-width right-hand select column");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
