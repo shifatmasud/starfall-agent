@@ -6105,13 +6105,17 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     so the user confirmed what they could no
                                     longer read. The existing ShadeTextArea
                                     wraps the whole sentence (visual audit
-                                    2026-12-30); Enter still submits. */}
+                                    2026-12-30); Enter still submits.
+                                    flex basis 0% like every other settings
+                                    input: basis auto claimed the full row
+                                    at 360px and wrapped the + button below
+                                    the field, detached from what it adds. */}
                                 <ShadeTextArea
                                   value={schedWords}
                                   placeholder="Every weekday 9am open WhatsApp…"
                                   ariaLabel="New schedule in plain words"
                                   rows={2}
-                                  style={{ ...shadeTokens.Type.Readable.Body.M, backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px`, minHeight: shadeTokens.Space["7XL"], flex: "1 1 auto", minWidth: 0 }}
+                                  style={{ ...shadeTokens.Type.Readable.Body.M, backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px`, minHeight: shadeTokens.Space["7XL"], flex: "1 1 0%", minWidth: 0 }}
                                   onChange={(e) => setSchedWords(e.target.value)}
                                   onKeyDown={(e) => {
                                     if (e.key === "Enter" && !e.shiftKey && schedWords.trim()) {

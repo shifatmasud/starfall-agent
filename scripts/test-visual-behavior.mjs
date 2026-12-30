@@ -1161,6 +1161,13 @@ check("schedule plain-words field wraps the whole sentence", () => {
   assert.doesNotMatch(app,
     /<ShadeInput[^>]*ariaLabel="New schedule in plain words"/s,
     "schedule field must not regress to a one-line ShadeInput");
+  // Basis auto claimed the full 312px row at 360px, wrapping the
+  // 48px + button below the field (y280 vs field y208, measured
+  // headless seeded 2026-12-30); basis 0% keeps + beside the field
+  // like every other settings input (wrapperStyle flex: 1).
+  assert.match(app,
+    /ariaLabel="New schedule in plain words"[\s\S]{0,300}flex: "1 1 0%"/,
+    "schedule field flex basis must be 0% so the + stays on its row");
 });
 
 // AI settings one scan column (visual audit 2026-12-30): model
