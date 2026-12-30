@@ -736,6 +736,10 @@ export default function App() {
   // ran a second concurrent dispatch/text-reply; replies landed out
   // of order and tool actions could double-run.
   const typedTurnRef = useRef(false);
+  // Offline outbox drain is single-flight (2026-12-30 audit): the
+  // drain loop below re-reads the queue until empty, so a second
+  // "online" event during a drain never starts a parallel drain.
+  const outboxDrainingRef = useRef(false);
   const userTextRef = useRef("");
   const agentTextRef = useRef("");
   const memoryRef = useRef<MemoryState | null>(null);
@@ -2669,20 +2673,51 @@ export default function App() {
   };
 
   sendPromptRef.current = sendPrompt;
-  // Drain the offline outbox once, in order, when connection returns.
+  // Drain the offline outbox when connection returns: one item at
+  // a time, oldest first, in the same one-turn lane as typed sends
+  // (2026-12-30 audit — firing every queued item at once ran
+  // parallel turns, replies landed out of order, and "Sent" showed
+  // before anything had settled). The loop re-reads the queue
+  // until empty so items queued mid-drain still send, in order.
   useEffect(() => {
+    const readQueue = (): OutboxItem[] => {
+      try { return JSON.parse(localStorage.getItem("starfall.outbox.v1") ?? "[]") as OutboxItem[]; }
+      catch { return []; }
+    };
     const drain = () => {
-      let q: OutboxItem[] = [];
-      try { q = JSON.parse(localStorage.getItem("starfall.outbox.v1") ?? "[]") as OutboxItem[]; } catch { return; }
-      const items = drainableOutbox(q, navigator.onLine);
-      if (!items.length) return;
-      try { localStorage.removeItem("starfall.outbox.v1"); } catch { /* ignore */ }
-      void ensureKeyLoaded().then((key) => {
-        for (const item of items) {
-          void sendAttachmentsAndText(item.text, [], key ? "not-live" : "demo");
-        }
-        setStatus("Back online. Sent what you saved offline.");
-      });
+      if (outboxDrainingRef.current) return;
+      outboxDrainingRef.current = true;
+      void (async () => {
+        try {
+          for (;;) {
+            const items = drainableOutbox(readQueue(), navigator.onLine);
+            if (!items.length) return;
+            // Wait for the lane: a typed turn, tool or demo goal
+            // already running finishes first; Enter during the
+            // drain keeps its words via the same typedTurnRef gate.
+            while (typedTurnRef.current || busyRef.current) {
+              await new Promise((res) => setTimeout(res, 250));
+            }
+            if (!navigator.onLine) return;
+            // Claim only these ids, so anything queued while
+            // waiting stays saved for the next loop round.
+            const claimed = new Set(items.map((x) => x.id));
+            const rest = readQueue().filter((x) => !claimed.has(x.id));
+            try {
+              if (rest.length) localStorage.setItem("starfall.outbox.v1", JSON.stringify(rest));
+              else localStorage.removeItem("starfall.outbox.v1");
+            } catch { /* ignore */ }
+            typedTurnRef.current = true;
+            try {
+              const key = await ensureKeyLoaded();
+              for (const item of items) {
+                await sendAttachmentsAndText(item.text, [], key ? "not-live" : "demo");
+              }
+            } finally { typedTurnRef.current = false; }
+            setStatus("Back online. Sent what you saved offline.");
+          }
+        } finally { outboxDrainingRef.current = false; }
+      })();
     };
     window.addEventListener("online", drain);
     drain();

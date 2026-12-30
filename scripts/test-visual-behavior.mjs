@@ -514,6 +514,31 @@ check("Enter while a typed turn is busy keeps words, no parallel turn", () => {
   assert.match(app, /e\.key === "Enter" && !e\.shiftKey && !e\.nativeEvent\.isComposing/,
     "IME-composing Enter still never sends");
 });
+check("offline outbox drain is sequential, single-flight, in the typed lane", () => {
+  // Reconnect fired every queued item at once (void in a loop):
+  // parallel turns, replies out of order, "Sent" before settle
+  // (2026-12-30 audit). Drain must await each item, hold the
+  // typed-turn lane, and claim only the ids it is about to send.
+  assert.match(app, /const outboxDrainingRef = useRef\(false\);/);
+  const drain = app.slice(app.indexOf("Drain the offline outbox"),
+    app.indexOf('window.addEventListener("online", drain)'));
+  assert.match(drain, /if \(outboxDrainingRef\.current\) return;/,
+    "second online event never starts a parallel drain");
+  assert.match(drain, /while \(typedTurnRef\.current \|\| busyRef\.current\)/,
+    "drain waits for a running typed/tool/demo turn");
+  assert.match(drain, /await sendAttachmentsAndText\(item\.text/,
+    "each queued item is awaited, oldest first");
+  assert.ok(!/void sendAttachmentsAndText\(item\.text/.test(drain),
+    "no fire-and-forget drain sends");
+  assert.ok(drain.indexOf("typedTurnRef.current = true;")
+      < drain.indexOf("await sendAttachmentsAndText(item.text"),
+    "drain holds the typed lane before sending, so Enter keeps words");
+  assert.ok(drain.indexOf("await sendAttachmentsAndText(item.text")
+      < drain.indexOf('setStatus("Back online.'),
+    "Back online status only after the batch settles");
+  assert.match(drain, /filter\(\(x\) => !claimed\.has\(x\.id\)\)/,
+    "only claimed ids leave storage; mid-drain queueing stays saved");
+});
 check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
   // Correction 2026-12-25: sidebar account click (clean swap, rail
   // active-bg morph, drawer slide) feels better than blur fade.
