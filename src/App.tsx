@@ -5371,7 +5371,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                   <motion.li {...morph} data-hover-row data-hover-card className="settings-row-item settings-expandable-card" key={server.id}>
                     <RowButton
                       type="button"
-                      className="settings-row-btn"
+                      className="settings-row-btn connector-row-btn"
                       aria-expanded={isExpanded}
                       aria-controls={`connector-body-${server.id}`}
                       onClick={() => setExpandedServerId((cur) => (cur === server.id ? null : server.id))}
@@ -5380,15 +5380,6 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                         <ConnectorAppIcon catalogId={catalogForServer(server)?.id} />
                         <motion.span layout="position" className="settings-row-text">
                           <motion.span layout="position" className="settings-row-label">{server.name}</motion.span>
-                          <MorphSwap activeKey={isConnected && server.tools.length > 0 ? "tools" : DEFAULT_PRESET_NOTES.has(server.note) ? "note" : "none"}>
-                          {isConnected && server.tools.length > 0 ? (
-                            <span className="settings-row-helper">
-                              {server.tools.length} action{server.tools.length === 1 ? "" : "s"} ready
-                            </span>
-                          ) : DEFAULT_PRESET_NOTES.has(server.note) ? (
-                            <span className="settings-row-helper">{server.note}</span>
-                          ) : null}
-                          </MorphSwap>
                         </motion.span>
                       </motion.span>
                       <motion.span layout="position" className="settings-row-trail">
@@ -5401,6 +5392,23 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           className={`settings-chevron ${isExpanded ? "is-open" : ""}`}
                         />
                       </motion.span>
+                      {/* Helper spans the full row width on its own line
+                          (visual audit 2026-12-30): inside the lead column
+                          it measured 156px of the 336px row and wrapped to
+                          3 lines beside an empty right half. */}
+                      {(isConnected && server.tools.length > 0) || DEFAULT_PRESET_NOTES.has(server.note) ? (
+                      <motion.span layout="position" className="connector-row-helper">
+                        <MorphSwap activeKey={isConnected && server.tools.length > 0 ? "tools" : DEFAULT_PRESET_NOTES.has(server.note) ? "note" : "none"}>
+                        {isConnected && server.tools.length > 0 ? (
+                          <span className="settings-row-helper">
+                            {server.tools.length} action{server.tools.length === 1 ? "" : "s"} ready
+                          </span>
+                        ) : DEFAULT_PRESET_NOTES.has(server.note) ? (
+                          <span className="settings-row-helper">{server.note}</span>
+                        ) : null}
+                        </MorphSwap>
+                      </motion.span>
+                      ) : null}
                     </RowButton>
                     <AccordionBody open={isExpanded} id={`connector-body-${server.id}`} className="settings-disclosure-body connector-body">
                         <MorphPresence open={showNote} collapseGap={shadeTokens.Space.M}>
@@ -5645,14 +5653,13 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             <motion.li layout className="settings-row-item">
                               <RowButton
                                 type="button"
-                                data-hover-row className="settings-row-btn"
+                                data-hover-row className="settings-row-btn connector-row-btn"
                                 onClick={() => navigate({ page: "settings", section: "upsy" })}
                               >
                                 <motion.span layout="position" className="settings-row-lead">
                                   <ConnectorAppIcon catalogId="upsy" />
                                   <motion.span layout="position" className="settings-row-text">
                                     <motion.span layout="position" className="settings-row-label">Upsy</motion.span>
-                                    <span className="settings-row-helper">Your apps and memory — runs in the cloud.</span>
                                   </motion.span>
                                 </motion.span>
                                 <motion.span layout="position" className="settings-row-trail">
@@ -5661,6 +5668,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   </motion.span>
                                   <CaretRight size={16} aria-hidden="true" />
                                 </motion.span>
+                                <span className="settings-row-helper connector-row-helper">Your apps and memory — runs in the cloud.</span>
                               </RowButton>
                             </motion.li>
                             <AnimatePresence initial={false} mode="popLayout">

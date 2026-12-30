@@ -955,4 +955,23 @@ check("rail avatar initials fit their 20px circle", () => {
     "large profile initials keep Label L size");
 });
 
+// Connector helper squeezed (visual audit 2026-12-30): the helper
+// sat in the lead column, measured 156px of the 336px row at 360px,
+// wrapping to 3 lines beside an empty right half while titles
+// wrapped to 2. Helper now spans the full row width on its own
+// line, indented to the label edge; status keeps the title line.
+check("connector helper spans full row width", () => {
+  assert.match(app, /className="settings-row-btn connector-row-btn"/,
+    "connector rows must carry the wrap layout class");
+  assert.match(app, /className="connector-row-helper"/,
+    "connector helper must render as the full-width row line");
+  assert.match(app, /className="settings-row-helper connector-row-helper">Your apps and memory/,
+    "Upsy helper must use the same full-width line");
+  const settingsCss = readFileSync(new URL("../src/styles.settings.css", import.meta.url), "utf8");
+  assert.match(settingsCss, /\.connector-row-btn \{[^}]*flex-wrap: wrap/,
+    "connector row must wrap the helper to its own line");
+  assert.match(settingsCss, /\.connector-row-helper \{[^}]*flex: 1 1 100%/,
+    "connector helper must span the full row width");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

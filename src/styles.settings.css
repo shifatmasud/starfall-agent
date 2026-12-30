@@ -171,6 +171,21 @@
   flex: none;
 }
 
+/* Connector rows: status trail keeps the title line; the helper
+   wraps onto its own full-width line, indented to the label edge
+   (icon column + gap), instead of squeezing into the 156px lead
+   column beside an empty right half (visual audit 2026-12-30).
+   Row height stays auto/hug; width 100%. */
+.connector-row-btn {
+  flex-wrap: wrap;
+  row-gap: var(--shade-space-2xs);
+}
+.connector-row-helper {
+  flex: 1 1 100%;
+  min-width: 0;
+  padding-left: calc(var(--shade-space-xl) + var(--shade-space-m));
+}
+
 .connector-app-icon img {
   width: var(--shade-space-xl);
   height: var(--shade-space-xl);
