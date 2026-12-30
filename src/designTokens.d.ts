@@ -30,7 +30,6 @@ export const stateLayerShrinkTransition: AnyTokens;
 export const stateLayerMoveTransition: AnyTokens;
 export const accordionOpenTransition: AnyTokens;
 export const accordionCloseTransition: AnyTokens;
-export const layoutTransition: AnyTokens;
 export const selectTransition: AnyTokens;
 export const checkTransition: AnyTokens;
 export const textSwapTransition: AnyTokens;

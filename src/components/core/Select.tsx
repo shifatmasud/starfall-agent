@@ -394,7 +394,6 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
                 animate={{ color: option.value === value ? theme.Color.Base.Content[1] : theme.Color.Base.Content[2] }}
                 style={styles.gridItem(option.value === value)}
                 onPointerEnter={(e) => handleItemHover(idx, e.currentTarget, e)}
-                whileTap={{ scale: 0.95 }}
               >
                 {option.value === value && (
                   <motion.div
@@ -481,7 +480,6 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
                 }}
                 style={styles.option(option.value === value)}
                 onPointerEnter={(e) => handleItemHover(idx, e.currentTarget, e)}
-                whileTap={{ scale: 0.98 }}
               >
                 <span style={{ position: 'relative', zIndex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{option.label}</span>
                 {option.value === value && (
@@ -652,7 +650,6 @@ const Select = <T extends string = string>({ label, value, onChange, options, st
           if (isOpen) handleClose(); else openMenu();
         }}
         whileHover={{ boxShadow: theme.border.getBorder1px(theme.Color.Base.Content[2]).boxShadow }}
-        whileTap={{ scale: 0.995 }}
         type="button"
       >
         <AnimatePresence mode="wait">

@@ -41,7 +41,7 @@ check("no hand-rolled FLIP remains; native propagation only", () => {
   assert.ok(!app.includes("flushSync"), "flushSync FLIP scaffolding returned");
   assert.match(app, /<LayoutGroup id="starfall">/, "root LayoutGroup missing");
   assert.match(settingsView, /<LayoutGroup id="settings">/, "nested settings LayoutGroup missing");
-  assert.match(motion, /export const layoutTransition = gentleSpring/, "layout transition token missing");
+  assert.ok(!motion.includes("layoutTransition"), "stale layoutTransition token must not return (animation cleanup 2026-12-30)");
 });
 
 check("accordion expand morphs ancestors/siblings (nested propagation)", () => {
@@ -214,6 +214,49 @@ check("NO page transition: no ease/spring on page swap (Shifat 2026-12-30 22:33)
   // Greeting page carries no enter/exit page morph props.
   const greeting = read("src/components/HomeGreeting.tsx");
   assert.ok(!/exit=|animate=/.test(greeting), "HomeGreeting must not page-morph enter/exit");
+});
+
+check("no stale/unnecessary animations (Shifat 2026-12-30 22:45)", () => {
+  // Whole-pill scale springs duplicated StateLayer (hover) + RippleLayer
+  // (press) and distorted label/icon: whileTap is banned everywhere,
+  // whileHover may only paint the Select trigger border, never scale.
+  const files = [];
+  const walk = (d) => { for (const e of readdirSync(new URL(`../${d}`, import.meta.url), { withFileTypes: true })) {
+    if (e.isDirectory()) walk(`${d}/${e.name}`); else if (/\.tsx$/.test(e.name)) files.push(`${d}/${e.name}`); } };
+  walk("src");
+  for (const f of files) {
+    // core/Button is shared with the composer Talk button: hard-excluded
+    // from this cleanup (Shifat 2026-12-30 22:49, do not touch chat
+    // prompt input or its animations), so its scale spring stays.
+    if (f === "src/components/core/Button.tsx") continue;
+    const src = read(f);
+    assert.ok(!src.includes("whileTap"), `${f}: whileTap scale spring is unnecessary (StateLayer+Ripple carry press)`);
+    assert.ok(!/whileHover=\{\{[^}]*scale/.test(src), `${f}: whileHover scale lift is unnecessary (StateLayer carries hover)`);
+  }
+  // Every CSS @keyframes must be referenced by an animation: declaration,
+  // and every animation: name must have its keyframes (no dead/stale pair).
+  const settingsCss = read("src/styles.settings.css");
+  const css = styles + settingsCss;
+  const defined = [...css.matchAll(/@keyframes\s+([\w-]+)/g)].map((m) => m[1]);
+  const used = [...css.matchAll(/animation:\s*([\w-]+)/g)].map((m) => m[1]).filter((x) => x !== "none");
+  for (const name of defined) assert.ok(used.includes(name), `@keyframes ${name} is dead (never animated)`);
+  for (const name of used) assert.ok(defined.includes(name), `animation ${name} has no @keyframes`);
+  // Stale motion tokens/vars removed in the cleanup must not return.
+  for (const dead of ["layoutTransition", "--layout-chip-enter-y", "--motion-chip-enter-scale"])
+    assert.ok(!(motion + styles + settingsCss).includes(dead), `stale motion token ${dead} returned`);
+});
+
+check("no unnecessary sidebar/settings states (Shifat 2026-12-30 22:49)", () => {
+  // Setter-only useState (value never read) in sidebar/settings scope:
+  // removed otherDevice/otherApps/automatic/keyMsg/syncBusy/cloud24Busy.
+  // Allowlist = out-of-scope voice/engine counters, untouched this slice.
+  const allow = new Set(["setLiveAuth", "setUsageTokens", "setCycles"]);
+  for (const [name, src] of [["App", app], ["SettingsView", settingsView]]) {
+    for (const m of src.matchAll(/const \[\s*,\s*(\w+)\] = useState/g))
+      assert.ok(allow.has(m[1]), `${name}: setter-only state ${m[1]} is unnecessary (value never read)`);
+  }
+  assert.ok(!app.includes("setRailSection"), "railSection must stay derived from route, not state");
+  assert.ok(!/const \[connectStarted\] = useState/.test(app), "connectStarted is a constant, not state");
 });
 
 console.log(`morph-layout: ${n} checks passed`);

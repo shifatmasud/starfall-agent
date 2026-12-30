@@ -506,8 +506,6 @@ export const getShadeCssVars = (resolved = "dark") => {
     "--layout-segmented-min": px(Space["13XL"] + Space["3XL"]),
     "--layout-icon": px(Type.Readable.Label.L.fontSize + Space.XS),
     "--layout-sr": px(Space["2XS"] / 2),
-    "--layout-chip-enter-y": px(Space.S - Space["2XS"]),
-    "--motion-chip-enter-scale": "0.96",
     "--motion-chevron-scale": "0.8",
     // Motion eases (mirror src/motion.ts; CSS cannot import TS).
     "--ease-out-back": "cubic-bezier(0.34, 1.56, 0.64, 1)",
@@ -570,7 +568,6 @@ export const stateLayerMoveTransition = stateLayerGrowTransition;
 export const departTransition = { duration: shadeTokens.Time.Subtle[2] / 1000, ease: easeInBackSoft };
 export const accordionOpenTransition = { height: { duration: shadeTokens.Time["3x"] / 1000, ease: easeOutBackSoft } };
 export const accordionCloseTransition = { height: { duration: shadeTokens.Time.Subtle[2] / 1000, ease: easeInBackSoft } };
-export const layoutTransition = gentleSpring;
 export const selectTransition = { duration: shadeTokens.Time["2x"] / 1000, ease: easeSelect };
 /* Text swap (Shifat 2026-12-30): masked slide up only — old text exits
    up through the mask, new text enters from below, opacity constant.
@@ -580,8 +577,6 @@ export const checkTransition = { duration: 0.45, ease: easeCheck, delay: 0.05 };
 
 /* Component springs formerly raw literals in core (exact same values). */
 export const Spring = {
-  Gentle: gentleSpring,
-  Drag: dragSpring,
   Toggle: { stiffness: 220, damping: 22, mass: 1 },
   ToggleTrack: { type: "spring", stiffness: 200, damping: 22 },
   ToggleKnob: { type: "spring", stiffness: 220, damping: 22 },

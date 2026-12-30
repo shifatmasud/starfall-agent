@@ -1,7 +1,7 @@
 /* Thin re-export only. Motion tokens live in ./designTokens.js. */
 export {
-  gentleSpring, dragSpring, easeOutBack, easeInBack, easeOutBackSoft, easeInBackSoft,
-  easeOut, easeIn, appearTransition, departTransition, stateLayerGrowTransition,
+  gentleSpring, dragSpring, easeOutBack, easeInBack,
+  appearTransition, departTransition, stateLayerGrowTransition,
   stateLayerShrinkTransition, stateLayerMoveTransition, accordionOpenTransition,
-  accordionCloseTransition, layoutTransition, textSwapTransition,
+  accordionCloseTransition, textSwapTransition,
 } from "./designTokens.js";

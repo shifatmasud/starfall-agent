@@ -340,7 +340,8 @@ export default function App() {
   const [chatSearch, setChatSearch] = useState("");
   const [chatSearchOpen, setChatSearchOpen] = useState(false);
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
-  const [railSection, setRailSection] = useState<SettingsSection | null>(() => route.page === "settings" ? route.section : null);
+  // Derived, not state: rail section is exactly the route section.
+  const railSection: SettingsSection | null = route.page === "settings" ? route.section : null;
   const [upsyConnected, setUpsyConnected] = useState(false);
   const [expandedServerId, setExpandedServerId] = useState<string | null>(null);
   const [moreConnectorsOpen, setMoreConnectorsOpen] = useState(false);
@@ -367,9 +368,6 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.page === "settings" ? route.section : ""]);
   const [addMemoryOpen, setAddMemoryOpen] = useState(false);
-  const [, setOtherDeviceOpen] = useState(false);
-  const [, setOtherAppsOpen] = useState(false);
-  const [, setAutomaticOpen] = useState(false);
   const [themeMode, setThemeMode] = useState<ShadeThemeMode>(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEYS.themeMode);
@@ -405,7 +403,6 @@ export default function App() {
   const [keyReady, setKeyReady] = useState(false);
   const [keyMask, setKeyMask] = useState("");
   const [keyInput, setKeyInput] = useState("");
-  const [, setKeyMsgState] = useState("");
   const [keyBusy, setKeyBusy] = useState(false);
   const [chatgpt, setChatgpt] = useState<{ connected: boolean; email?: string | null; modelName?: string | null; models?: { slug: string; name: string }[] } | null>(null);
   const [ai, setAi] = useState<AiSettings>(() => readLocalPrefs().ai);
@@ -427,10 +424,10 @@ export default function App() {
     account?: { provisioned: boolean; settings?: { memoryEnabled: boolean; scheduling24Enabled: boolean } } | null;
   } | null>(null);
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
-  const [connectStarted] = useState(() => {
+  const connectStarted = (() => {
     try { return localStorage.getItem(STORAGE_KEYS.connectVercelStarted) === "1"; }
     catch { return false; }
-  });
+  })();
   // Preferred greeting name: Cloudflare profile name is often empty (null), and
   // the username must never be shown as a name. The user can set their real
   // first name here; it wins over the Cloudflare profile name.
@@ -601,7 +598,6 @@ export default function App() {
     } catch { /* private mode */ }
   }, [github]);
   const [syncMsg, setSyncMsgState] = useState("");
-  const [, setSyncBusy] = useState(false);
   const [hasSyncCode, setHasSyncCode] = useState(false);
   const [lastSavedId, setLastSavedId] = useState<string | null>(null);
   const [newMemKind, setNewMemKind] = useState<MemoryKind>("preference");
@@ -614,7 +610,6 @@ export default function App() {
   const [schedWords, setSchedWords] = useState("");
   const [pendingSchedRun, setPendingSchedRun] = useState<ScheduleRecord | null>(null);
   const [cloud24Msg, setCloud24MsgState] = useState("");
-  const [, setCloud24Busy] = useState(false);
   const [oauthReadyIds, setOauthReadyIds] = useState<string[]>([]);
   const [notifPerm, setNotifPerm] = useState<NotificationPermission | "unsupported">(() => readNotifPermission());
   const [notifMsg, setNotifMsgState] = useState("");
@@ -1067,7 +1062,7 @@ export default function App() {
     addFeed(text, source);
   }, [addFeed, pushToast]);
   const setKeyMsg = useCallback((text: string) => {
-    setKeyMsgState(text); announceSettings(text, "ai-key");
+    announceSettings(text, "ai-key");
   }, [announceSettings]);
   const setSyncMsg = useCallback((text: string) => {
     setSyncMsgState(text); announceSettings(text, "memory");
@@ -2884,7 +2879,6 @@ export default function App() {
   const uploadAutomation = async (enable: boolean, opts: { silent?: boolean } = {}) => {
     const mem = memoryRef.current;
     if (!mem) return;
-    setCloud24Busy(true);
     try {
       const secret = (await loadSyncSecret()) || "";
       if (!secret && !githubRef.current?.user) {
@@ -2977,7 +2971,7 @@ export default function App() {
         setCloud24Msg(`Could not update always-on schedules: ${err instanceof Error ? err.message : "unknown"}`);
         playUiSound("error");
       }
-    } finally { setCloud24Busy(false); }
+    }
   };
 
   // Default-on: when a Cloudflare account is signed in and memory is loaded,
@@ -3198,7 +3192,6 @@ export default function App() {
       if (!quiet) setSyncMsg(`Allow ${tool.name.replaceAll("_", " ")} on ${server.name} first.`);
       return;
     }
-    setSyncBusy(true);
     try {
       if (direction === "push") {
         await callMcpTool(server, tool.name, memoryToolArgs(tool, exportMemory(state)));
@@ -3221,7 +3214,7 @@ export default function App() {
     } catch (err) {
       if (quiet) throw err;
       setSyncMsg(err instanceof Error ? err.message : "Could not sync with that app.");
-    } finally { setSyncBusy(false); }
+    }
   };
 
 
@@ -3627,7 +3620,6 @@ export default function App() {
     pageJumpTimer.current = window.setTimeout(() => setPageJump(false), 80);
     setPanelOpen(false);
     setRoute(next);
-    setRailSection(next.page === "settings" ? next.section : null);
   }, []);
 
   useEffect(() => {
@@ -3652,9 +3644,6 @@ export default function App() {
         setExpandedServerId(null);
         setMoreConnectorsOpen(false);
         setAddMemoryOpen(false);
-        setOtherDeviceOpen(false);
-        setOtherAppsOpen(false);
-        setAutomaticOpen(false);
       }
     } else if (prev && prev.page === "settings") {
       window.requestAnimationFrame(() => composerRef.current?.focus({ preventScroll: true }));
@@ -4752,7 +4741,7 @@ export default function App() {
               <Button type="button" variant="tertiary" size="M" aria-label="New chat" title="New chat" onClick={startNewChat} motion="none">
                 <Plus size={20} weight="regular" aria-hidden="true" />
               </Button>
-              <Button ref={chatSearchBtnRef} type="button" variant="tertiary" size="M"  selected={chatSearchOpen} aria-label="Search chats" title="Search chats" aria-expanded={chatSearchOpen} aria-controls="rail-chat-search" onClick={() => { setChatSearchOpen((v) => !v); if (chatSearchOpen) setChatSearch(""); }} motion="none">
+              <Button ref={chatSearchBtnRef} type="button" variant="tertiary" size="M"  selected={chatSearchOpen} aria-label="Search chats" title="Search chats" aria-expanded={chatSearchOpen} aria-controls="rail-chat-search" motion="none" onClick={() => { setChatSearchOpen((v) => !v); if (chatSearchOpen) setChatSearch(""); }}>
                 <MagnifyingGlass size={20} weight="regular" aria-hidden="true" />
               </Button>
             </motion.span>
@@ -4961,10 +4950,10 @@ export default function App() {
             )}
             {github?.user ? (
               <span key="user" style={{ display: "contents" }}>
-                <motion.span layout="position" initial={reducedMotion ? false : { scale: 0.8 }} animate={{ scale: 1, transition: appearTransition }} className="account-avatar" aria-hidden="true">
+                <motion.span layout="position" initial={false} className="account-avatar" aria-hidden="true">
                   {avatarUrl && !avatarFailed ? <img src={avatarUrl} alt="" width={20} height={20} referrerPolicy="no-referrer" onError={() => setAvatarTry((t) => t + 1)} /> : <span className="avatar-initials">{avatarInitials}</span>}
                 </motion.span>
-                <motion.span layout="position" initial={reducedMotion ? false : { scale: 0.98 }} animate={{ scale: 1, transition: appearTransition }} className="rail-account-label">{github.user.name || github.user.login}</motion.span>
+                <motion.span layout="position" initial={false} className="rail-account-label">{github.user.name || github.user.login}</motion.span>
               </span>
             ) : (
               <span key="guest" style={{ display: "contents" }}>
@@ -4978,7 +4967,7 @@ export default function App() {
                     <UserCircle className="rail-icon" size={18} weight={route.page === "settings" && route.section === "account" ? "bold" : "regular"} aria-hidden="true" />
                   </MorphIcon>
                 </motion.span>
-                <motion.span layout="position" initial={reducedMotion ? false : { scale: 0.98 }} animate={{ scale: 1, transition: appearTransition }} className="rail-label">{github?.configured ? "Sign in" : "Account"}</motion.span>
+                <motion.span layout="position" initial={false} className="rail-label">{github?.configured ? "Sign in" : "Account"}</motion.span>
               </span>
             )}
           </motion.a>
