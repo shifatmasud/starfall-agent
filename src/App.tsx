@@ -495,6 +495,16 @@ export default function App() {
   // Focus only moves when it sat inside the removed row (or was
   // already lost), so revoking from elsewhere never steals it.
   const mcpKeyFocusReturnRef = useRef<{ index: number } | null>(null);
+  // Memory-forget focus return (2026-12-30 audit): forgetting a
+  // memory removed the focused row and focus dropped to <body>
+  // (measured headless), even with memories remaining — same loss
+  // as the rows above. The Forget handler remembers the row
+  // position before removal; the effect by memory.records lands
+  // focus on Forget of the next remaining memory, or "Add a
+  // memory" when the list empties. Focus only moves when it sat
+  // inside the removed row (or was already lost), so forgetting
+  // by voice or from elsewhere never steals it.
+  const memoryFocusReturnRef = useRef<{ index: number } | null>(null);
   useEffect(() => {
     const intent = cloudFocusReturnRef.current;
     if (!intent) return;
@@ -3860,6 +3870,20 @@ export default function App() {
       ?? document.querySelector<HTMLElement>("[data-mcp-key-create]");
     target?.focus({ preventScroll: true });
   }, [mcpKeys]);
+  useEffect(() => {
+    const intent = memoryFocusReturnRef.current;
+    if (!intent || !memory) return;
+    memoryFocusReturnRef.current = null;
+    const ae = document.activeElement;
+    if (ae && ae !== document.body &&
+      !(ae instanceof HTMLElement && ae.closest("[data-memory-row]"))) return;
+    const remaining = [...document.querySelectorAll<HTMLElement>("[data-memory-row]")]
+      .filter((row) => visibleRecords(memory.records).some((x) => x.id === row.dataset.memoryRow));
+    const row = remaining[Math.min(intent.index, remaining.length - 1)];
+    const target = row?.querySelector<HTMLElement>('[data-memory-action="forget"]')
+      ?? document.querySelector<HTMLElement>("[data-memory-add]");
+    target?.focus({ preventScroll: true });
+  }, [memory?.records]);
   const activeWorking = listening || liveState === "connecting" || busy;
   // All status — outcomes anywhere, ongoing Listening/Connecting/
   // Working on the Hello homepage only — is the stacked bottom-center
@@ -5789,6 +5813,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               <RowButton
                                 type="button"
                                 className="settings-disclosure-trigger"
+                                data-memory-add=""
                                 aria-expanded={addMemoryOpen}
                                 aria-controls="add-memory-body"
                                 onClick={() => setAddMemoryOpen((prev) => !prev)}
@@ -5858,7 +5883,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 <HoverPillRows as="ul" className="settings-row-list" pillRadius={`${shadeTokens.Radius.L}px`}>
                                   <AnimatePresence initial={false} mode="popLayout">
                                   {visibleRecords(memory.records).map((r) => (
-                                    <motion.li {...morph} className="settings-row-item settings-record-item" key={r.id}>
+                                    <motion.li {...morph} className="settings-row-item settings-record-item" key={r.id} data-memory-row={r.id}>
                                       <motion.div layout="position" className="settings-record-head">
                                         <motion.span layout className="pill">{MEMORY_KINDS.find((k) => k.id === r.kind)?.label ?? r.kind}</motion.span>
                                       </motion.div>
@@ -5928,8 +5953,20 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                               type="button"
                                               variant="destructive"
                                               size="M"
+                                              data-memory-action="forget"
                                               aria-label={`Forget memory: ${r.text}`}
-                                              onClick={() => void deleteMemory(r.id).then(touchMemory)}
+                                              onClick={() => {
+                                                const ae = document.activeElement;
+                                                if (ae instanceof HTMLElement) {
+                                                  const rows = [...document.querySelectorAll<HTMLElement>("[data-memory-row]")]
+                                                    .filter((row) => visibleRecords(memory.records).some((x) => x.id === row.dataset.memoryRow));
+                                                  const row = ae.closest<HTMLElement>("[data-memory-row]");
+                                                  if (row && row.dataset.memoryRow === r.id) {
+                                                    memoryFocusReturnRef.current = { index: rows.indexOf(row) };
+                                                  }
+                                                }
+                                                void deleteMemory(r.id).then(touchMemory);
+                                              }}
                                             >
                                               <Trash size={18} weight="regular" aria-hidden="true" />
                                               <span>Forget</span>

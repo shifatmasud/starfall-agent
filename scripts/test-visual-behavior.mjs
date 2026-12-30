@@ -714,6 +714,24 @@ check("memory row buttons name their memory", () => {
   assert.match(app, /aria-label=\{`Cancel editing memory: \$\{r\.text\}`\}/,
     "cancel buttons name their memory");
 });
+check("memory rows return focus on forget", () => {
+  // Forgetting a memory removed the focused row and focus dropped
+  // to <body> (measured headless 2026-12-30), even with memories
+  // left. Row position is captured before removal; focus lands on
+  // the named Forget of the next remaining memory, or "Add a
+  // memory" when the list empties — only when focus sat inside
+  // the removed row or was already lost, so voice forget never
+  // steals it. Mirrors schedule/mcp-key rows.
+  assert.match(app, /data-memory-row=\{r\.id\}/,
+    "memory rows carry a focus-return anchor");
+  assert.match(app, /data-memory-action="forget"/, "forget is a focus target");
+  assert.match(app, /memoryFocusReturnRef\.current = \{/,
+    "row position captured before removal");
+  assert.match(app, /\[data-memory-action="forget"\]/,
+    "focus lands on next row forget");
+  assert.match(app, /\[data-memory-add\]/,
+    "empty list falls back to Add a memory");
+});
 check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
   // Correction 2026-12-25: sidebar account click (clean swap, rail
   // active-bg morph, drawer slide) feels better than blur fade.
