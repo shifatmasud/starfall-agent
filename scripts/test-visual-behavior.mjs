@@ -605,6 +605,24 @@ check("chat rows return focus on delete", () => {
   assert.match(app, /button\[aria-label="New chat"\]/,
     "empty list falls back to New chat");
 });
+check("schedule rows return focus on delete", () => {
+  // Deleting a schedule removed the focused row and focus dropped
+  // to <body> (measured headless 2026-12-30), even with rows left,
+  // and every Delete button shared the identical name "Delete".
+  // Row position is captured before removal; focus lands on the
+  // named Delete of the next remaining row, or the new-schedule
+  // input when the list empties — only when focus sat inside the
+  // removed row or was already lost, so voice delete never steals.
+  assert.match(app, /data-schedule-row=\{schedule\.id\}/,
+    "schedule rows carry a focus-return anchor");
+  assert.match(app, /data-schedule-action="delete"/, "delete is a focus target");
+  assert.match(app, /aria-label=\{`Delete schedule: \$\{schedule\.title\}`\}/,
+    "delete buttons name their schedule");
+  assert.match(app, /scheduleFocusReturnRef\.current = \{/,
+    "row position captured before removal");
+  assert.match(app, /\[data-schedule-action="delete"\]/,
+    "focus lands on next row delete");
+});
 check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
   // Correction 2026-12-25: sidebar account click (clean swap, rail
   // active-bg morph, drawer slide) feels better than blur fade.

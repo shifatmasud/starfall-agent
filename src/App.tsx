@@ -476,6 +476,16 @@ export default function App() {
   // removed row (or was already lost), so deleting by voice or from
   // elsewhere never steals it.
   const chatFocusReturnRef = useRef<{ index: number; action: string } | null>(null);
+  // Schedule-delete focus return (2026-12-30 audit): deleting a
+  // schedule removed the focused row and focus dropped to <body>
+  // (measured headless), even with rows remaining — same loss as
+  // the queue and chat rows above. The delete handler remembers
+  // the row position before removal; the effect by memory.schedules
+  // lands focus on Delete of the next remaining row, or the
+  // new-schedule input when the list empties. Focus only moves
+  // when it sat inside the removed row (or was already lost), so
+  // deleting by voice or from elsewhere never steals it.
+  const scheduleFocusReturnRef = useRef<{ index: number } | null>(null);
   useEffect(() => {
     const intent = cloudFocusReturnRef.current;
     if (!intent) return;
@@ -3802,6 +3812,20 @@ export default function App() {
       ?? document.querySelector<HTMLElement>('button[aria-label="New chat"]');
     target?.focus({ preventScroll: true });
   }, [visibleChatSessions]);
+  useEffect(() => {
+    const intent = scheduleFocusReturnRef.current;
+    if (!intent || !memory) return;
+    scheduleFocusReturnRef.current = null;
+    const ae = document.activeElement;
+    if (ae && ae !== document.body &&
+      !(ae instanceof HTMLElement && ae.closest("[data-schedule-row]"))) return;
+    const remaining = [...document.querySelectorAll<HTMLElement>("[data-schedule-row]")]
+      .filter((row) => memory.schedules.some((x) => !x.deleted && x.id === row.dataset.scheduleRow));
+    const row = remaining[Math.min(intent.index, remaining.length - 1)];
+    const target = row?.querySelector<HTMLElement>('[data-schedule-action="delete"]')
+      ?? document.querySelector<HTMLElement>('input[aria-label="New schedule in plain words"]');
+    target?.focus({ preventScroll: true });
+  }, [memory?.schedules]);
   const activeWorking = listening || liveState === "connecting" || busy;
   // All status — outcomes anywhere, ongoing Listening/Connecting/
   // Working on the Hello homepage only — is the stacked bottom-center
@@ -6049,7 +6073,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 <HoverPillRows as="ul" className="settings-row-list" pillRadius={`${shadeTokens.Radius.L}px`}>
                                   <AnimatePresence initial={false} mode="popLayout">
                                   {memory.schedules.filter((x) => !x.deleted).map((schedule) => (
-                                    <motion.li {...morph} className="settings-row-item settings-record-item" key={schedule.id}>
+                                    <motion.li {...morph} className="settings-row-item settings-record-item" key={schedule.id} data-schedule-row={schedule.id}>
                                       <motion.div layout="position" className="settings-record-head">
                                         <motion.strong layout="position" className="settings-row-label">{schedule.title}</motion.strong>
                                         <motion.span layout className="pill">{schedule.kind === "event" ? "automatic" : schedule.recurrence}{schedule.enabled ? "" : " · paused"}</motion.span>
@@ -6118,11 +6142,22 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                           <Play size={16} weight="regular" aria-hidden="true" />
                                           <span>Run now</span>
                                         </Button>
-                                        <Button 
+                                        <Button
                                           type="button"
                                           variant="destructive"
                                           size="M"
+                                          data-schedule-action="delete"
+                                          aria-label={`Delete schedule: ${schedule.title}`}
                                           onClick={() => {
+                                            const ae = document.activeElement;
+                                            if (ae instanceof HTMLElement) {
+                                              const rows = [...document.querySelectorAll<HTMLElement>("[data-schedule-row]")]
+                                                .filter((row) => memory.schedules.some((x) => !x.deleted && x.id === row.dataset.scheduleRow));
+                                              const row = ae.closest<HTMLElement>("[data-schedule-row]");
+                                              if (row && row.dataset.scheduleRow === schedule.id) {
+                                                scheduleFocusReturnRef.current = { index: rows.indexOf(row) };
+                                              }
+                                            }
                                             announceDeletedSchedule(schedule);
                                             void upsertSchedule({ ...schedule, deleted: true, enabled: false, updatedAt: Date.now() });
                                           }}
