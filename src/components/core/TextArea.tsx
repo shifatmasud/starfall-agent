@@ -46,7 +46,10 @@ const TextArea: React.FC<TextAreaProps> = ({ value, onChange, onFocus, onBlur, s
     border: 'none',
     color: theme.Color.Base.Content[1],
     resize: 'none',
-    outline: 'none',
+    // No inline outline none: it overrides the global :focus-visible
+    // 2px token ring (styles.css) and, with no replacement border,
+    // made focus invisible in the custom headers field (2026-12-30
+    // audit, measured outline none / shadow none while focused).
   };
 
   return (

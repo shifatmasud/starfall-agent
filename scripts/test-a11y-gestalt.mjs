@@ -12,6 +12,7 @@ const accordion = read("src/components/core/Accordion.tsx");
 const toggle = read("src/components/core/Toggle.tsx");
 const segmented = read("src/components/core/SegmentedTab.tsx");
 const select = read("src/components/core/Select.tsx");
+const textarea = read("src/components/core/TextArea.tsx");
 const greeting = read("src/components/HomeGreeting.tsx");
 const css = read("src/styles.css") + read("src/styles.settings.css");
 
@@ -89,5 +90,9 @@ assert.match(pairBlock, /Yes, delete/, "delete confirm action present");
 assert.doesNotMatch(segmented, /outline: 'none'/, "segmented focus ring not suppressed");
 assert.doesNotMatch(select, /outline: 'none'/, "select focus ring not suppressed");
 assert.match(css, /:focus-visible \{\s*outline: var\(--shade-outline-2px-focus\)/, "global focus ring token present");
+// Same for TextArea: inline outline none with no replacement border
+// made focus invisible in the custom headers field (2026-12-30 audit,
+// measured outline none / shadow none while focused).
+assert.doesNotMatch(textarea, /outline: 'none'/, "textarea focus ring not suppressed");
 
 console.log("test-a11y-gestalt: ok");
