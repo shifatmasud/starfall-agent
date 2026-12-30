@@ -2017,8 +2017,13 @@ export default function App() {
   const upsertSchedule = useCallback(async (schedule: ScheduleRecord) => {
     const state = memoryRef.current;
     if (!state) return;
-    const rest = state.schedules.filter((x) => x.id !== schedule.id);
-    await persistSchedules([schedule, ...rest]);
+    // An update keeps its place: Pause/Trusted/Snooze/Always-on on a
+    // row must not jump that row to the top under the person. Only a
+    // brand-new schedule lands first. Undo-delete restores in place.
+    const exists = state.schedules.some((x) => x.id === schedule.id);
+    await persistSchedules(exists
+      ? state.schedules.map((x) => (x.id === schedule.id ? schedule : x))
+      : [schedule, ...state.schedules]);
   }, [persistSchedules]);
 
   const announceDeletedSchedule = useCallback((schedule: ScheduleRecord) => {

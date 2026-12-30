@@ -682,6 +682,20 @@ check("schedule row buttons name their schedule", () => {
   assert.match(app, /aria-label=\{`Run now schedule: \$\{schedule\.title\}`\}/,
     "run now buttons name their schedule");
 });
+check("schedule updates keep their row place, only new lands first", () => {
+  // upsertSchedule always prepended (measured headless 2026-12-30):
+  // pausing the middle row jumped it to the top, reordering the
+  // list under the person. An existing schedule now replaces in
+  // place; only a brand-new schedule is prepended.
+  assert.match(app, /const exists = state\.schedules\.some\(\(x\) => x\.id === schedule\.id\);/,
+    "upsert checks whether the schedule already exists");
+  assert.match(app, /state\.schedules\.map\(\(x\) => \(x\.id === schedule\.id \? schedule : x\)\)/,
+    "existing schedule replaces in place, order stable");
+  assert.match(app, /: \[schedule, \.\.\.state\.schedules\]\)/,
+    "only a brand-new schedule lands first");
+  assert.ok(!/persistSchedules\(\[schedule, \.\.\.rest\]\)/.test(app),
+    "unconditional prepend on update must not return");
+});
 check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
   // Correction 2026-12-25: sidebar account click (clean swap, rail
   // active-bg morph, drawer slide) feels better than blur fade.
