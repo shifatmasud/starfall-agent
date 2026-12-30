@@ -40,6 +40,8 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
     marginBottom: theme.space['Space.S'],
     borderRadius: theme.radius['Radius.M'],
     width: '100%',
+    height: 'auto',
+    flex: 'none',
     position: 'relative',
   };
 

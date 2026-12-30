@@ -220,7 +220,14 @@
 
 /* ---- Detail Cards & Controls ---- */
 
+/* Card sizing law (Shifat 2026-12-30): every card width 100% of its
+   column, height auto hugging contents — never fixed/stretched height,
+   never width-capped. Margin-bleed cards compensate their inline
+   margins in the width calc so edges stay exactly where they were. */
 .settings-card {
+  width: 100%;
+  height: auto;
+  flex: none;
   background: transparent;
   padding: 0;
   border: none;
@@ -237,11 +244,17 @@
    inline margin (text stays on the page edge, hover surface breathes
    evenly); trigger/body insets bring content back to the edge. */
 .settings-expandable-card {
+  width: 100%;
+  height: auto;
+  flex: none;
   position: relative;
   border-radius: var(--shade-radius-l);
 }
 
 .settings-disclosure {
+  /* Bleed card: 100% + the 2x Space M negative inline margins. */
+  width: calc(100% + 2 * var(--shade-space-m));
+  height: auto;
   padding: 0;
   gap: 0;
   margin-inline: calc(-1 * var(--shade-space-m));
@@ -331,6 +344,9 @@
      margin cancels the row list's negative margin so the card edge
      aligns exactly with the page gutter / group heading. */
   margin-inline: var(--shade-space-m);
+  width: calc(100% - 2 * var(--shade-space-m));
+  height: auto;
+  flex: none;
   padding: var(--shade-space-l);
   display: flex;
   flex-direction: column;

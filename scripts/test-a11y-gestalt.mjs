@@ -95,4 +95,29 @@ assert.match(css, /:focus-visible \{\s*outline: var\(--shade-outline-2px-focus\)
 // measured outline none / shadow none while focused).
 assert.doesNotMatch(textarea, /outline: 'none'/, "textarea focus ring not suppressed");
 
+// Card sizing law (Shifat 2026-12-30): every card width 100% of its
+// column (margin-bleed cards compensate inline margins in the calc),
+// height auto hugging contents, flex none so a column parent can never
+// stretch/shrink the height. No width caps (auth was 336px = 26.9% at
+// 1280px, GenUI was capped at bubble-max).
+const settingsCss = read("src/styles.settings.css");
+const cardBlock = (src, sel) => {
+  const i = src.indexOf("\n" + sel + " {");
+  assert.ok(i > -1, sel + " present");
+  return src.slice(i, src.indexOf("}", i));
+};
+for (const [src, sel] of [
+  [settingsCss, ".settings-card"], [settingsCss, ".settings-expandable-card"],
+  [settingsCss, ".settings-disclosure"], [settingsCss, ".settings-record-item"],
+  [css, ".confirm-bar"], [css, ".genui-card"], [css, ".key-card"],
+]) {
+  const b = cardBlock(src, sel);
+  assert.match(b, /width: (100%|calc\(100% [+-])/, sel + " width 100%");
+  assert.match(b, /height: auto/, sel + " height hugs contents");
+  assert.doesNotMatch(b, /width: min\(/, sel + " no width cap");
+  assert.doesNotMatch(b, /(?<!line-)(min-|max-)?height: (?!auto)/, sel + " no fixed height");
+}
+assert.match(css, /\.auth-gate-card\{width:100%;height:auto/, "auth card width 100% height auto");
+assert.match(accordion, /width: '100%',\s+height: 'auto'/, "accordion card width 100% height auto");
+
 console.log("test-a11y-gestalt: ok");

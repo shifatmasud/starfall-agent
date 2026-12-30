@@ -908,6 +908,9 @@ button[data-success] svg { flex: none; display: block; }
 
 /* Inline confirmation for risky actions */
 .confirm-bar {
+  width: calc(100% - 2 * var(--shade-space-xs));
+  height: auto;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -929,7 +932,9 @@ button[data-success] svg { flex: none; display: block; }
   display: flex;
   flex-direction: column;
   gap: var(--shade-space-s);
-  width: min(100%, var(--layout-bubble-max));
+  width: 100%;
+  height: auto;
+  flex: none;
   margin-top: var(--shade-space-s);
   padding: var(--shade-space-m);
   border-radius: var(--shade-radius-xl);
@@ -1740,6 +1745,9 @@ button[data-success] svg { flex: none; display: block; }
   overflow-wrap: anywhere;
 }
 .key-card {
+  width: 100%;
+  height: auto;
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: var(--shade-space-l);
@@ -2093,8 +2101,9 @@ p, .settings-row-helper, .settings-intro, .rail-chats-empty {
 }
 
 /* 0 guest sign-in gate: one quiet choice, Shade tokens only. */
-.auth-gate{min-height:100dvh;display:grid;place-items:center;padding:var(--shade-space-l);background:var(--shade-base-surface-1);color:var(--shade-base-content-1)}
-.auth-gate-card{width:min(100%,calc(var(--shade-space-13xl) + var(--shade-space-6xl)));display:flex;flex-direction:column;align-items:stretch;text-align:center;gap:var(--shade-space-s)}
+/* Gate column is capped; the card itself is width:100% of it (card law). */
+.auth-gate{min-height:100dvh;display:grid;place-items:center;grid-template-columns:min(100%,calc(var(--shade-space-13xl) + var(--shade-space-6xl)));justify-content:center;padding:var(--shade-space-l);background:var(--shade-base-surface-1);color:var(--shade-base-content-1)}
+.auth-gate-card{width:100%;height:auto;flex:none;display:flex;flex-direction:column;align-items:stretch;text-align:center;gap:var(--shade-space-s)}
 /* Title/copy hug at S+XS; the action separates by M more (net 20px). */
 .auth-gate-copy{margin-top:var(--shade-space-xs)}
 .auth-gate-btn{margin-top:var(--shade-space-m)}
