@@ -756,6 +756,12 @@ export default function App() {
   const [copiedMcp, setCopiedMcp] = useState(false);
   const [mcpKeys, setMcpKeys] = useState<{id:string;name:string;prefix:string;createdAt:number}[]>([]);
   const [mcpKeyOnce, setMcpKeyOnce] = useState("");
+  const [copiedMcpKey, setCopiedMcpKey] = useState(false);
+  // The exact config shown once after creating a key; Copy config
+  // copies this same string, Done clears it from screen and state.
+  const mcpKeyConfig = mcpKeyOnce
+    ? JSON.stringify({mcpServers:{starfall:{url:`${window.location.origin}/mcp`,headers:{Authorization:`Bearer ${mcpKeyOnce}`}}}},null,2)
+    : "";
   const loadMcpKeys = () => { void fetch("/api/mcp-server?action=keys").then(r=>r.json()).then(j=>setMcpKeys(j.keys??[])).catch(()=>{}); };
   const [chatgptPaste, setChatgptPaste] = useState("");
   const [chatgptStarted, setChatgptStarted] = useState(false);
@@ -5696,11 +5702,30 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           <motion.h3 layout="position" className="settings-group-heading">Or use an API key</motion.h3>
                           <motion.p layout="position" className="settings-card-helper">Create a key, copy it once, send it as Authorization: Bearer. Revoke anytime.</motion.p>
                           <MorphPresence open={Boolean(mcpKeyOnce)} collapseGap={shadeTokens.Space.M}>
-                            <pre className="mcp-guide-code">{JSON.stringify({mcpServers:{starfall:{url:`${window.location.origin}/mcp`,headers:{Authorization:`Bearer ${mcpKeyOnce}`}}}},null,2)}</pre>
+                            <pre className="mcp-guide-code">{mcpKeyConfig}</pre>
+                            <motion.div layout className="settings-card-actions">
+                              <Button type="button" variant="secondary" size="M" enableSuccess successLabel="Copied"
+                                data-mcp-key-action="copy-config"
+                                onClick={() => navigator.clipboard
+                                  ? navigator.clipboard.writeText(mcpKeyConfig)
+                                    .then(() => { setCopiedMcpKey(true); return true; }, () => false)
+                                  : false}>
+                                <AnimatedCopyIcon isCopied={copiedMcpKey} /><span>Copy config</span>
+                              </Button>
+                              <Button type="button" variant="tertiary" size="M"
+                                data-mcp-key-action="dismiss-once"
+                                onClick={() => {
+                                  document.querySelector<HTMLElement>("[data-mcp-key-create]")?.focus();
+                                  setMcpKeyOnce("");
+                                  setCopiedMcpKey(false);
+                                }}>
+                                <span>Done</span>
+                              </Button>
+                            </motion.div>
                           </MorphPresence>
                           <motion.div layout className="settings-card-actions">
                             <Button type="button" variant="primary" size="M" data-mcp-key-create="true"
-                              onClick={() => { void fetch("/api/mcp-server?action=keys",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"API key"})}).then(r=>r.json()).then(j=>{setMcpKeyOnce(j.key??"");loadMcpKeys();}); }}>
+                              onClick={() => { void fetch("/api/mcp-server?action=keys",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"API key"})}).then(r=>r.json()).then(j=>{setMcpKeyOnce(j.key??"");setCopiedMcpKey(false);loadMcpKeys();}); }}>
                               <span>Create API key</span>
                             </Button>
                           </motion.div>

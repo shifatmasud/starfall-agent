@@ -643,6 +643,27 @@ check("mcp key rows return focus on revoke", () => {
   assert.match(app, /\[data-mcp-key-create\]/,
     "empty list falls back to Create API key");
 });
+check("mcp key-once panel can be copied and dismissed", () => {
+  // Creating an MCP API key showed the shown-once config with no
+  // copy control for it and no close/dismiss (measured headless
+  // 2026-12-30): the only copy button was "Copy link", so the
+  // secret stayed on screen until navigating away. Copy config
+  // reuses the Copy link pattern and copies the exact shown
+  // string; Done clears the secret and returns focus to
+  // "Create API key" instead of dropping it to <body>.
+  assert.match(app, /const mcpKeyConfig = mcpKeyOnce/,
+    "shown config is one shared string");
+  assert.match(app, /<pre className="mcp-guide-code">\{mcpKeyConfig\}<\/pre>/,
+    "panel shows the shared config string");
+  assert.match(app, /data-mcp-key-action="copy-config"/,
+    "copy config is a named control");
+  assert.match(app, /navigator\.clipboard\.writeText\(mcpKeyConfig\)/,
+    "copy writes the exact shown config");
+  assert.match(app, /data-mcp-key-action="dismiss-once"/,
+    "dismiss is a named control");
+  assert.match(app, /setMcpKeyOnce\(""\);\s*\n\s*setCopiedMcpKey\(false\);/,
+    "dismiss clears the secret and copied state");
+});
 check("every page transition reuses exact sidebar-account transition, no blur fade", () => {
   // Correction 2026-12-25: sidebar account click (clean swap, rail
   // active-bg morph, drawer slide) feels better than blur fade.
