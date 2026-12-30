@@ -60,11 +60,11 @@ assert.match(app, /<h1 className="sr-only">Starfall<\/h1>/, "shell h1");
 assert.doesNotMatch(css, /border-1px-content2/, "no Content-2 borders");
 assert.match(css, /border-1px-content3/, "Content-3 borders used");
 
-// Tab container div + theme toggle same color (2026-12-29): segmented
-// track (incl. Theme System/Light/Dark) and switch track both Base
-// Surface[3]; adjacent controls read as one group, never off.
+// Tab container div Base Surface[3] (2026-12-29). Switch off-track
+// Base Surface[4] (Shifat 2026-12-31: another base surface color to
+// fix light mode, Surface[3] was 1.21:1 and vanished).
 assert.match(segmented, /backgroundColor: theme\.Color\.Base\.Surface\[3\]/, "tab container Surface3");
-assert.match(toggle, /backgroundColor: theme\.Color\.Base\.Surface\[3\]/, "toggle track Surface3 = tab container");
+assert.match(toggle, /backgroundColor: theme\.Color\.Base\.Surface\[4\]/, "toggle off-track Surface4 visible light");
 assert.match(app, /ariaLabel="Theme" layoutId="theme"/, "theme segmented present");
 
 // Sign out / Delete account CTAs: canonical Button exact, pill shape
