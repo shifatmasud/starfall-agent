@@ -390,6 +390,10 @@ check("connector + settings rows share the one hover pill StateLayer", () => {
   // inputs own their Button StateLayer) and follows keyboard focus.
   assert.match(hoverRows, /closest\?\.\('button, a, input, select, textarea/, "pill must shrink on non-row controls");
   assert.match(hoverRows, /onFocusCapture: handleFocus/, "pill must follow keyboard focus");
+  // Focus leaving the container shrinks the pill (blur to body /
+  // tab out); focus-in alone left it stuck on the last card.
+  assert.match(hoverRows, /onBlurCapture: handleBlur/, "pill must shrink when focus leaves the container");
+  assert.match(hoverRows, /pointerInsideRef/, "blur must keep a real resting hover, not a stale pointer");
 });
 check("expandable cards: full-area StateLayer clipped to card, not button row", () => {
   // Connector item + disclosure sections are the hover targets;

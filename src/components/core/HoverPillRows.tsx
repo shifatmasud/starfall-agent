@@ -29,6 +29,9 @@
  * card pushes it without resizing it; the layer re-measures from
  * container/sibling resizes and snaps glued to the moved card,
  * focus anchor carried with it (hover re-hit-tests by itself).
+ * Focus leaving the container shrinks the layer too (blur to a
+ * non-focusable area / tab out): focus-in alone never fired on
+ * the way out, so the surface stayed stuck on the last card.
  */
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
@@ -84,6 +87,9 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
   const [activeEl, setActiveEl] = useState<HTMLElement | null>(null);
   const scrubRef = useRef<ScrubState | null>(null);
   const lastPointerRef = useRef<{ x: number; y: number; type: string } | null>(null);
+  // Mouse/pen physically inside the container right now, so a focus
+  // blur can tell a real resting hover from a stale last position.
+  const pointerInsideRef = useRef(false);
   const [scrollCoupled, setScrollCoupled] = useState(false);
   const scrollEndRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Layout-coupled: while the active card is being pushed by growth
@@ -126,6 +132,7 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
 
   const handlePointerOver = (e: React.PointerEvent) => {
     if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+    pointerInsideRef.current = true;
     const el = (e.target as HTMLElement).closest?.('[data-hover-row]') as HTMLElement | null;
     const next = el && containerRef.current?.contains(el) ? el : null;
     // Gap between rows: keep the same layer visible — hiding here
@@ -150,6 +157,7 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
   const handlePointerMove = (e: React.PointerEvent) => {
     if (e.pointerType === 'touch') { handleTouchMove(e); return; }
     if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+    pointerInsideRef.current = true;
     lastPointerRef.current = { x: e.clientX, y: e.clientY, type: e.pointerType };
     trackPointer(e.clientX, e.clientY);
   };
@@ -175,6 +183,7 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
     // leave: shrinking here retriggered grow at the next group.
     const next = e.relatedTarget as Node | null;
     if (next && containerRef.current?.contains(next)) return;
+    pointerInsideRef.current = false;
     leave();
   };
 
@@ -190,6 +199,26 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
       const r = measure(row); rectRef.current = r; setRect(r);
     }
     setVisible(true);
+  };
+  // Focus leaving the container (tab out, click on a non-focusable
+  // area) shrinks the layer: handleFocus only fires on the way in,
+  // so without this the surface stayed visible stuck on the last
+  // focused card after focus was gone. Focus moving inside the
+  // container is handleFocus's call. A mouse/pen still resting on
+  // a row keeps its hover surface, re-anchored to the pointer.
+  const handleBlur = (e: React.FocusEvent) => {
+    const next = e.relatedTarget as Node | null;
+    if (next && containerRef.current?.contains(next)) return;
+    const last = lastPointerRef.current;
+    const hoverRow = pointerInsideRef.current && last && last.type !== 'touch'
+      ? rowAt(last.x, last.y) : null;
+    if (hoverRow) {
+      anchorOnCardRef.current = false;
+      trackPointer(last!.x, last!.y);
+      showRow(hoverRow);
+      return;
+    }
+    leave();
   };
   const handleTouchDown = (e: React.PointerEvent) => {
     if (e.pointerType !== 'touch') return;
@@ -359,6 +388,7 @@ function useHoverLayer(pillRadius?: string | number, pillInsetY = 0): HoverLayer
       onPointerCancel: handleTouchEnd,
       onScrollCapture: handleScroll,
       onFocusCapture: handleFocus,
+      onBlurCapture: handleBlur,
     },
   };
 }
