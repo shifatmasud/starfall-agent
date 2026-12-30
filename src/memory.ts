@@ -310,17 +310,24 @@ export async function addMemory(
   return { state: next, record };
 }
 
-export async function updateMemory(id: string, text: string): Promise<MemoryState> {
+export async function updateMemory(id: string, text: string): Promise<AddResult> {
   const state = await loadMemory();
   const clean = cleanMemoryText(text);
-  if (!clean || looksSecret(clean)) return state;
+  // Same refusal reasons as addMemory, so every caller can say why
+  // instead of closing like it saved (edit form + voice edit).
+  if (!clean) return { state, record: null, reason: "Nothing to remember there." };
+  if (looksSecret(clean)) {
+    return { state, record: null, reason: "That looks like a secret, so I will not save it. Secrets never go in memory." };
+  }
+  const existing = state.records.find((r) => r.id === id && !r.deleted);
+  if (!existing) return { state, record: null, reason: "That memory is gone, so there is nothing to update." };
+  const record: MemoryRecord = { ...existing, text: clean, updatedAt: Date.now(), deviceId: deviceId() };
   const next = {
     ...state,
-    records: state.records.map((r) =>
-      r.id === id && !r.deleted ? { ...r, text: clean, updatedAt: Date.now(), deviceId: deviceId() } : r),
+    records: state.records.map((r) => (r.id === id ? record : r)),
   };
   await persist(next);
-  return next;
+  return { state: next, record };
 }
 
 export async function deleteMemory(id: string): Promise<MemoryState> {

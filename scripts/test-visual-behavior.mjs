@@ -125,7 +125,20 @@ check("edit memory Enter saves like Add a memory", () => {
   const edit = app.slice(app.indexOf('ariaLabel="Edit memory"'),
     app.indexOf('ariaLabel="Edit memory"') + 700);
   assert.match(edit, /e\.key === "Enter" && editMemText\.trim\(\)/);
-  assert.match(edit, /updateMemory\(r\.id, editMemText\)/);
+  assert.match(edit, /saveEditMemory\(r\.id\)/);
+});
+check("edit memory refusal stays open with reason, never fake-saves", () => {
+  // updateMemory reports refusal like addMemory (record null + reason);
+  // the editor keeps the typed text and shows the reason, Save does not
+  // flash "Saved" for secret-looking text, voice edit reports the error
+  // instead of echoing the refused text back as updated.
+  const upd = memory.slice(memory.indexOf("export async function updateMemory"),
+    memory.indexOf("export async function deleteMemory"));
+  assert.match(upd, /looksSecret\(clean\)[\s\S]*record: null, reason: "That looks like a secret/);
+  assert.match(app, /const saveEditMemory[\s\S]*if \(!result\.record\) \{[\s\S]*setEditMemMsg\(result\.reason/);
+  assert.match(app, /role="alert" className="settings-card-helper"[\s\S]*\{editMemMsg\}/);
+  assert.match(app, /enableSuccess=\{Boolean\(editMemText\.trim\(\) && editMemText\.trim\(\) !== r\.text\.trim\(\) && !looksSecret\(editMemText\)\)\}/);
+  assert.match(app, /if \(!updated\.record\) return \{ error: updated\.reason/);
 });
 check("Escape closes chat search only, not the rail (topmost layer)", () => {
   // One Escape with search open must close+clear search and keep the

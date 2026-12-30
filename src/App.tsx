@@ -97,6 +97,7 @@ import {
   deleteAccountData, MEMORY_KINDS, deviceId,
   type MemoryState, type MemoryKind, type ScheduleRecord, type SyncedConnector,
 } from "./memory";
+import { looksSecret } from "../api/_secret.ts";
 import {
   optimizeMemoryDeterministic, classifyAmbiguousMemories,
 } from "./memory-optimizer";
@@ -526,6 +527,7 @@ export default function App() {
   const [newMemText, setNewMemText] = useState("");
   const [editMemId, setEditMemId] = useState<string | null>(null);
   const [editMemText, setEditMemText] = useState("");
+  const [editMemMsg, setEditMemMsg] = useState("");
   const [confirmForgetAll, setConfirmForgetAll] = useState(false);
   const [schedWords, setSchedWords] = useState("");
   const [eventAction, setEventAction] = useState("");
@@ -1841,6 +1843,21 @@ export default function App() {
     });
     return `I will remember that: ${result.record.text}`;
   }, [log, touchMemory]);
+
+  // Edit save: a refusal (secret-looking text) keeps the editor open
+  // with the plain reason and the typed text intact, instead of
+  // closing like it saved. Same reasons as Add (addMemory).
+  const saveEditMemory = useCallback(async (id: string) => {
+    const result = await updateMemory(id, editMemText);
+    touchMemory(result.state);
+    if (!result.record) {
+      setEditMemMsg(result.reason ?? "I could not save that.");
+      playUiSound("error");
+      return;
+    }
+    setEditMemMsg("");
+    setEditMemId(null);
+  }, [editMemText, touchMemory]);
 
   const notify = useCallback((title: string, body: string) => {
     try {
@@ -3923,8 +3940,10 @@ export default function App() {
         const found = mem ? recallMemories(mem.records, match || text, 1)[0] : undefined;
         if (!found) return { error: "No saved memory matched that." };
         if (!replacement) return { error: `Found: ${found.text}. What should it say instead?` };
-        touchMemory(await updateMemory(found.id, replacement));
-        return { result: `Updated memory: ${replacement}` };
+        const updated = await updateMemory(found.id, replacement);
+        touchMemory(updated.state);
+        if (!updated.record) return { error: updated.reason ?? "I could not save that." };
+        return { result: `Updated memory: ${updated.record.text}` };
       }
       case "internal_memory_undo": {
         if (!lastSavedId) return { error: "Nothing just remembered to undo." };
@@ -5528,6 +5547,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                       </motion.div>
                                       <MorphSwap activeKey={editMemId === r.id ? "edit" : "view"}>
                                       {editMemId === r.id ? (
+                                        <motion.div layout>
                                         <motion.div layout className="field-row">
                                           <ShadeInput
                                             variant="row"
@@ -5535,13 +5555,12 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                             value={editMemText}
                                             ariaLabel="Edit memory"
                                             wrapperStyle={{ flex: 1, minWidth: 0 }}
-                                            onChange={(e) => setEditMemText(e.target.value)}
+                                            onChange={(e) => { setEditMemText(e.target.value); setEditMemMsg(""); }}
                                             onKeyDown={(e) => {
                                               // Enter saves, same as Add a memory
                                               // and the AI key field above.
                                               if (e.key === "Enter" && editMemText.trim()) {
-                                                void updateMemory(r.id, editMemText).then(touchMemory);
-                                                setEditMemId(null);
+                                                void saveEditMemory(r.id);
                                               }
                                             }}
                                           />
@@ -5551,12 +5570,9 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                               variant={editMemText.trim() && editMemText.trim() !== r.text.trim() ? "primary" : "secondary"}
                                               size="M"
                                               disabled={!editMemText.trim()}
-                                              enableSuccess={Boolean(editMemText.trim() && editMemText.trim() !== r.text.trim())}
+                                              enableSuccess={Boolean(editMemText.trim() && editMemText.trim() !== r.text.trim() && !looksSecret(editMemText))}
                                               successLabel="Saved"
-                                              onClick={() => {
-                                                void updateMemory(r.id, editMemText).then(touchMemory);
-                                                setEditMemId(null);
-                                              }}
+                                              onClick={() => { void saveEditMemory(r.id); }}
                                             >
                                               <Check size={16} weight="regular" aria-hidden="true" />
                                               <span>Save</span>
@@ -5565,11 +5581,15 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                               type="button"
                                               variant="tertiary"
                                               size="M"
-                                              onClick={() => setEditMemId(null)}
+                                              onClick={() => { setEditMemId(null); setEditMemMsg(""); }}
                                             >
                                               Cancel
                                             </Button>
                                           </motion.div>
+                                        </motion.div>
+                                        {editMemMsg && (
+                                          <motion.p layout role="alert" className="settings-card-helper" style={{ marginTop: shadeTokens.Space.S }}>{editMemMsg}</motion.p>
+                                        )}
                                         </motion.div>
                                       ) : (
                                         <motion.div layout>
@@ -5580,7 +5600,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                               variant="secondary"
                                               
                                               size="M"
-                                              onClick={() => { setEditMemId(r.id); setEditMemText(r.text); }}
+                                              onClick={() => { setEditMemId(r.id); setEditMemText(r.text); setEditMemMsg(""); }}
                                             >
                                               <PencilSimple size={18} weight="regular" aria-hidden="true" />
                                               <span>Edit</span>
