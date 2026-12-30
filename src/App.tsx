@@ -1848,31 +1848,34 @@ export default function App() {
   // Edit save: a refusal (secret-looking text) keeps the editor open
   // with the plain reason and the typed text intact, instead of
   // closing like it saved. Same reasons as Add (addMemory).
-  const saveEditMemory = useCallback(async (id: string) => {
+  const saveEditMemory = useCallback(async (id: string): Promise<boolean> => {
     const result = await updateMemory(id, editMemText);
     touchMemory(result.state);
     if (!result.record) {
       setEditMemMsg(result.reason ?? "I could not save that.");
       playUiSound("error");
-      return;
+      return false;
     }
     setEditMemMsg("");
     setEditMemId(null);
+    return true;
   }, [editMemText, touchMemory]);
 
   // Add save: same refusal rule as Edit. A refusal (secret-looking
   // text, memory off) keeps the typed text and shows the plain
   // reason, instead of clearing the field like it saved.
-  const saveNewMemory = useCallback(async () => {
-    if (!newMemText.trim()) return;
+  const saveNewMemory = useCallback(async (): Promise<boolean> => {
+    if (!newMemText.trim()) return false;
     const msg = await saveFact(newMemKind, newMemText);
     if (msg.startsWith("I will remember")) {
       setNewMemText("");
       setNewMemMsg("");
       playUiSound("success");
+      return true;
     } else {
       setNewMemMsg(msg);
       playUiSound("error");
+      return false;
     }
   }, [newMemKind, newMemText, saveFact]);
 
@@ -1918,6 +1921,22 @@ export default function App() {
     log(`Schedule set: ${describeSchedule(schedule)}`, "schedule");
     return `Done. ${describeSchedule(schedule)}.`;
   }, [log, upsertSchedule]);
+
+  // Settings Add (button + Enter share this): words clear only when
+  // a schedule was really added; a refusal keeps them for editing
+  // and returns false so the button never flashes "Added".
+  const submitScheduleWords = useCallback(async (words: string): Promise<boolean> => {
+    try {
+      const msg = await createScheduleFromWords(words);
+      log(msg, "schedule");
+      if (!msg.startsWith("Done.")) return false;
+      setSchedWords("");
+      return true;
+    } catch {
+      log("I could not add that schedule. Try again in a moment.", "schedule");
+      return false;
+    }
+  }, [createScheduleFromWords, log]);
 
   /** Run one schedule action through the same trust path as voice. */
   const runSchedule = useCallback(async (schedule: ScheduleRecord, confirmed = false) => {
@@ -2793,12 +2812,12 @@ export default function App() {
     } else speakDemoRef.current("Okay, cancelled.");
   };
 
-  const saveKey = async () => {
+  const saveKey = async (): Promise<boolean> => {
     const key = keyInput.trim();
     if (!key) {
       setKeyMsg("Paste your free key first.");
       playUiSound("error");
-      return;
+      return false;
     }
     setKeyBusy(true);
     if (githubRef.current?.user) {
@@ -2808,7 +2827,7 @@ export default function App() {
       if (!saved.ok) {
         setKeyMsg(saved.message);
         playUiSound("error");
-        return;
+        return false;
       }
       await removeGeminiKey().catch(() => undefined);
       keyRef.current = SERVER_KEY;
@@ -2818,14 +2837,14 @@ export default function App() {
       setKeyMsg(saved.message);
       setStatus("Key saved on the server. Tap the voice button when you want to talk, or just type.");
       playUiSound("success");
-      return;
+      return true;
     }
     const test = await testGeminiKey(key);
     if (!test.ok) {
       setKeyMsg(test.message);
       setKeyBusy(false);
       playUiSound("error");
-      return;
+      return false;
     }
     try {
       await saveGeminiKey(key);
@@ -2835,7 +2854,7 @@ export default function App() {
       setKeyMsg("Key works, but this device could not save it. Free some space or try again.");
       setKeyBusy(false);
       playUiSound("error");
-      return;
+      return false;
     }
     keyRef.current = key;
     setKeyReady(true);
@@ -2845,6 +2864,7 @@ export default function App() {
     setKeyBusy(false);
     setStatus("Key saved. Tap the voice button when you want to talk, or just type.");
     playUiSound("success");
+    return true;
   };
 
   useEffect(() => {
@@ -5421,7 +5441,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           <motion.div layout className="settings-input-row">
                             <motion.span layout="position" className="mono mcp-guide-url">{`${window.location.origin}/mcp`}</motion.span>
                             <Button type="button" variant="secondary" size="M" enableSuccess successLabel="Copied"
-                              onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/mcp`); setCopiedMcp(true); }}>
+                              onClick={() => navigator.clipboard
+                                ? navigator.clipboard.writeText(`${window.location.origin}/mcp`)
+                                  .then(() => { setCopiedMcp(true); return true; }, () => false)
+                                : false}>
                               <AnimatedCopyIcon isCopied={copiedMcp} /><span>Copy link</span>
                             </Button>
                           </motion.div>
@@ -5530,7 +5553,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                       disabled={!newMemText.trim()}
                                       enableSuccess={Boolean(newMemText.trim() && !looksSecret(newMemText))}
                                       successLabel="Saved"
-                                      onClick={() => { void saveNewMemory(); }}
+                                      onClick={() => saveNewMemory()}
                                     >
                                       <Brain size={18} weight="regular" aria-hidden="true" />
                                       <span>Save</span>
@@ -5588,7 +5611,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                               disabled={!editMemText.trim()}
                                               enableSuccess={Boolean(editMemText.trim() && editMemText.trim() !== r.text.trim() && !looksSecret(editMemText))}
                                               successLabel="Saved"
-                                              onClick={() => { void saveEditMemory(r.id); }}
+                                              onClick={() => saveEditMemory(r.id)}
                                             >
                                               <Check size={16} weight="regular" aria-hidden="true" />
                                               <span>Save</span>
@@ -5721,7 +5744,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   onChange={(e) => setSchedWords(e.target.value)}
                                   onKeyDown={(e) => {
                                     if (e.key === "Enter" && schedWords.trim()) {
-                                      void createScheduleFromWords(schedWords).then((msg) => { log(msg, "schedule"); setSchedWords(""); });
+                                      void submitScheduleWords(schedWords);
                                     }
                                   }}
                                 />
@@ -5732,9 +5755,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   align="start"
                                   enableSuccess={Boolean(schedWords.trim())}
                                   successLabel="Added"
-                                  onClick={() => {
-                                    if (schedWords.trim()) void createScheduleFromWords(schedWords).then((msg) => { log(msg, "schedule"); setSchedWords(""); });
-                                  }}
+                                  onClick={() => schedWords.trim() ? submitScheduleWords(schedWords) : false}
                                 >
                                   Add schedule
                                 </Button>
@@ -6039,7 +6060,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 disabled={keyBusy}
                                 enableSuccess={Boolean(keyInput.trim()) && !keyBusy}
                                 successLabel="Saved"
-                                onClick={() => void saveKey()}
+                                onClick={() => saveKey()}
                               >
                                 <LabelSlot active={keyBusy ? "Checking…" : "Save"} candidates={["Save", "Checking…"]} />
                               </Button>

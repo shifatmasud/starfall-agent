@@ -49,7 +49,11 @@ export interface ButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonE
   inset?: 'none' | 'start';
   motion?: 'default' | 'none';
   disabled?: boolean;
-  onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  /** With enableSuccess, return false (or a promise resolving false,
+   *  or rejecting) when the work did not succeed: the success label
+   *  waits for the promise to settle and never shows on failure.
+   *  A plain void return keeps the immediate success flash. */
+  onClick?: (e: React.MouseEvent<HTMLButtonElement>) => unknown;
   enableSuccess?: boolean;
 }
 
@@ -82,6 +86,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
   const [isTouchPress, setIsTouchPress] = React.useState(false);
   const [isClicking, setIsClicking] = React.useState(false);
   const successTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const successPendingRef = React.useRef(false);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (disabled) return;
@@ -102,26 +107,47 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
     }
   };
 
+  const showSuccess = () => {
+    setIsSuccess(true);
+    playSound('success');
+    if (successTimeoutRef.current) clearTimeout(successTimeoutRef.current);
+    successTimeoutRef.current = setTimeout(() => setIsSuccess(false), 2000);
+  };
+
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (disabled) return;
-    
+    // One async success action at a time: a second tap while the
+    // first is still settling must not double-run the work.
+    if (enableSuccess && successPendingRef.current) return;
+
     setIsClicking(true);
     setIsTouchPress(false);
     setTimeout(() => setIsClicking(false), 200);
 
-    // If not in success mode, or if we want to allow multiple success ripples
-    if (enableSuccess) {
-      setIsSuccess(true);
-      playSound('success');
-      
-      if (successTimeoutRef.current) clearTimeout(successTimeoutRef.current);
-      successTimeoutRef.current = setTimeout(() => setIsSuccess(false), 2000);
-    } else {
-      if (isSuccess) return; 
+    if (!enableSuccess) {
+      if (isSuccess) return;
       playSound('tick');
+      if (onClick) onClick(e);
+      return;
     }
-    
-    if (onClick) onClick(e);
+
+    // Success is claimed only after the work settles truthfully:
+    // Saved/Added/Copied must never flash before the promise
+    // resolves, and never when it resolves false or rejects
+    // (refused memory, unparseable schedule, rejected key,
+    // denied clipboard). Sync void handlers keep the old flash.
+    const result = onClick ? onClick(e) : undefined;
+    if (result === false) return;
+    const thenable = result as { then?: unknown } | null;
+    if (thenable && typeof thenable.then === 'function') {
+      successPendingRef.current = true;
+      (result as Promise<unknown>).then(
+        (value) => { if (value !== false) showSuccess(); },
+        () => { /* failure: no success claim; caller shows why */ },
+      ).finally(() => { successPendingRef.current = false; });
+      return;
+    }
+    showSuccess();
   };
 
   React.useEffect(() => {

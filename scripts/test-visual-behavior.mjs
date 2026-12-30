@@ -150,6 +150,28 @@ check("add memory refusal keeps text with reason, never fake-saves", () => {
   assert.match(app, /enableSuccess=\{Boolean\(newMemText\.trim\(\) && !looksSecret\(newMemText\)\)\}/);
   assert.doesNotMatch(app, /saveFact\(newMemKind, newMemText\)\.then/);
 });
+check("async success buttons claim Saved/Added/Copied only after settle", () => {
+  // Button must run onClick first and wait: a promise resolving
+  // false or rejecting shows no success; sync false shows none.
+  const click = button.slice(button.indexOf("const handleClick"),
+    button.indexOf("React.useEffect(() => {", button.indexOf("const handleClick")));
+  assert.ok(click.indexOf("onClick(e)") < click.indexOf("showSuccess();\n  };") ||
+    click.includes("(result as Promise<unknown>).then("),
+    "success shown before onClick result is known");
+  assert.match(click, /if \(result === false\) return;/);
+  assert.match(click, /\(value\) => \{ if \(value !== false\) showSuccess\(\); \}/);
+  assert.match(click, /successPendingRef/);
+  // Every enableSuccess call site returns its real outcome instead
+  // of voiding the promise (memory add/edit, schedule, key, copy).
+  assert.match(app, /onClick=\{\(\) => saveNewMemory\(\)\}/);
+  assert.match(app, /onClick=\{\(\) => saveEditMemory\(r\.id\)\}/);
+  assert.match(app, /onClick=\{\(\) => schedWords\.trim\(\) \? submitScheduleWords\(schedWords\) : false\}/);
+  assert.match(app, /onClick=\{\(\) => saveKey\(\)\}/);
+  assert.match(app, /navigator\.clipboard\.writeText\([\s\S]*?\.then\(\(\) => \{ setCopiedMcp\(true\); return true; \}, \(\) => false\)/);
+  assert.doesNotMatch(app, /void saveNewMemory\(\); \}\}/);
+  // Schedule words survive a refusal; clear only on a real add.
+  assert.match(app, /const submitScheduleWords[\s\S]*if \(!msg\.startsWith\("Done\."\)\) return false;[\s\S]*setSchedWords\(""\);[\s\S]*return true;/);
+});
 check("Escape closes chat search only, not the rail (topmost layer)", () => {
   // One Escape with search open must close+clear search and keep the
   // rail; the rail-close branch runs only when search is closed.
