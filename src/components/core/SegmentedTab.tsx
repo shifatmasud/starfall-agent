@@ -99,7 +99,9 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
               zIndex: 1,
               ...theme.Type.Readable.Label.S,
               transition: `color ${theme.time['Time.2x']} ease`,
-              outline: 'none',
+              // Keyboard focus must show the global
+              // :focus-visible 2px token ring (styles.css); inline none
+              // made all 16 key-page tabs focus-invisible (2026-12-30).
               textAlign: 'center',
               whiteSpace: 'nowrap',
             }}

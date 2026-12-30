@@ -82,4 +82,12 @@ const pairBlock = app.slice(pairStart, app.indexOf("</motion.div>", pairStart));
 assert.doesNotMatch(pairBlock, /fullWidth/, "no fullWidth in account confirm pair");
 assert.match(pairBlock, /Yes, delete/, "delete confirm action present");
 
+// Visible keyboard focus: segmented tabs + select trigger must not
+// suppress the outline inline — it overrides the global
+// :focus-visible 2px token ring and made focus invisible on all 16
+// key-page tabs (2026-12-30 audit, measured outline none/shadow none).
+assert.doesNotMatch(segmented, /outline: 'none'/, "segmented focus ring not suppressed");
+assert.doesNotMatch(select, /outline: 'none'/, "select focus ring not suppressed");
+assert.match(css, /:focus-visible \{\s*outline: var\(--shade-outline-2px-focus\)/, "global focus ring token present");
+
 console.log("test-a11y-gestalt: ok");

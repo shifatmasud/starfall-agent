@@ -619,7 +619,8 @@ const Select = <T extends string = string>({ label, value, onChange, options, st
       display: 'flex',
       justifyContent: 'space-between',
       alignItems: 'center',
-      outline: 'none',
+      // Keyboard focus shows the global
+      // :focus-visible 2px token ring (2026-12-30 audit).
       transition: `box-shadow ${theme.time['Time.2x']} ease, transform ${theme.time['Time.2x']} ease`,
       fontWeight: 500,
       ...triggerStyle,
