@@ -78,11 +78,12 @@ assert.doesNotMatch(css, /\.account-action-btn/, "no bespoke account CTA CSS");
 // fullWidth is width:100% + flex:none, so two in a flex row push the
 // second off-screen (2026-12-30 audit: "Yes, delete" left 344/right
 // 656 at 360px, unreachable). Auto width, same as Forget-all confirm.
-const pairStart = app.indexOf('className="account-actions-pair"');
-assert.ok(pairStart > -1, "account-actions-pair present");
-const pairBlock = app.slice(pairStart, app.indexOf("</motion.div>", pairStart));
-assert.doesNotMatch(pairBlock, /fullWidth/, "no fullWidth in account confirm pair");
-assert.match(pairBlock, /Yes, delete/, "delete confirm action present");
+const pairStarts = [...app.matchAll(/className="account-actions-pair"/g)].map((m) => m.index);
+assert.ok(pairStarts.length >= 2, "both confirm pairs present (Memory + Account)");
+const pairBlocks = pairStarts.map((s) => app.slice(s, app.indexOf("</motion.div>", s)));
+for (const block of pairBlocks) assert.doesNotMatch(block, /fullWidth/, "no fullWidth in confirm pair");
+assert.ok(pairBlocks.some((b) => /Yes, delete/.test(b)), "delete confirm action present");
+assert.ok(pairBlocks.some((b) => /Yes, forget all/.test(b)), "forget confirm action present");
 
 // Visible keyboard focus: segmented tabs + select trigger must not
 // suppress the outline inline — it overrides the global
