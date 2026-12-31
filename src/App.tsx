@@ -6453,16 +6453,15 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               <motion.span layout="position" className="settings-status-pill is-connected mono">{keyMask}</motion.span>
                             </motion.div>
                             <motion.p layout="position" className="settings-card-helper">{github?.user ? "Saved encrypted in your cloud. This device never holds it." : "Sign in with Cloudflare to save it encrypted in your cloud."}</motion.p>
+                            {/* No get-a-key button once a key is saved
+                                (visual audit 2026-12-31): this state has
+                                no paste field, so a newly created key had
+                                nowhere to go — the button was a dead end
+                                given the same weight as Remove. It stays
+                                beside Save in the paste state, where the
+                                new key can actually be entered. */}
                             <motion.div layout="position" className="settings-card-actions">
                               <Button
-                                type="button"
-                                variant="secondary"
-                                size="M"
-                                onClick={() => window.open("https://aistudio.google.com/apikey", "_blank", "noopener,noreferrer")}
-                              >
-                                Get free key
-                              </Button>
-                              <Button 
                                 type="button"
                                 variant="destructive"
                                 size="M"

@@ -1403,4 +1403,18 @@ check("Upsy page pill shows Can't reach when server unreachable", () => {
     "Can't reach must wear the error tone, not is-connected");
 });
 
+// Saved-key card has no Get free key (visual audit 2026-12-31): with a
+// key saved there is no paste field, so Get free key (120x48 at y180,
+// measured headless) led to a new key with nowhere to enter it, at the
+// same weight as Remove. It belongs only beside Save in the paste
+// state, where the new key can actually be entered.
+check("saved Gemini key card offers no dead-end Get free key", () => {
+  assert.equal(app.split("Get free key").length - 1, 1,
+    "Get free key must appear once, in the paste state only");
+  const ready = app.slice(app.indexOf(">Gemini key<"), app.indexOf(">Gemini model<"));
+  assert.ok(ready.length > 0 && !ready.includes("Get free key"),
+    "saved-key card must not offer Get free key");
+  assert.ok(ready.includes("Remove"), "saved-key card keeps Remove");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
