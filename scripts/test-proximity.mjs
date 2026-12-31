@@ -141,5 +141,11 @@ assert.match(settings,
   /\[data-schedule-row\] \.settings-record-head > button \{[^}]*align-self: start/s);
 assert.doesNotMatch(settings,
   /\[data-schedule-row\] \.settings-record-head > button \{[^}]*align-self: center/s);
+// Connector body reading column (2026-12-31): expanded body
+// paragraphs sat at the icon edge (x24) under a title/helper at the
+// label edge (x60) — a 36px line-start jump inside one chunk. Body
+// text takes the same icon-column indent as the row helper.
+assert.match(rule(settings, ".connector-body .settings-card-helper"),
+  /padding-left: calc\(var\(--shade-space-xl\) \+ var\(--shade-space-m\)\);/);
 
 console.log("proximity scale ok");

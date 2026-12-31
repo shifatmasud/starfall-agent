@@ -650,6 +650,17 @@
 .settings-disclosure-body.connector-body {
   padding: var(--shade-space-xs) var(--shade-space-m) var(--shade-space-l);
 }
+/* Connector body reading column (visual audit 2026-12-31, proximity
+   lens): the row title and helper read from the label edge (icon
+   column + gap, x60 at 360px), but the expanded body's paragraphs
+   jumped back to the icon edge (x24) — the eye re-found the line
+   start 36px left on every expanded connector, and the steps read
+   as a new block instead of this connector's chunk. Body text takes
+   the same icon-column indent as .connector-row-helper; inputs and
+   actions keep the full content width below it. */
+.connector-body .settings-card-helper {
+  padding-left: calc(var(--shade-space-xl) + var(--shade-space-m));
+}
 .connector-actions > button { flex: 1 1 0; }
 /* Empty connector actions take no space (visual audit 2026-12-31,
    proximity lens): before a link is typed there is no Connect or
