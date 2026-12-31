@@ -99,7 +99,7 @@ import {
 } from "./memory-optimizer";
 import {
   parseScheduleWords, makeSchedule, makeEventSchedule, computeNextRun,
-  describeSchedule, formatScheduleMoment, inQuietHours,
+  describeSchedule, scheduleCardLine, formatScheduleMoment, inQuietHours,
 } from "./schedule";
 import {
   MCP_PRESETS, ALL_SCOPES, listMcpTools, callMcpTool, callMcpToolWithOutputs, disconnectMcp, preloadMcpSdk,
@@ -6338,7 +6338,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                           </MorphIcon>
                                         </Button>
                                       </motion.div>
-                                      <motion.p layout="position" className="settings-record-text">{describeSchedule(schedule)}</motion.p>
+                                      <motion.p layout="position" className="settings-record-text">{scheduleCardLine(schedule)}</motion.p>
                                       <motion.p layout="position" className="hint">
                                         {schedule.kind === "time" && schedule.nextRunAt
                                           ? `Next: ${formatScheduleMoment(schedule.nextRunAt, schedule.timezone)} (${schedule.timezone})`

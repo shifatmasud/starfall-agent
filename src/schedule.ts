@@ -45,22 +45,40 @@ export function formatScheduleMoment(ms: number, timeZone?: string): string {
   }
 }
 
-export function describeSchedule(s: ScheduleRecord): string {
+function scheduleWhen(s: ScheduleRecord): string {
   if (s.kind === "event") {
-    return `When ${s.eventCondition || "the event happens"} — ${s.actionText}`;
+    return `When ${s.eventCondition || "the event happens"}`;
   }
   const [hh, mm] = s.time.split(":").map(Number);
   const hour12 = ((hh + 11) % 12) + 1;
   const ampm = hh >= 12 ? "PM" : "AM";
   const clock = `${hour12}:${String(mm || 0).padStart(2, "0")} ${ampm}`;
-  const when =
-    s.recurrence === "once" && s.onceAt
-      ? formatScheduleMoment(s.onceAt, s.timezone)
-      : s.recurrence === "daily" ? `Every day ${clock}`
-      : s.recurrence === "weekdays" ? `Weekdays ${clock}`
-      : s.recurrence === "weekly" ? `${s.days.map((d) => DAY_NAMES[d]).join(", ") || "Weekly"} ${clock}`
-      : `Monthly on day ${s.days[0] ?? 1}, ${clock}`;
-  return `${when} — ${s.actionText}`;
+  return s.recurrence === "once" && s.onceAt
+    ? formatScheduleMoment(s.onceAt, s.timezone)
+    : s.recurrence === "daily" ? `Every day ${clock}`
+    : s.recurrence === "weekdays" ? `Weekdays ${clock}`
+    : s.recurrence === "weekly" ? `${s.days.map((d) => DAY_NAMES[d]).join(", ") || "Weekly"} ${clock}`
+    : `Monthly on day ${s.days[0] ?? 1}, ${clock}`;
+}
+
+export function describeSchedule(s: ScheduleRecord): string {
+  return `${scheduleWhen(s)} — ${s.actionText}`;
+}
+
+/** Card line under the title. The parser sets the title to the action
+ * itself, so repeating the action here made
+ * every card read the same words twice in its two largest lines —
+ * title "Open WhatsApp", body "Weekdays 9:00 AM — open WhatsApp" —
+ * and wrapped the body to 2 lines at 360px. When the title already
+ * says the action, the card shows only when it runs; a distinct
+ * title keeps the full action (visual audit 2026-12-31). */
+export function scheduleCardLine(s: ScheduleRecord): string {
+  const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const title = norm(s.title);
+  const action = norm(s.actionText);
+  return title && title === action
+    ? scheduleWhen(s)
+    : describeSchedule(s);
 }
 
 export interface ParsedSchedule {
