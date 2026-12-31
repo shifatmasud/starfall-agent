@@ -101,4 +101,13 @@ assert.match(rule(settings, ".connector-actions:not(:has(button))"), /display: n
 // connector Pause|Disconnect and ChatGPT Manage usage|Disconnect
 // take the group step, like every other destructive boundary.
 assert.match(settings, /\.settings-card-actions > \[data-connector-action="disconnect"\],\n\.settings-card-actions > \[data-chatgpt-action="disconnect"\] \{[^}]*margin-left: calc\(var\(--space-group\) - var\(--space-related\)\);/s);
+// MCP Create chunk (2026-12-31): helper->Create was 20px (group gap
+// M + actions margin related) while Create->first saved key was 12px,
+// grouping the button with the list below over its own heading/helper.
+// Net related 8 above Create, net group 16 down to the key list.
+assert.match(rule(settings, ".settings-card-actions:has(> [data-mcp-key-create])"),
+  /margin-top: calc\(var\(--space-related\) - var\(--shade-space-m\)\)/);
+assert.match(rule(settings, "[data-mcp-key-row]"),
+  /margin-top: calc\(var\(--space-group\) - var\(--shade-space-m\)\)/);
+
 console.log("proximity scale ok");

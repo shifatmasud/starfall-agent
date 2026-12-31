@@ -713,4 +713,16 @@
    identity chunk zigzagged beside Revoke (visual audit 2026-12-31). */
 .settings-input-row .mcp-key-name { flex: none; align-self: flex-start; color: var(--shade-base-content-1); font-size: var(--shade-body-m-size); line-height: var(--shade-body-m-lh); white-space: normal; overflow-wrap: anywhere; }
 .mcp-key-created { font-size: var(--shade-body-s-size); line-height: var(--shade-body-m-lh); color: var(--shade-base-content-2); }
+/* MCP Create chunk (visual audit 2026-12-31): the group gap M plus
+   the actions margin related stacked to 20px between the helper and
+   Create, while Create sat only 12px above the first saved key — so
+   spacing grouped the button with the key list below instead of the
+   heading/helper chunk that explains it. Net related 8 above Create
+   (like link->Copy link), net group 16 down to the key list. */
+.settings-card-actions:has(> [data-mcp-key-create]) {
+  margin-top: calc(var(--space-related) - var(--shade-space-m));
+}
+[data-mcp-key-row] {
+  margin-top: calc(var(--space-group) - var(--shade-space-m));
+}
 .mcp-guide-code { margin: var(--space-related) 0 0; padding: var(--shade-space-m); background: var(--shade-base-surface-2); border-radius: var(--shade-radius-l); font-family: var(--shade-font-data); font-size: var(--shade-body-s-size); line-height: var(--shade-body-m-lh); color: var(--shade-base-content-1); white-space: pre-wrap; overflow-wrap: anywhere; }
