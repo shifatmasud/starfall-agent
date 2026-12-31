@@ -1242,6 +1242,22 @@ check("AI settings rows share one full-width control column", () => {
 // cue was pill fill, which also means plain action (Pause, Snooze,
 // Run now) in the same card. Off now reads "Ask first" via the
 // same LabelSlot swap as Pause/Resume and Always-on/This device.
+// Schedule mode pills always filled (visual audit 2026-12-31): the
+// label names the current mode (Ask first/Trusted, Always-on/This
+// device), so secondary fill must mean "current mode" for both.
+// Fill by raw boolean painted default Ask first plain beside filled
+// Always-on, so the safety mode read as off/inactive.
+check("schedule mode pills stay filled, one-shot actions plain", () => {
+  const moreStart = app.indexOf('MoreDisclosure label="More" ariaLabel={`More actions for schedule:');
+  const more = app.slice(moreStart, app.indexOf('data-schedule-action="delete"', moreStart));
+  assert.equal((more.match(/variant="secondary"/g) || []).length, 2,
+    "both schedule mode toggles must stay secondary in every state");
+  assert.doesNotMatch(more, /variant=\{schedule\.(trusted|cloud)/,
+    "mode pill fill must not follow the raw boolean");
+  assert.equal((more.match(/variant="tertiary"/g) || []).length, 2,
+    "Snooze and Run now one-shot actions stay plain tertiary");
+});
+
 check("schedule trust word matches state, Ask first when off", () => {
   assert.match(app,
     /<LabelSlot active=\{schedule\.trusted \? "Trusted" : "Ask first"\} candidates=\{\["Trusted", "Ask first"\]\} \/>/,

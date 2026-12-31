@@ -6359,9 +6359,18 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                         >
                                           Snooze 30m
                                         </Button>
+                                        {/* Mode pills always filled (visual audit
+                                            2026-12-31): the label already names the
+                                            current mode (Ask first/Trusted,
+                                            Always-on/This device), so fill must mean
+                                            "this mode is current" for both. Fill by
+                                            raw boolean made default Ask first plain
+                                            beside filled Always-on — Ask first read
+                                            as off, the safety state inverted. One-shot
+                                            Snooze/Run now stay plain tertiary. */}
                                         <Button 
                                           type="button"
-                                          variant={schedule.trusted ? "secondary" : "tertiary"}
+                                          variant="secondary"
                                           size="M"
                                           aria-pressed={schedule.trusted}
                                           aria-label={`${schedule.trusted ? "Trusted" : "Ask first"} schedule: ${schedule.title}`}
@@ -6371,7 +6380,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                         </Button>
                                         <Button 
                                           type="button"
-                                          variant={schedule.cloud !== false ? "secondary" : "tertiary"}
+                                          variant="secondary"
                                           size="M"
                                           aria-pressed={schedule.cloud !== false}
                                           aria-label={`${schedule.cloud !== false ? "Always-on" : "This device"} schedule: ${schedule.title}`}
