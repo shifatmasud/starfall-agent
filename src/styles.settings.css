@@ -378,6 +378,15 @@
   margin-top: var(--space-related);
 }
 
+/* Memory edit (visual audit 2026-12-31): Forget sat 8px under Save —
+   the same related gap as field->Save and Save->Cancel — so the
+   destructive action chunked with the edit pair it must stay apart
+   from, directly in Save's slip path. It takes the group step:
+   related 8 inside the pair, group 16 to Forget. */
+.memory-forget-actions {
+  margin-top: var(--space-group);
+}
+
 /* Declutter (Shifat 2026-12-30 "too much buttons"): secondary record
    actions live inside one More disclosure as labelled rows — hidden
    until asked, recognition over recall when open. */

@@ -1617,4 +1617,16 @@ check("schedule More Delete keeps its group gap from Run now", () => {
     "Delete must take the extra group margin, not related only");
 });
 
+
+// Memory edit Forget must not chunk with the Save/Cancel pair
+// (visual audit 2026-12-31): it sat 8px under Save, the same
+// related gap as field->Save and Save->Cancel, in Save's slip
+// path. The destructive boundary takes the group step.
+check("memory edit Forget keeps its group gap from Save", () => {
+  assert.match(settings, /\.memory-forget-actions \{\s*margin-top: var\(--space-group\);/,
+    "Forget actions must take the group margin, not related");
+  assert.match(app, /className="settings-card-actions memory-forget-actions"/,
+    "memory Forget row must carry the group-gap class");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

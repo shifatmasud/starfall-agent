@@ -6066,7 +6066,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                             </Button>
                                           </motion.div>
                                         </motion.div>
-                                        <motion.div layout="position" className="settings-card-actions">
+                                        <motion.div layout="position" className="settings-card-actions memory-forget-actions">
                                           <Button
                                             type="button"
                                             variant="destructive"
