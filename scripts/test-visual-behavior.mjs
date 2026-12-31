@@ -1301,4 +1301,16 @@ check("account Preferences come before Sign out and Delete", () => {
   assert.ok(del > signOut, "Delete account data must stay after Sign out, last");
 });
 
+// Connectors status first (visual audit 2026-12-31): the six-line
+// explanation paragraph opened the page (140px at 360px), so the first
+// connector status sat at y256 on every visit. The paragraph now closes
+// the page verbatim; rows read first.
+check("connectors status rows precede the explanation paragraph", () => {
+  const intro = app.indexOf("Remote MCP servers only");
+  const upsy = app.indexOf('catalogId="upsy"');
+  const custom = app.indexOf("Custom connectors");
+  assert.ok(upsy > 0 && intro > custom && custom > upsy,
+    "connector rows must come before the explanation paragraph");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

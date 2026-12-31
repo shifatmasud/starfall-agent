@@ -5626,7 +5626,6 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                     <motion.section layout="position" className="settings-section" id="connectors" aria-labelledby="connectors-heading">
                       <h2 id="connectors-heading" className="sr-only">Connectors</h2>
                       <motion.div layout="position" className="settings-detail-stack">
-                        <motion.p layout="position" className="settings-card-helper">Remote MCP servers only — no local connectors. Upsy, InstaBox and your pods by default, plus any remote MCP server by link, with a Bearer key, custom headers, or OAuth. Everything runs on your server, even when your machine is off. Starfall asks before anything risky.</motion.p>
                         <motion.div layout="position" className="settings-group">
                           <HoverPillRows as="ul" className="settings-row-list" pillRadius={`${shadeTokens.Radius.L}px`}>
                             <motion.li layout="position" className="settings-row-item">
@@ -5726,6 +5725,11 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               </motion.div>
                           </AccordionBody>
                         </motion.section>
+                        {/* Status first: this explanation used to open the page,
+                            pushing every connector status below a six-line
+                            wall on phone. It closes the page verbatim as
+                            reference; each row already names its own state. */}
+                        <motion.p layout="position" className="settings-card-helper">Remote MCP servers only — no local connectors. Upsy, InstaBox and your pods by default, plus any remote MCP server by link, with a Bearer key, custom headers, or OAuth. Everything runs on your server, even when your machine is off. Starfall asks before anything risky.</motion.p>
                       </motion.div>
                     </motion.section>
                   )}
