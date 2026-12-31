@@ -11,7 +11,7 @@
 // sync code remains an extra end-to-end encrypted copy only the user's
 // devices can read. Nothing plain is logged; accounts are isolated by
 // Cloudflare account id (vault name is a hash of it, never the raw id).
-import { del, get, put } from "./_store.js";
+import { del, get, isStoreTimeout, put } from "./_store.js";
 import { SECRET_RE } from "./_secret.js";
 import { sha256Hex } from "./_auth.js";
 import {
@@ -124,7 +124,13 @@ export async function readAccount(sub: string): Promise<AccountData | null> {
       connectors: Array.isArray(parsed.connectors) ? parsed.connectors : [],
       toolIndex: sanitizeToolIndex(parsed.toolIndex, { updatedAt: 0, cards: [] }),
     };
-  } catch { return null; }
+  } catch (e) {
+    // STARFALL-7: busy is not "no account" — swallowing a timeout
+    // here made ensureAccount provision a default over the real
+    // account once the DO freed up. Absent/corrupt still null.
+    if (isStoreTimeout(e)) throw e;
+    return null;
+  }
 }
 
 /** Tiny sidecar so conditional sync never decrypts the whole vault. */
@@ -135,7 +141,13 @@ export async function accountMeta(sub: string): Promise<{updatedAt:number}|null>
     if (!result?.stream) return null;
     const meta = JSON.parse(await new Response(result.stream).text()) as {updatedAt?:unknown};
     return { updatedAt: Number(meta.updatedAt ?? 0) || 0 };
-  } catch { return null; }
+  } catch (e) {
+    // STARFALL-7: busy is not "no account" — swallowing a timeout
+    // here made ensureAccount provision a default over the real
+    // account once the DO freed up. Absent/corrupt still null.
+    if (isStoreTimeout(e)) throw e;
+    return null;
+  }
 }
 export async function writeAccountMeta(sub: string, updatedAt: number): Promise<void> {
   const vault = await accountVault(sub);

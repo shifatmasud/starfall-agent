@@ -3,7 +3,7 @@
 // Cron Triggers. No card-gated storage, no Netlify, no Vercel,
 // no GitHub login.
 import {
-  createDurableObjectVault, createSqliteVault, runWithVault,
+  createDurableObjectVault, createSqliteVault, isStoreTimeout, runWithVault,
   serveVaultRequest, type VaultBackend,
 } from "../api/_store.js";
 import { GET as accountGet, PUT as accountPut, POST as accountPost, DELETE as accountDelete } from "../api/account.js";
@@ -143,6 +143,14 @@ export default {
       if(res.status>=500&&res.status!==503&&res.status!==504)ctx.waitUntil(captureHttpError(env,{route,method:req.method,status:res.status}));
       return res;
     }catch(e){
+      // STARFALL-7: one busy owner DO queues every route; answer
+      // deliberate backpressure (503, client retries), not a 500.
+      // Still capture (deduped 1/min/route): the blocker that held
+      // the DO >10s is unproven, and the message now names op+shelf
+      // so the next event proves which operation queued.
+      if(isStoreTimeout(e)){ctx.waitUntil(captureException(env,e,{route,method:req.method,status:503}));return new Response(
+        JSON.stringify({error:"Starfall store is busy; retry shortly",code:"store-busy",detail:(e as Error).message}),
+        {status:503,headers:{"Content-Type":"application/json","Cache-Control":"no-store","Retry-After":"2"}});}
       ctx.waitUntil(captureException(env,e,{route,method:req.method,status:500}));
       return json({error:"Something went wrong. Try again."},500);
     }

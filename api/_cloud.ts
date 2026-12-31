@@ -11,7 +11,7 @@
 // cloud key vault are AES-GCM encrypted at rest with a key derived
 // from AUTH_SECRET; plain values exist only in function memory during
 // a run, never logged, never returned by any API.
-import { del, get, list, put } from "./_store.js";
+import { del, get, isStoreTimeout, list, put } from "./_store.js";
 import type { ChatgptGrant } from "./_chatgpt.js";
 import { readSession, serverSecret, sha256Hex } from "./_auth.js";
 
@@ -159,7 +159,12 @@ export async function readProfile(vault: string): Promise<CloudProfile | null> {
       await new Response(result.stream).text()) as CloudProfile;
     profileCache.set(vault, { at: Date.now(), profile: structuredClone(profile) });
     return profile;
-  } catch { return null; }
+  } catch (e) {
+    // STARFALL-7: busy is not "no profile" — a swallowed timeout
+    // let sync rebuild the profile without its Upsy grant.
+    if (isStoreTimeout(e)) throw e;
+    return null;
+  }
 }
 /** Next moment cron must look at this profile; null = never (paused/off). */
 /** When the Upsy grant next needs a health keepalive (null = none). */
@@ -240,7 +245,11 @@ export async function writeProfile(vault: string, profile: CloudProfile): Promis
     if (result?.stream) {
       current = JSON.parse(await new Response(result.stream).text()) as CloudProfile;
     }
-  } catch { current = null; }
+  } catch (e) {
+    // Never blind-overwrite when the no-wipe read timed out.
+    if (isStoreTimeout(e)) throw e;
+    current = null;
+  }
   mergeUpsyOnWrite(profile, current);
   profile.updatedAt = Date.now();
   profile.history = profile.history.slice(-100);
