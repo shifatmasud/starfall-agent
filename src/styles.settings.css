@@ -533,6 +533,14 @@
 [data-schedule-row] .settings-record-head .settings-row-label { grid-column: 1; grid-row: 1; min-width: 0; }
 [data-schedule-row] .settings-record-head .pill { grid-column: 1; grid-row: 2; justify-self: start; }
 [data-schedule-row] .settings-record-head > button { grid-column: 2; grid-row: 1 / span 2; }
+/* Paused/automatic status row (2026-12-31 visual audit): the head's
+   negative Space M bottom margin (sized for the one-row memory head)
+   pulled the cadence line 4px INTO the status row below a two-line
+   title — title->status 8px but status->cadence -4px, tighter than
+   cadence->hint 12px, so status and cadence read glued. With a
+   status row present the bottom pull-back is off: card gap Space S
+   alone separates status from cadence, matching title->status. */
+[data-schedule-row] .settings-record-head:has(.pill) { margin-bottom: 0; }
 
 /* Connector accordion body: list is negative-margin, so inline Space M
    brings input/actions back onto the row-label edge (optical alignment);

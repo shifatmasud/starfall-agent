@@ -1565,4 +1565,14 @@ check("MCP key name aligns with its Created line", () => {
     "name and Created stay chunked in the identity column");
 });
 
+// Paused schedule status must not swallow its cadence line (visual
+// audit 2026-12-31): the record head's negative Space M bottom
+// margin pulled cadence 4px into the paused/automatic status row
+// (title->status 8, status->cadence -4, cadence->hint 12), so the
+// status chunk read glued to the sentence under it.
+check("paused schedule status keeps its cadence gap", () => {
+  assert.match(settings, /\[data-schedule-row\] \.settings-record-head:has\(\.pill\) \{ margin-bottom: 0; \}/,
+    "status-row head must drop the negative bottom margin");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
