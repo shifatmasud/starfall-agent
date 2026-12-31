@@ -117,5 +117,12 @@ assert.match(rule(settings, ".settings-card-actions:has(> [data-mcp-key-create])
   /margin-top: calc\(var\(--space-related\) - var\(--shade-space-m\)\)/);
 assert.match(rule(settings, "[data-mcp-key-row]"),
   /margin-top: calc\(var\(--space-group\) - var\(--shade-space-m\)\)/);
+// Forget everything (2026-12-31): page stack gap + Space S padding
+// left it 40px below the last memory card, beyond the 32px section
+// step above "Saved memories" — an orphan, not part of the chunk it
+// deletes. Net section 24, and no extra top padding double-count.
+assert.match(rule(settings, ".settings-danger-row"),
+  /margin-top: calc\(var\(--space-section\) - var\(--space-page\)\)/);
+assert.doesNotMatch(rule(settings, ".settings-danger-row"), /padding-top/);
 
 console.log("proximity scale ok");

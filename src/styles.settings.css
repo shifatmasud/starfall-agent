@@ -517,8 +517,15 @@
   overflow-wrap: anywhere;
 }
 
+/* Forget everything (visual audit 2026-12-31): the detail-stack page
+   gap (32) plus this row's Space S top padding put the destructive
+   action 40px below the last saved-memory card — farther than the
+   32px step from "Add a memory" to the "Saved memories" heading, and
+   wider than the 24px between memory cards, so it floated as an
+   orphan section instead of chunking with the memories it deletes.
+   Net the section step: page gap + (section - page) = 24. */
 .settings-danger-row {
-  padding-top: var(--shade-space-s);
+  margin-top: calc(var(--space-section) - var(--space-page));
 }
 
 .settings-status-pill {
