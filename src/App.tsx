@@ -6578,10 +6578,13 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               <ShadeSelect className="shade-select" ariaLabel="ChatGPT model" value={ai.chatgptModel} disabled={!chatgpt?.connected} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
                                 options={[{ value: "", label: chatgpt?.connected ? `Plan default${chatgpt.modelName ? ` · ${chatgpt.modelName}` : ""}` : "Plan default" }, ...(chatgpt?.models ?? []).map((m) => ({ value: m.slug, label: m.name }))]}
                                 onChange={(e) => setAi({ ...ai, chatgptModel: e.target.value })} /></motion.div>
-                            <motion.div layout="position" className="ai-setting"><motion.span layout="position">Voice</motion.span>
-                              <ShadeSelect className="shade-select" ariaLabel="ChatGPT voice" value={voice} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
-                                options={LIVE_VOICES.map((v) => ({ value: v, label: `${v} · Gemini` }))}
-                                onChange={(e) => { setVoice(e.target.value); try { localStorage.setItem(STORAGE_KEYS.voice, e.target.value); } catch { /* private mode */ } }} /></motion.div>
+                            {/* No Voice control in this card (visual audit
+                                2026-12-31): it duplicated the Gemini Voice
+                                select above — same value, same setter — so
+                                the page showed two Voice pickers for one
+                                setting, grouped as if ChatGPT had its own.
+                                The helper above already says voice stays
+                                Gemini; that one picker is the place. */}
                             <motion.div layout="position" className="ai-setting ai-setting-segmented"><motion.span layout="position">Reasoning</motion.span>
                               <SegmentedTab ariaLabel="Reasoning" layoutId="chatgpt-reasoning" activeTab={ai.chatgptReasoning}
                                 tabs={[{ id: "low", title: "Fast" }, { id: "medium", title: "Balanced" }, { id: "high", title: "Deep" }]}

@@ -779,7 +779,7 @@ check("AI key controls name their card (Gemini vs ChatGPT)", () => {
   // 2026-12-30: Reply length x2, different settings), while the
   // model selects already said Gemini/ChatGPT model. Accessible
   // names now carry the card; visible labels stay Voice/Reply length.
-  for (const name of ["Gemini voice", "ChatGPT voice", "Gemini reply length", "ChatGPT reply length"]) {
+  for (const name of ["Gemini voice", "Gemini reply length", "ChatGPT reply length"]) {
     assert.ok(app.includes(`ariaLabel="${name}"`), `${name} named`);
   }
   assert.ok(!app.includes('ariaLabel="Voice"'), "bare Voice name must not return");
@@ -1143,6 +1143,19 @@ check("ChatGPT plan controls hidden until connected", () => {
   assert.match(app,
     /<MorphPresence open=\{Boolean\(chatgpt\?\.connected\)\} collapseGap=\{shadeTokens\.Space\.S\}>\s*<motion\.div layout="position" className="ai-settings">/s,
     "ChatGPT ai-settings must render only when connected");
+});
+
+// Duplicate Voice picker (visual audit 2026-12-31): with ChatGPT
+// connected, the AI key page showed two Voice selects for the one
+// Gemini voice setting — "Nika" in the Gemini controls and
+// "Nika · Gemini" inside the ChatGPT card, same value and setter.
+// One setting, one visible picker; the card helper says voice
+// stays Gemini.
+check("AI key page has one Voice picker, not a ChatGPT duplicate", () => {
+  assert.ok(!app.includes('ariaLabel="ChatGPT voice"'),
+    "ChatGPT card must not duplicate the Gemini Voice select");
+  assert.equal(app.split('ariaLabel="Gemini voice"').length - 1, 2,
+    "Gemini voice select exists once per key state (paste + saved)");
 });
 
 // Add-a-memory sentence scrolled out of sight (visual audit
