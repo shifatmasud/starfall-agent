@@ -1389,4 +1389,18 @@ check("schedule card paused pill covers Pause all", () => {
     "pill word must read paused under Pause all");
 });
 
+// Upsy page status agrees with the list (visual audit 2026-12-31):
+// credential saved but server unreachable read "Can't reach" in error
+// red on the Connectors list, yet the Upsy page pill fell back to
+// state.pill and read "Connected" — opposite status on the page whose
+// whole job is that status. The summary must win when unreachable.
+check("Upsy page pill shows Can't reach when server unreachable", () => {
+  assert.match(settingsView, /const unreachable = upsyServerStatus === "unreachable" \|\| upsyServerStatus === "needs-https"/,
+    "Upsy page must derive unreachable from the server status");
+  assert.match(settingsView, /busy \|\| upsyStatus === "error" \|\| unreachable \? upsySummary : state\.pill/,
+    "unreachable must show the summary, not the Connected fallback");
+  assert.match(settingsView, /unreachable \|\| upsyStatus === "error"\s*\n?\s*\? "is-error"/,
+    "Can't reach must wear the error tone, not is-connected");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

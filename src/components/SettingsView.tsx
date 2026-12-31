@@ -438,13 +438,26 @@ export function SettingsView({
             {(() => {
               const state = upsyState(upsyStatus === "connected");
               const busy = upsyStatus === "connecting" || upsyStatus === "disconnecting";
-              const pill = busy || upsyStatus === "error" ? upsySummary : state.pill;
+              // Saved credential but unreachable server (visual audit
+              // 2026-12-31): the Connectors list already reads "Can't
+              // reach" in error red, but this page's pill fell back to
+              // state.pill and read "Connected" — two pages, opposite
+              // status, and once the error toast faded nothing here
+              // showed the break. The summary wins whenever the server
+              // is unreachable, exactly like busy/error already did.
+              const unreachable = upsyServerStatus === "unreachable" || upsyServerStatus === "needs-https";
+              const pill = busy || upsyStatus === "error" || unreachable ? upsySummary : state.pill;
+              const pillClass = pill === "Connected"
+                ? "is-connected"
+                : unreachable || upsyStatus === "error"
+                  ? "is-error"
+                  : `is-${upsyStatus}`;
               return (
                 <>
                   <motion.div layout="position" className="settings-card-head">
                     <motion.h3 layout="position" className="settings-card-title">Your apps and memory</motion.h3>
                     <span
-                      className={`settings-status-pill ${state.pill === "Connected" ? "is-connected" : `is-${upsyStatus}`}`}
+                      className={`settings-status-pill ${pillClass}`}
                       role="status"
                       aria-live="polite"
                     >
