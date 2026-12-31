@@ -133,4 +133,13 @@ assert.match(rule(settings, "[data-mcp-key-row]"), /flex-wrap: nowrap;/);
 assert.match(rule(settings, '[data-mcp-key-row] > [data-mcp-key-action="revoke"]'),
   /flex: none;\s*align-self: center;/);
 
+// Schedule pause/resume alignment (visual audit 2026-12-31): the
+// button spanned title + status rows centred, drifting 28px below
+// a two-line paused title's first line vs centred on a one-line
+// active title. It holds the first title line at every length.
+assert.match(settings,
+  /\[data-schedule-row\] \.settings-record-head > button \{[^}]*align-self: start/s);
+assert.doesNotMatch(settings,
+  /\[data-schedule-row\] \.settings-record-head > button \{[^}]*align-self: center/s);
+
 console.log("proximity scale ok");

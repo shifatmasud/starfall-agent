@@ -634,7 +634,14 @@
 [data-schedule-row] .settings-record-head:not(:has(.pill)) { row-gap: 0; }
 [data-schedule-row] .settings-record-head > button {
   margin-block: calc(-1 * var(--shade-space-m));
-  align-self: center;
+  /* Pause/resume alignment (visual audit 2026-12-31): align-self
+     center spanned title + status rows, so a two-line paused title
+     pushed the button 28px below the title's first line while a
+     one-line active title kept it centred on that line — the same
+     action sat in a different place on every card, decided by title
+     length. Start alignment holds it on the first title line (the
+     top-right corner) at every title length and status. */
+  align-self: start;
 }
 
 /* Connector accordion body: list is negative-margin, so inline Space M
