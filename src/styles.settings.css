@@ -597,6 +597,21 @@
    status row present the bottom pull-back is off: card gap Space S
    alone separates status from cadence, matching title->status. */
 [data-schedule-row] .settings-record-head:has(.pill) { margin-bottom: 0; }
+/* Active schedule title chunk (2026-12-31 visual audit): with no
+   status pill, the head's negative Space M margins (sized for the
+   memory head) left the cadence 20px below the title — nearly the
+   24px section gap between cards, and unlike the paused card's 8px
+   title->status->cadence chunk — so title and cadence read as
+   separate pieces. The pull-back moves onto the 48px pause button
+   itself: head height follows the title at any line count, cadence
+   sits at the related gap, and the button keeps its full target
+   inside the card padding. */
+[data-schedule-row] .settings-record-head { margin-block: 0; }
+[data-schedule-row] .settings-record-head:not(:has(.pill)) { row-gap: 0; }
+[data-schedule-row] .settings-record-head > button {
+  margin-block: calc(-1 * var(--shade-space-m));
+  align-self: center;
+}
 
 /* Connector accordion body: list is negative-margin, so inline Space M
    brings input/actions back onto the row-label edge (optical alignment);

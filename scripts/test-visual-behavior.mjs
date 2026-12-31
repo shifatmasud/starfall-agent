@@ -1659,4 +1659,18 @@ check("Needs your yes Dismiss keeps its group gap from Allow", () => {
     "Dismiss must take the extra group margin, not related only");
 });
 
+// Active schedule title must chunk with its cadence (visual audit
+// 2026-12-31): with no status pill the cadence sat 20px below the
+// title, nearly the 24px gap between cards, while paused cards
+// chunk at 8px. The head pull-back lives on the pause button, so
+// head height follows the title and cadence takes the related gap.
+check("active schedule cadence keeps related gap from title", () => {
+  assert.match(settings, /\[data-schedule-row\] \.settings-record-head \{ margin-block: 0; \}/,
+    "schedule head must not pull cadence away from title");
+  assert.match(settings, /\[data-schedule-row\] \.settings-record-head:not\(:has\(\.pill\)\) \{ row-gap: 0; \}/,
+    "empty status row must not add a second gap above cadence");
+  assert.match(settings, /\[data-schedule-row\] \.settings-record-head > button \{\s*margin-block: calc\(-1 \* var\(--shade-space-m\)\);/,
+    "48px pause target pull-back must live on the button itself");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
