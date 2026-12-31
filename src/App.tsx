@@ -1,7 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "framer-motion";
 import { gentleSpring, appearTransition, departTransition } from "./motion";
-import { ArrowLeft } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowUp } from "@phosphor-icons/react/dist/csr/ArrowUp";
 import { Brain } from "@phosphor-icons/react/dist/csr/Brain";
 import { CaretDown } from "@phosphor-icons/react/dist/csr/CaretDown";
@@ -6899,10 +6898,20 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   ? "Starfall is already installed on this device."
                                   : "Open your browser menu and choose Install app or Add to Home Screen."}
                           </motion.p>
-                          <MorphSwap activeKey={!installed && installEvent ? "install" : !installed && !isIos() ? "back" : "none"} collapseGap={shadeTokens.Space.S}>
+                          {/* One back per page (visual audit
+                              2026-12-31): this card used to add its own
+                              "Back" under the instruction, but it went
+                              to main while the header arrow goes to the
+                              Settings list — two identical arrows, two
+                              destinations, and only on non-iOS browsers
+                              without an install prompt. The header back
+                              is the one way out, like every other
+                              settings page; the card keeps only the
+                              Install action when the browser offers it. */}
+                          <MorphSwap activeKey={!installed && installEvent ? "install" : "none"} collapseGap={shadeTokens.Space.S}>
                           {!installed && installEvent ? (
                             <motion.div layout="position" className="settings-card-actions">
-                              <Button 
+                              <Button
                                 type="button"
                                 variant="primary"
                                 size="M"
@@ -6913,18 +6922,6 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               >
                                 <DownloadSimple size={16} weight="regular" aria-hidden="true" />
                                 <span>Install</span>
-                              </Button>
-                            </motion.div>
-                          ) : !installed && !isIos() ? (
-                            <motion.div layout="position" className="settings-card-actions">
-                              <Button 
-                                type="button"
-                                variant="tertiary"
-                                size="M"
-                                onClick={() => navigate({ page: "main" })}
-                              >
-                                <ArrowLeft size={16} weight="regular" aria-hidden="true" />
-                                <span>Back</span>
                               </Button>
                             </motion.div>
                           ) : null}

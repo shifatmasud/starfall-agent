@@ -1504,4 +1504,17 @@ check("cloud setup pill reads Not set up, not a benefit", () => {
     "helper keeps the private/free benefit");
 });
 
+// Install page has one back (visual audit 2026-12-31): the card added
+// its own "Back" to main under the instruction while the header arrow
+// goes to the Settings list — two identical arrows, two destinations,
+// and only on non-iOS browsers without an install prompt. The header
+// back is the one way out; the card keeps only the Install action.
+check("install card has no second Back", () => {
+  const card = app.slice(app.indexOf('{section === "install"'));
+  assert.ok(!card.includes("<span>Back</span>"),
+    "install card must not render a second Back button");
+  assert.ok(card.includes("<span>Install</span>"),
+    "install card keeps the Install action");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
