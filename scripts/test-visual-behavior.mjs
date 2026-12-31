@@ -1649,4 +1649,14 @@ check("mcp key-once Done keeps its group gap from Copy config", () => {
     "Done must take the extra group margin, not related only");
 });
 
+// Needs-your-yes Dismiss must not chunk with Allow (visual audit
+// 2026-12-31): the two opposite choices sat 8px apart, the related
+// gap of an ordinary pair, so a thumb aiming at Dismiss's left edge
+// could run the risky step instead. The boundary takes the group
+// step.
+check("Needs your yes Dismiss keeps its group gap from Allow", () => {
+  assert.match(settings, /\.settings-card-actions > \[data-cloud-action="dismiss"\] \{\s*margin-left: calc\(var\(--space-group\) - var\(--space-related\)\);/,
+    "Dismiss must take the extra group margin, not related only");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

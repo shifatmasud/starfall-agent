@@ -417,6 +417,16 @@
   margin-left: calc(var(--space-group) - var(--space-related));
 }
 
+/* Needs your yes (visual audit 2026-12-31): Dismiss sat 8px from
+   Allow — the related gap of an ordinary action pair — so the safe
+   refusal chunked with the tap that runs the risky step, directly
+   in its slip path. The extra margin lifts the boundary between
+   the two opposite choices to the group step: group 16, not
+   related 8. */
+.settings-card-actions > [data-cloud-action="dismiss"] {
+  margin-left: calc(var(--space-group) - var(--space-related));
+}
+
 .settings-input-row {
   display: flex;
   align-items: stretch;
