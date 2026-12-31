@@ -615,6 +615,21 @@ export default function App() {
   const [oauthReadyIds, setOauthReadyIds] = useState<string[]>([]);
   const [notifPerm, setNotifPerm] = useState<NotificationPermission | "unsupported">(() => readNotifPermission());
   const [notifMsg, setNotifMsgState] = useState("");
+  // The Notifications switch is only tappable while the browser can
+  // still prompt (permission "default"); once granted/denied the
+  // browser owns the choice, so the switch reads disabled and its
+  // description names browser settings (visual audit 2026-12-31).
+  // Re-read on return so fixing it in browser settings updates the
+  // switch without a reload.
+  useEffect(() => {
+    const refresh = () => setNotifPerm(readNotifPermission());
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
 
   const keyRef = useRef<string | null>(null);
   const keyLoadRef = useRef<Promise<string | null> | null>(null);
@@ -6420,12 +6435,14 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 <SwitchRow
                                   label="Notifications"
                                   description={notifPerm === "denied"
-                                    ? "Blocked in browser settings."
+                                    ? "Blocked in browser settings. Allow notifications there to get alerts."
                                     : notifPerm === "unsupported"
                                       ? "Not supported in this browser."
-                                      : "Get alerts when a scheduled task runs."}
+                                      : notifPerm === "granted"
+                                        ? "On. Change it in browser settings."
+                                        : "Get alerts when a scheduled task runs."}
                                   checked={notifPerm === "granted"}
-                                  disabled={notifPerm === "unsupported"}
+                                  disabled={notifPerm !== "default"}
                                   onToggle={() => void requestNotifications()}
                                 />
                               </HoverPillRows>

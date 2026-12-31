@@ -1417,4 +1417,26 @@ check("saved Gemini key card offers no dead-end Get free key", () => {
   assert.ok(ready.includes("Remove"), "saved-key card keeps Remove");
 });
 
+// Notifications switch is honest about who owns it (visual audit
+// 2026-12-31): once permission is granted or denied the browser
+// owns the choice and tapping left the switch unchanged (only a
+// transient toast), yet the switch
+// looked exactly like the working Pause-all toggle above it. It
+// must read disabled outside the promptable "default" state, its
+// description must name browser settings, and returning to the
+// tab must re-read permission so a browser-settings fix shows.
+check("notifications switch disabled once browser owns permission", () => {
+  assert.match(app, /disabled=\{notifPerm !== "default"\}/,
+    "notifications switch must be disabled when not promptable");
+  assert.match(app, /Blocked in browser settings\. Allow notifications there to get alerts\./,
+    "denied description must say where to allow notifications");
+  assert.match(app, /"On\. Change it in browser settings\."/,
+    "granted description must say where to change it");
+  assert.match(app, /document\.addEventListener\("visibilitychange", refresh\)/,
+    "returning to the tab must re-read notification permission");
+  const row = styles.slice(styles.indexOf('.switch-row[aria-disabled="true"]'));
+  assert.ok(!/opacity/.test(row.slice(0, row.indexOf("}"))),
+    "disabled switch row must not fade its label/description");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
