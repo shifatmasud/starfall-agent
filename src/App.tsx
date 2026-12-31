@@ -6116,7 +6116,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   <motion.span layout="position" className="pill">Forget all memories?</motion.span>
                                   <Button 
                                     type="button"
-                                    variant="tertiary"
+                                    variant="primary"
                                     size="M"
                                     onClick={() => setConfirmForgetAll(false)}
                                   >
@@ -6818,10 +6818,14 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   second off-screen (2026-12-30 audit: destructive
                                   action at left 344/right 656 on 360px).
                                   Auto width = same confirm pattern as Forget all. */}
+                              {/* Safe choice is the one primary (visual audit
+                                  2026-12-31): plain tertiary Keep beside filled
+                                  destructive Yes made the irreversible tap the
+                                  most salient target. Same in Forget-all. */}
                               <motion.div layout="position" className="account-actions-pair">
                                 <Button
                                   type="button"
-                                  variant="tertiary"
+                                  variant="primary"
                                   size="M"
                                   onClick={() => setConfirmDeleteAccount(false)}
                                 >
