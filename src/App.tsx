@@ -6114,7 +6114,6 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                     <motion.section layout="position" className="settings-section" id="schedules" aria-labelledby="schedules-heading">
                       <h2 id="schedules-heading" className="sr-only">Schedules</h2>
                       <motion.div layout="position" className="settings-detail-stack">
-                        <motion.p layout="position" className="settings-card-helper">Runs in your cloud, even with the app closed and phone off. Quiet 9:30 PM–6:30 AM. Risky steps ask first.</motion.p>
                         <AnimatePresence initial={false} mode="popLayout">
                         {!memory ? (
                           <motion.p key="loading" {...morph} className="hint">Loading schedules…</motion.p>
@@ -6403,6 +6402,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 />
                               </HoverPillRows>
                             </motion.div>
+                            {/* Explanation closes the page, action first —
+                                same order as Connectors and MCP (visual
+                                audit 2026-12-31). */}
+                            <motion.p layout="position" className="settings-card-helper">Runs in your cloud, even with the app closed and phone off. Quiet 9:30 PM–6:30 AM. Risky steps ask first.</motion.p>
                           </motion.div>
                         )}
                         </AnimatePresence>
