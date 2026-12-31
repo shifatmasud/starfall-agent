@@ -5749,13 +5749,6 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                     <motion.section layout="position" className="settings-section" id="mcp" aria-labelledby="mcp-heading">
                       <h2 id="mcp-heading" className="sr-only">MCP</h2>
                       <motion.div layout="position" className="settings-detail-stack">
-                        <motion.p layout="position" className="settings-card-helper">
-                          Starfall is also a remote MCP server with full platform
-                          access: memory, chats, schedules, connectors, Starfall's
-                          agent and models, computer, and every API — more than
-                          this UI shows. Auth is OAuth or an API key, sent as
-                          Authorization: Bearer. Nothing else works.
-                        </motion.p>
                         <motion.div layout="position" className="settings-group">
                           <motion.h3 layout="position" className="settings-group-heading">Your MCP link</motion.h3>
                           <motion.div layout="position" className="settings-input-row">
@@ -5847,6 +5840,18 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             destructive calls need confirmation.
                           </motion.p>
                         </motion.div>
+                        {/* Link first: this explanation used to open the page,
+                            pushing the link and Copy below a six-line wall on
+                            phone. It closes the page verbatim as reference,
+                            same as Connectors; the steps above already say
+                            what to do. */}
+                        <motion.p layout="position" className="settings-card-helper">
+                          Starfall is also a remote MCP server with full platform
+                          access: memory, chats, schedules, connectors, Starfall's
+                          agent and models, computer, and every API — more than
+                          this UI shows. Auth is OAuth or an API key, sent as
+                          Authorization: Bearer. Nothing else works.
+                        </motion.p>
                       </motion.div>
                     </motion.section>
                   )}
