@@ -1455,4 +1455,18 @@ check("notifications switch disabled once browser owns permission", () => {
     "disabled switch row must not fade its label/description");
 });
 
+// Cloud setup card status pill names the state (visual audit
+// 2026-12-31): the owner card's status pill reads "Ready", but the
+// not-set-up card put "Private · Free" in the same status slot — a
+// benefit the helper line already states — so the cloud read as
+// already on while the primary button below said sign in. The pill
+// must name the state, in the same words the Computer card uses.
+check("cloud setup pill reads Not set up, not a benefit", () => {
+  const card = app.slice(app.indexOf("const cloudSetupCard"), app.indexOf("const primaryServers"));
+  assert.ok(card.includes("Not set up"), "setup card pill must name the state");
+  assert.ok(!card.includes("Private · Free"), "setup card pill must not repeat the helper benefit");
+  assert.ok(card.includes("free on your Cloudflare. Private, only you."),
+    "helper keeps the private/free benefit");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

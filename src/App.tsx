@@ -5326,7 +5326,7 @@ export default function App() {
                   <motion.div layout="position" className="settings-card-head">
                     <motion.h3 layout="position" className="settings-card-title">Your Starfall cloud</motion.h3>
                     <motion.span layout="position" className="settings-status-pill" role="status">
-                      Private · Free
+                      Not set up
                     </motion.span>
                   </motion.div>
                   <motion.p layout="position" className="settings-card-helper">
