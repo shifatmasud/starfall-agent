@@ -1575,4 +1575,21 @@ check("paused schedule status keeps its cadence gap", () => {
     "status-row head must drop the negative bottom margin");
 });
 
+// Settings list helper full width (visual audit 2026-12-31): the MCP
+// helper squeezed into the 187px lead column beside "No keys" and
+// wrapped to two lines, making its row 90px among 70px siblings with
+// empty space under the meta. Like connector rows, the helper owns a
+// full-width line indented to the label edge; label + meta keep the
+// title line, so every list row hugs the same one-helper-line height.
+check("settings list helper owns a full-width line", () => {
+  assert.match(settings, /\.settings-list-first \.settings-row-btn \{[^}]*flex-wrap: wrap/,
+    "list rows must wrap so the helper can take its own line");
+  assert.match(settings, /\.settings-list-helper \{[^}]*flex: 1 1 100%/,
+    "list helper must span the full row width");
+  assert.match(settings, /\.settings-list-helper \{[^}]*padding-left: calc\(var\(--shade-space-xl\) \+ var\(--shade-space-m\)\)/,
+    "list helper must indent to the label edge (icon column + gap)");
+  assert.equal(settingsView.split('className="settings-row-helper settings-list-helper"').length - 1, 7,
+    "all seven list rows carry the full-width helper");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

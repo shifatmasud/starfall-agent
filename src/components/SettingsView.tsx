@@ -284,13 +284,13 @@ export function SettingsView({
                     <motion.span className="settings-row-icon"><Plug size={20} weight="bold" aria-hidden="true" /></motion.span>
                     <motion.span layout="position" className="settings-row-text">
                       <motion.span className="settings-row-label">Connectors</motion.span>
-                      <span className="settings-row-helper">Upsy, pods and links.</span>
                     </motion.span>
                   </motion.span>
                   <motion.span layout="position" className="settings-row-trail">
                     <motion.span layout="position" className="settings-row-meta">{summaries.connectors}</motion.span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </motion.span>
+                  <span className="settings-row-helper settings-list-helper">Upsy, pods and links.</span>
                 </RowButton>
               </motion.li>
               <motion.li layout="position" className="settings-row-item">
@@ -304,13 +304,13 @@ export function SettingsView({
                     <motion.span className="settings-row-icon"><McpIcon size={20} aria-hidden="true" /></motion.span>
                     <motion.span layout="position" className="settings-row-text">
                       <motion.span className="settings-row-label">MCP</motion.span>
-                      <span className="settings-row-helper">Let other agents use Starfall.</span>
                     </motion.span>
                   </motion.span>
                   <motion.span layout="position" className="settings-row-trail">
                     <motion.span layout="position" className="settings-row-meta">{summaries.mcp}</motion.span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </motion.span>
+                  <span className="settings-row-helper settings-list-helper">Let other agents use Starfall.</span>
                 </RowButton>
               </motion.li>
             </HoverPillRows>
@@ -330,13 +330,13 @@ export function SettingsView({
                     <motion.span className="settings-row-icon"><Brain size={20} weight="bold" aria-hidden="true" /></motion.span>
                     <motion.span layout="position" className="settings-row-text">
                       <motion.span className="settings-row-label">Memory</motion.span>
-                      <span className="settings-row-helper">Facts Starfall remembers.</span>
                     </motion.span>
                   </motion.span>
                   <motion.span layout="position" className="settings-row-trail">
                     <motion.span layout="position" className="settings-row-meta">{summaries.memory}</motion.span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </motion.span>
+                  <span className="settings-row-helper settings-list-helper">Facts Starfall remembers.</span>
                 </RowButton>
               </motion.li>
               <motion.li layout="position" className="settings-row-item">
@@ -350,13 +350,13 @@ export function SettingsView({
                     <motion.span className="settings-row-icon"><Clock size={20} weight="bold" aria-hidden="true" /></motion.span>
                     <motion.span layout="position" className="settings-row-text">
                       <motion.span className="settings-row-label">Schedules</motion.span>
-                      <span className="settings-row-helper">Tasks Starfall runs later.</span>
                     </motion.span>
                   </motion.span>
                   <motion.span layout="position" className="settings-row-trail">
                     <motion.span layout="position" className="settings-row-meta">{summaries.schedules}</motion.span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </motion.span>
+                  <span className="settings-row-helper settings-list-helper">Tasks Starfall runs later.</span>
                 </RowButton>
               </motion.li>
             </HoverPillRows>
@@ -376,13 +376,13 @@ export function SettingsView({
                     <motion.span className="settings-row-icon"><Key size={20} weight="bold" aria-hidden="true" /></motion.span>
                     <motion.span layout="position" className="settings-row-text">
                       <motion.span className="settings-row-label">AI key</motion.span>
-                      <span className="settings-row-helper">Gemini voice key.</span>
                     </motion.span>
                   </motion.span>
                   <motion.span layout="position" className="settings-row-trail">
                     <motion.span layout="position" className="settings-row-meta">{summaries.key}</motion.span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </motion.span>
+                  <span className="settings-row-helper settings-list-helper">Gemini voice key.</span>
                 </RowButton>
               </motion.li>
               <motion.li layout="position" className="settings-row-item">
@@ -396,13 +396,13 @@ export function SettingsView({
                     <motion.span className="settings-row-icon"><UserCircle size={20} weight="bold" aria-hidden="true" /></motion.span>
                     <motion.span layout="position" className="settings-row-text">
                       <motion.span className="settings-row-label">Account</motion.span>
-                      <span className="settings-row-helper">Profile, theme, sound.</span>
                     </motion.span>
                   </motion.span>
                   <motion.span layout="position" className="settings-row-trail">
                     <motion.span layout="position" className="settings-row-meta">{summaries.account}</motion.span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </motion.span>
+                  <span className="settings-row-helper settings-list-helper">Profile, theme, sound.</span>
                 </RowButton>
               </motion.li>
               <AnimatePresence initial={false} mode="popLayout">
@@ -418,12 +418,12 @@ export function SettingsView({
                       <motion.span className="settings-row-icon"><DownloadSimple size={20} weight="bold" aria-hidden="true" /></motion.span>
                       <motion.span layout="position" className="settings-row-text">
                         <motion.span className="settings-row-label">Install app</motion.span>
-                        <span className="settings-row-helper">Add Starfall to your home screen.</span>
                       </motion.span>
                     </motion.span>
                     <motion.span layout="position" className="settings-row-trail">
                       <CaretRight size={16} weight="bold" aria-hidden="true" />
                     </motion.span>
+                    <span className="settings-row-helper settings-list-helper">Add Starfall to your home screen.</span>
                   </RowButton>
                 </motion.li>
               )}

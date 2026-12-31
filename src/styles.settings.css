@@ -242,6 +242,23 @@
   color: var(--shade-base-content-2);
 }
 
+/* Settings list rows (visual audit 2026-12-31): the helper sat in the
+   lead column beside the meta/chevron trail, so "Let other agents use
+   Starfall." squeezed into 187px and wrapped to two lines — the MCP
+   row stood 90px tall among 70px siblings, with empty space under
+   "No keys". Same fix as connector rows: label + trail keep the title
+   line, the helper wraps onto its own full-width line indented to the
+   label edge (icon column + gap), so every row hugs one helper line. */
+.settings-list-first .settings-row-btn {
+  flex-wrap: wrap;
+  row-gap: var(--shade-space-2xs);
+}
+.settings-list-helper {
+  flex: 1 1 100%;
+  min-width: 0;
+  padding-left: calc(var(--shade-space-xl) + var(--shade-space-m));
+}
+
 .settings-row-trail {
   display: inline-flex;
   align-self: flex-start;
