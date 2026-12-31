@@ -1326,4 +1326,19 @@ check("schedule More disclosure is flush with the card text edge", () => {
     "flush wrapper must cancel one Space.L inset and the Space.S bottom margin");
 });
 
+// Connectors tail rows share the icon column (visual audit 2026-12-31):
+// five connector labels start at x60 (24px icon + Space M gap) but
+// Computer and Custom connectors started at x24, breaking the one text
+// edge and reading as headings. Both now carry the row icon column.
+check("connectors Computer + Custom share the row icon column", () => {
+  assert.match(app, /<Desktop size=\{20\} weight="bold"/,
+    "Computer must carry the Desktop icon in the row icon column");
+  const custom = app.slice(app.indexOf("Custom connectors") - 400, app.indexOf("Custom connectors"));
+  assert.ok(custom.includes("<ConnectorAppIcon />"),
+    "Custom connectors must carry the Plug fallback icon like custom servers");
+  const settingsCss = read("src/styles.settings.css");
+  assert.match(settingsCss, /\.connector-tail-helper \{[^}]*padding-left: calc\(var\(--shade-space-xl\) \+ var\(--shade-space-m\)\)/,
+    "Computer helper must indent to the label edge");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

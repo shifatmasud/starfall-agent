@@ -8,6 +8,7 @@ import { CaretDown } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretRight } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { Check } from "@phosphor-icons/react/dist/csr/Check";
 import { Clock } from "@phosphor-icons/react/dist/csr/Clock";
+import { Desktop } from "@phosphor-icons/react/dist/csr/Desktop";
 import { DownloadSimple } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { File as FileIcon } from "@phosphor-icons/react/dist/csr/File";
 import { FileAudio } from "@phosphor-icons/react/dist/csr/FileAudio";
@@ -5659,12 +5660,19 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
 
                         <motion.section layout="position" className="settings-card" data-layout="true" aria-label="Starfall Computer">
                           <motion.div layout="position" className="settings-card-head">
-                            <motion.h3 layout="position" className="settings-card-title">Computer</motion.h3>
+                            <motion.span layout="position" className="settings-row-lead">
+                              <span className="settings-row-icon" aria-hidden="true">
+                                <Desktop size={20} weight="bold" aria-hidden="true" />
+                              </span>
+                              <motion.span layout="position" className="settings-row-text">
+                                <motion.h3 layout="position" className="settings-card-title">Computer</motion.h3>
+                              </motion.span>
+                            </motion.span>
                             <motion.span layout="position" className="settings-status-pill" role="status">
                               {github?.owner ? "Ready" : "Not set up"}
                             </motion.span>
                           </motion.div>
-                          <motion.p layout="position" className="settings-card-helper">
+                          <motion.p layout="position" className="settings-card-helper connector-tail-helper">
                             {github?.owner
                               ? `Your cloud computer and browser. ${computerStatus ? `${computerStatus.files} files, ${computerStatus.snapshots.length} snapshots.` : "Files stay between sessions."} Just ask.`
                               : connectStarted
@@ -5684,9 +5692,12 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             aria-controls="custom-connectors-body"
                             onClick={() => setMoreConnectorsOpen((prev) => !prev)}
                           >
-                            <motion.span layout="position" className="settings-row-text">
-                              <motion.span layout="position" className="settings-row-label">Custom connectors</motion.span>
-                              <span className="settings-row-helper">Add any remote MCP server by its https link — Bearer key, custom headers, or OAuth.</span>
+                            <motion.span layout="position" className="settings-row-lead">
+                              <ConnectorAppIcon />
+                              <motion.span layout="position" className="settings-row-text">
+                                <motion.span layout="position" className="settings-row-label">Custom connectors</motion.span>
+                                <span className="settings-row-helper">Add any remote MCP server by its https link — Bearer key, custom headers, or OAuth.</span>
+                              </motion.span>
                             </motion.span>
                             <CaretDown
                               size={16}

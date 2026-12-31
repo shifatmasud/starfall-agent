@@ -194,6 +194,14 @@
   font-size: var(--shade-body-m-size);
   line-height: var(--shade-body-m-lh);
 }
+/* Computer/Custom tail rows (visual audit 2026-12-31): they sat at the
+   page edge (x24) under five icon rows whose text starts at x60, so the
+   eye re-found the line start twice at the page bottom and both read as
+   headings, not rows. They now carry the same icon column; this helper
+   indent is the same icon-column calc as .connector-row-helper. */
+.connector-tail-helper {
+  padding-left: calc(var(--shade-space-xl) + var(--shade-space-m));
+}
 .connector-row-helper-text {
   min-width: 0;
 }
