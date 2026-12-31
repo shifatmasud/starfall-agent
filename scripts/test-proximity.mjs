@@ -96,6 +96,14 @@ assert.doesNotMatch(styles, /pillInsetY/);
 // must not leave a 20px void pushing "Custom headers" 32px from its
 // form, closer to the next connector (24px) than to its own group.
 assert.match(rule(settings, ".connector-actions:not(:has(button))"), /display: none/);
+// Add custom connector (2026-12-31): with a form expanded it sat
+// 44px below "Custom headers" and 20px above "For builders",
+// chunking with the builders note. Pull-up nets group 16 above,
+// XS margin nets section 24 below; expanded-form scope only.
+assert.match(rule(settings, "#custom-connectors-body:has(.connector-body) > [data-custom-connector-add]"),
+  /margin-top: calc\(var\(--space-related\) - var\(--shade-space-m\) - var\(--shade-space-l\)\)/);
+assert.match(rule(settings, "#custom-connectors-body:has(.connector-body) > [data-custom-connector-add]"),
+  /margin-bottom: var\(--shade-space-xs\)/);
 
 // Destructive Disconnect boundary (visual audit 2026-12-31):
 // connector Pause|Disconnect and ChatGPT Manage usage|Disconnect

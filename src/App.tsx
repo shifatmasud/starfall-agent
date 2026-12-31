@@ -5746,7 +5746,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   </AnimatePresence>
                                 </HoverPillRows>
                               </MorphPresence>
-                              <motion.div layout="position" className="settings-card-actions">
+                              <motion.div layout="position" className="settings-card-actions" data-custom-connector-add>
                                 <Button 
                                   type="button"
                                   variant="secondary"

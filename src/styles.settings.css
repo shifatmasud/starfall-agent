@@ -645,6 +645,19 @@
    so it chunked with the wrong row. With no button it leaves the
    stack entirely; the disclosure keeps the body's Space M gap. */
 .connector-actions:not(:has(button)) { display: none; }
+/* Add custom connector chunks with its form (visual audit
+   2026-12-31, proximity lens): with a connector form expanded, the
+   form body's bottom inset plus the list gap and actions margin
+   stacked to a 44px void under "Custom headers", while "For
+   builders" sat only 20px under Add — so Add read as part of the
+   builders note, not the form it extends. The pull-up nets the
+   group step above Add (16px) and the XS margin nets the section
+   step below it (24px). Scoped to an expanded form: with no form,
+   Add already hugs the trigger at 12px and must not move. */
+#custom-connectors-body:has(.connector-body) > [data-custom-connector-add] {
+  margin-top: calc(var(--space-related) - var(--shade-space-m) - var(--shade-space-l));
+  margin-bottom: var(--shade-space-xs);
+}
 
 /* Connect Vercel: three quiet steps, space + contrast only. */
 .cloud-steps {
