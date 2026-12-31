@@ -6073,7 +6073,18 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               <p className="hint" role="status">{syncMsg}</p>
                             </MorphPresence>
 
-                            <MorphPresence open={visibleRecords(memory.records).length > 0} collapseGap={shadeTokens.Space["2XL"]}>
+                            {/* While one memory is being edited its card
+                                already shows that memory's Forget pill, so
+                                the global Forget everything stays hidden
+                                until editing ends: two same-colour,
+                                same-verb destructive pills 56px apart
+                                forced a scope guess (one vs all, and
+                                with a single saved memory both delete
+                                the same record, only one with a
+                                confirm). One Forget on screen at a
+                                time; the global one returns on
+                                Save/Cancel (visual audit 2026-12-31). */}
+                            <MorphPresence open={visibleRecords(memory.records).length > 0 && !editMemId} collapseGap={shadeTokens.Space["2XL"]}>
                             <motion.div layout="position" className="settings-danger-row">
                               <MorphSwap activeKey={confirmForgetAll ? "confirm" : "action"}>
                               {!confirmForgetAll ? (

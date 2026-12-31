@@ -1078,8 +1078,21 @@ check("disclosure body bottom inset matches Space M", () => {
 check("forget everything hidden when memory empty", () => {
   const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
   assert.match(app,
-    /<MorphPresence open=\{visibleRecords\(memory\.records\)\.length > 0\}[^>]*>\s*<motion\.div layout="position" className="settings-danger-row">/s,
+    /<MorphPresence open=\{visibleRecords\(memory\.records\)\.length > 0 && !editMemId\}[^>]*>\s*<motion\.div layout="position" className="settings-danger-row">/s,
     "danger row must exist only when a visible record exists");
+});
+
+// Editing one memory showed two destructive Forget pills at once
+// (visual audit 2026-12-31): the card's own Forget (one memory, no
+// confirm) and Forget everything (all, with confirm) 56px apart,
+// same colour and verb — a scope guess on the riskiest tap on the
+// page, and with one saved memory both delete the same record.
+// The global pill hides while editing and returns on Save/Cancel.
+check("forget everything hidden while editing one memory", () => {
+  const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+  assert.match(app,
+    /open=\{visibleRecords\(memory\.records\)\.length > 0 && !editMemId\}/,
+    "global Forget everything must hide while a single memory is being edited");
 });
 
 // MCP primary pointed at the riskier path (visual audit 2026-12-30):
