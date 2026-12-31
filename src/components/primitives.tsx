@@ -254,16 +254,33 @@ export function PageSwap({ activeKey, fill, children }: {
 // Nested connector disclosure ("More options" / actions) — literal Shade-DS
 // Accordion (src/components/core/Accordion.tsx), replacing native <details>
 // whose instant open/close popped inside the accordion.
-export function MoreDisclosure({ label, ariaLabel, bodyClassName = "more-body", children }: {
+export function MoreDisclosure({ label, ariaLabel, bodyClassName = "more-body", flush = false, children }: {
   label: string;
   ariaLabel?: string;
   bodyClassName?: string;
+  /* Flush: nested inside a padded record card, the Accordion's own
+     Space.L header/body inset stacks on the card's Space.L padding, so
+     the disclosure text sits a second level in from the card text it
+     belongs to (schedule card: MORE at x56, title at x40). The wrapper
+     cancels exactly that one inset level (and the container's Space.S
+     bottom margin, which double-counts against card padding) so header
+     and actions align with the card's text edge. Accordion clone exact. */
+  flush?: boolean;
   children: ReactNode;
 }) {
-  return (
+  const disclosure = (
     <Accordion title={label} ariaLabel={ariaLabel}>
       <div className={bodyClassName}>{children}</div>
     </Accordion>
+  );
+  if (!flush) return disclosure;
+  return (
+    <motion.div
+      layout="position"
+      style={{ marginInline: -shadeTokens.Space.L, marginBottom: -shadeTokens.Space.S }}
+    >
+      {disclosure}
+    </motion.div>
   );
 }
 

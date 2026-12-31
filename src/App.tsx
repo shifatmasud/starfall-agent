@@ -6279,7 +6279,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                             : "No next run"}
                                         {schedule.lastRunAt ? ` · last ${new Date(schedule.lastRunAt).toLocaleString()}` : ""}
                                       </motion.p>
-                                      <MoreDisclosure label="More" ariaLabel={`More actions for schedule: ${schedule.title}`} bodyClassName="record-more-actions">
+                                      <MoreDisclosure label="More" ariaLabel={`More actions for schedule: ${schedule.title}`} bodyClassName="record-more-actions" flush>
                                         <Button 
                                           type="button"
                                           variant="tertiary"

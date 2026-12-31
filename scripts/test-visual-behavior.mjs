@@ -1313,4 +1313,17 @@ check("connectors status rows precede the explanation paragraph", () => {
     "connector rows must come before the explanation paragraph");
 });
 
+// Schedule More flush with card text (visual audit 2026-12-31): the
+// Accordion's Space.L header/body inset stacked on the record card's
+// Space.L padding, so MORE and its actions sat 16px inside the card's
+// text edge (x56 vs title x40) — a card-in-card second level. The
+// flush wrapper cancels exactly one inset level; Accordion stays exact.
+check("schedule More disclosure is flush with the card text edge", () => {
+  assert.match(app, /bodyClassName="record-more-actions" flush/,
+    "schedule More must use the flush disclosure");
+  const primitives = read("src/components/primitives.tsx");
+  assert.match(primitives, /marginInline: -shadeTokens\.Space\.L, marginBottom: -shadeTokens\.Space\.S/,
+    "flush wrapper must cancel one Space.L inset and the Space.S bottom margin");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
