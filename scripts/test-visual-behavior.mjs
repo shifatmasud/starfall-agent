@@ -1351,4 +1351,16 @@ check("connectors Computer + Custom share the row icon column", () => {
     "Computer helper must indent to the label edge");
 });
 
+// Pause-all shows on the card (visual audit 2026-12-31): with the
+// global Pause all toggle on, an enabled schedule card showed no
+// paused pill and still promised a Next run, so the card read fully
+// active while nothing would run. The pill must cover the global
+// pause exactly like an individual one.
+check("schedule card paused pill covers Pause all", () => {
+  assert.match(app, /schedule\.kind === "event" \|\| !schedule\.enabled \|\| memory\.settings\.schedulesPaused/,
+    "paused pill must show when Pause all is on");
+  assert.match(app, /schedule\.enabled && !memory\.settings\.schedulesPaused \? "" : "paused"/,
+    "pill word must read paused under Pause all");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

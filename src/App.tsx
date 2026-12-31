@@ -6285,8 +6285,15 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                             automatic, paused — so paused is the one
                                             distinct mark in the list (visual audit
                                             2026-12-31). */}
-                                        {(schedule.kind === "event" || !schedule.enabled) && (
-                                          <motion.span layout="position" className="pill">{schedule.kind === "event" ? "automatic" : ""}{schedule.kind === "event" && !schedule.enabled ? " · " : ""}{schedule.enabled ? "" : "paused"}</motion.span>
+                                        {/* Pause-all is a pause too (visual audit
+                                            2026-12-31): with the global toggle on,
+                                            the card still read fully active — no
+                                            pill, Next run shown — so the one place
+                                            schedules are read hid the one state
+                                            that stops them all. Same pill, same
+                                            word as an individual pause. */}
+                                        {(schedule.kind === "event" || !schedule.enabled || memory.settings.schedulesPaused) && (
+                                          <motion.span layout="position" className="pill">{schedule.kind === "event" ? "automatic" : ""}{schedule.kind === "event" && (!schedule.enabled || memory.settings.schedulesPaused) ? " · " : ""}{schedule.enabled && !memory.settings.schedulesPaused ? "" : "paused"}</motion.span>
                                         )}
                                         <Button
                                           type="button"
