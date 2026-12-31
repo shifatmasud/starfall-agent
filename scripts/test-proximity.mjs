@@ -124,5 +124,13 @@ assert.match(rule(settings, "[data-mcp-key-row]"),
 assert.match(rule(settings, ".settings-danger-row"),
   /margin-top: calc\(var\(--space-section\) - var\(--space-page\)\)/);
 assert.doesNotMatch(rule(settings, ".settings-danger-row"), /padding-top/);
+// MCP Revoke column (2026-12-31): phone input-row wrap dropped a
+// long-named key's Revoke below-left while a short-named key kept
+// it right of the identity — one list, destructive action in two
+// places. Key rows never wrap; Revoke stays right and centred,
+// the identity name wraps instead.
+assert.match(rule(settings, "[data-mcp-key-row]"), /flex-wrap: nowrap;/);
+assert.match(rule(settings, '[data-mcp-key-row] > [data-mcp-key-action="revoke"]'),
+  /flex: none;\s*align-self: center;/);
 
 console.log("proximity scale ok");

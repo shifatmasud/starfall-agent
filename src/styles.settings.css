@@ -744,5 +744,16 @@
 }
 [data-mcp-key-row] {
   margin-top: calc(var(--space-group) - var(--shade-space-m));
+  /* One Revoke column (visual audit 2026-12-31): the phone
+     input-row wrap dropped a long-named key's Revoke below-left
+     while a short-named key kept it beside the identity on the
+     right, so the same destructive action sat in two places in
+     one list. Key rows never wrap; the identity column shrinks
+     and its name wraps instead, Revoke stays right, centred. */
+  flex-wrap: nowrap;
+}
+[data-mcp-key-row] > [data-mcp-key-action="revoke"] {
+  flex: none;
+  align-self: center;
 }
 .mcp-guide-code { margin: var(--space-related) 0 0; padding: var(--shade-space-m); background: var(--shade-base-surface-2); border-radius: var(--shade-radius-l); font-family: var(--shade-font-data); font-size: var(--shade-body-s-size); line-height: var(--shade-body-m-lh); color: var(--shade-base-content-1); white-space: pre-wrap; overflow-wrap: anywhere; }
