@@ -1552,4 +1552,17 @@ check("confirm questions are label-size, pair together", () => {
     "both confirms keep Keep/Yes in one pair row");
 });
 
+// MCP key name shares its Created line's left edge (visual audit
+// 2026-12-31): the input-row .mono rule centers its item for the
+// connector Authorization label, and it also caught the key name
+// inside the identity column — name centered (x49/x54, ragged by
+// length) over Created at x24, beside an irreversible Revoke. The
+// identity chunk must read as one left-aligned column.
+check("MCP key name aligns with its Created line", () => {
+  assert.match(settings, /\.settings-input-row \.mcp-key-name \{[^}]*align-self: flex-start/,
+    "key name must undo the .mono centering inside the identity column");
+  assert.match(app, /className="mcp-key-identity"/,
+    "name and Created stay chunked in the identity column");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

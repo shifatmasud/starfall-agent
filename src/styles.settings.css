@@ -597,6 +597,10 @@
    column, so identical "API key" rows differ by age at a glance and
    the identity out-reads the Revoke pill beside it. Tokens only. */
 .mcp-key-identity { flex: 1 1 auto; min-width: 0; align-self: center; display: flex; flex-direction: column; gap: var(--shade-space-xs); }
-.settings-input-row .mcp-key-name { flex: none; color: var(--shade-base-content-1); font-size: var(--shade-body-m-size); line-height: var(--shade-body-m-lh); white-space: normal; overflow-wrap: anywhere; }
+/* align-self undoes the input-row .mono centering (meant for the
+   connector Authorization label): inside the identity column it
+   centered the key name over its left-aligned Created line, so the
+   identity chunk zigzagged beside Revoke (visual audit 2026-12-31). */
+.settings-input-row .mcp-key-name { flex: none; align-self: flex-start; color: var(--shade-base-content-1); font-size: var(--shade-body-m-size); line-height: var(--shade-body-m-lh); white-space: normal; overflow-wrap: anywhere; }
 .mcp-key-created { font-size: var(--shade-body-s-size); line-height: var(--shade-body-m-lh); color: var(--shade-base-content-2); }
 .mcp-guide-code { margin: var(--space-related) 0 0; padding: var(--shade-space-m); background: var(--shade-base-surface-2); border-radius: var(--shade-radius-l); font-family: var(--shade-font-data); font-size: var(--shade-body-s-size); line-height: var(--shade-body-m-lh); color: var(--shade-base-content-1); white-space: pre-wrap; overflow-wrap: anywhere; }
