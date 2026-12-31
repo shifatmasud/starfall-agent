@@ -1629,4 +1629,14 @@ check("memory edit Forget keeps its group gap from Save", () => {
     "memory Forget row must carry the group-gap class");
 });
 
+// Connector Authorization label chunks with its key field (visual
+// audit 2026-12-31): on phone the label wraps above the key input,
+// and link->label 16px vs label->key 12px left it floating between
+// the two fields. The wrapped row must use the related row gap so
+// label->key (8px) is half the group boundary above it.
+check("connector Authorization label keeps related gap to its key", () => {
+  assert.match(settings, /\.settings-input-row:has\(> \.mono\) \{ row-gap: var\(--shade-space-xs\); \}/,
+    "wrapped Authorization label must sit at related gap above its key field");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

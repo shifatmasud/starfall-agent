@@ -620,6 +620,12 @@
 @media (max-width: 480px) {
   .settings-input-row { flex-wrap: wrap; }
   .settings-input-row .mono { flex: 1 1 100%; }
+  /* Wrapped label belongs to the field under it (visual audit
+     2026-12-31): link->label measured 16px and label->key 12px, so
+     the Authorization label floated between the two fields instead
+     of chunking with its key. XS row gap puts label->key at
+     8px, half the 16px group boundary above it. */
+  .settings-input-row:has(> .mono) { row-gap: var(--shade-space-xs); }
 }
 /* Account Preferences: Sound + Theme only (bare minimum). */
 .settings-theme-row{display:flex;align-items:center;justify-content:space-between;gap:var(--shade-space-m);min-height:var(--shade-space-6xl);padding:var(--shade-space-m)}
