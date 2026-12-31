@@ -5543,6 +5543,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 type="button"
                                 variant="destructive"
                                 size="M"
+                                data-connector-action="disconnect"
                                 aria-label={`Disconnect ${server.name}`}
                                 onClick={() => {
                                   invalidateConnectionAttempt(server.id);
@@ -6683,6 +6684,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   Manage usage
                                 </Button>
                                 <Button type="button" variant="destructive" size="M"
+                                  data-chatgpt-action="disconnect"
                                   onClick={() => void fetch("/api/chatgpt", { method: "DELETE" })
                                     .then(() => { setChatgpt({ connected: false }); setKeyMsg("ChatGPT disconnected. Gemini is your lane again."); })}>
                                   Disconnect

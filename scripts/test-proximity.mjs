@@ -97,4 +97,8 @@ assert.doesNotMatch(styles, /pillInsetY/);
 // form, closer to the next connector (24px) than to its own group.
 assert.match(rule(settings, ".connector-actions:not(:has(button))"), /display: none/);
 
+// Destructive Disconnect boundary (visual audit 2026-12-31):
+// connector Pause|Disconnect and ChatGPT Manage usage|Disconnect
+// take the group step, like every other destructive boundary.
+assert.match(settings, /\.settings-card-actions > \[data-connector-action="disconnect"\],\n\.settings-card-actions > \[data-chatgpt-action="disconnect"\] \{[^}]*margin-left: calc\(var\(--space-group\) - var\(--space-related\)\);/s);
 console.log("proximity scale ok");

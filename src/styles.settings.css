@@ -427,6 +427,19 @@
   margin-left: calc(var(--space-group) - var(--space-related));
 }
 
+/* Connected Disconnect (visual audit 2026-12-31): Disconnect sat
+   8px from Pause on every connected connector, and from Manage
+   usage on the connected ChatGPT card — the related gap of an
+   ordinary pair, so the destructive tap chunked with the safe
+   one in its slip path. Every other destructive boundary in
+   settings already takes the group step (schedule Delete, memory
+   Forget, account Delete, Keep/Yes); these two were the last at
+   related. The extra margin lifts them to group 16. */
+.settings-card-actions > [data-connector-action="disconnect"],
+.settings-card-actions > [data-chatgpt-action="disconnect"] {
+  margin-left: calc(var(--space-group) - var(--space-related));
+}
+
 .settings-input-row {
   display: flex;
   align-items: stretch;
