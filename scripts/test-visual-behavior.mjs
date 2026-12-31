@@ -124,8 +124,8 @@ check("empty Save/Add cannot look enabled", () => {
 });
 check("edit memory Enter saves like Add a memory", () => {
   const edit = app.slice(app.indexOf('ariaLabel={`Edit memory:'),
-    app.indexOf('ariaLabel={`Edit memory:') + 700);
-  assert.match(edit, /e\.key === "Enter" && editMemText\.trim\(\)/);
+    app.indexOf('ariaLabel={`Edit memory:') + 1100);
+  assert.match(edit, /e\.key === "Enter" && !e\.shiftKey && editMemText\.trim\(\)/);
   assert.match(edit, /saveEditMemory\(r\.id\)/);
 });
 check("edit memory refusal stays open with reason, never fake-saves", () => {
@@ -1154,6 +1154,22 @@ check("add-memory field wraps instead of hiding its start", () => {
 // 57-char sentence measured scrollWidth 409 in a 288px client, so
 // its start (day + time) hid off the left edge while the user was
 // asked to confirm it. It must stay the wrapping ShadeTextArea.
+// Edit-memory sentence ellipsized (visual audit 2026-12-31): Add a
+// memory and Add a schedule already wrap, but editing a saved memory
+// still used a one-line input; a 58-char sentence measured
+// scrollWidth 397 in a 256px client at 360px (141px, 36% hidden,
+// text-overflow ellipsis), so the end of the text being corrected
+// could not be read before Save. It must stay the wrapping
+// ShadeTextArea at the same Body M type token as Add.
+check("edit-memory field wraps instead of ellipsizing its end", () => {
+  assert.match(app, /<ShadeTextArea[\s\S]{0,600}ariaLabel=\{`Edit memory:/,
+    "edit memory field must be the wrapping textarea");
+  assert.doesNotMatch(app, /<ShadeInput[^>]*ariaLabel=\{`Edit memory:/s,
+    "edit memory must not return to a one-line input");
+  assert.match(app, /ariaLabel=\{`Edit memory:[\s\S]{0,300}Type\.Readable\.Body\.M/,
+    "wrapping edit field keeps the Body M type token, no legibility downgrade");
+});
+
 check("schedule plain-words field wraps the whole sentence", () => {
   assert.match(app,
     /<ShadeTextArea\s+value=\{schedWords\}[\s\S]*?ariaLabel="New schedule in plain words"/,

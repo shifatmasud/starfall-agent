@@ -5946,17 +5946,24 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                       {editMemId === r.id ? (
                                         <motion.div layout="position">
                                         <motion.div layout="position" className="field-row">
-                                          <ShadeInput
-                                            variant="row"
-                                            type="text"
+                                          {/* Wrapping field, same as Add a memory
+                                              (visual audit 2026-12-31): the one-line
+                                              input ellipsized a normal memory
+                                              sentence, so the end of the text being
+                                              corrected could not be read before Save.
+                                              Same ShadeTextArea, type token and fill
+                                              as the Add field; text wraps. */}
+                                          <ShadeTextArea
                                             value={editMemText}
                                             ariaLabel={`Edit memory: ${r.text}`}
-                                            wrapperStyle={{ flex: 1, minWidth: 0 }}
+                                            rows={2}
+                                            style={{ ...shadeTokens.Type.Readable.Body.M, backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px`, minHeight: shadeTokens.Space["7XL"], flex: 1, minWidth: 0 }}
                                             onChange={(e) => { setEditMemText(e.target.value); setEditMemMsg(""); }}
                                             onKeyDown={(e) => {
                                               // Enter saves, same as Add a memory
                                               // and the AI key field above.
-                                              if (e.key === "Enter" && editMemText.trim()) {
+                                              if (e.key === "Enter" && !e.shiftKey && editMemText.trim()) {
+                                                e.preventDefault();
                                                 void saveEditMemory(r.id);
                                               }
                                             }}
