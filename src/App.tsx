@@ -6225,11 +6225,11 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     }
                                   }}
                                 />
-                                <Button 
+                                <Button
                                   type="button"
                                   variant={schedWords.trim() ? "primary" : "secondary"}
                                   size="M"
-                                  align="start"
+                                  data-schedule-add
                                   enableSuccess={Boolean(schedWords.trim())}
                                   successLabel="Added"
                                   aria-label="Add schedule" title="Add schedule"

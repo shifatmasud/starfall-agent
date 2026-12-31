@@ -445,6 +445,16 @@
   align-items: stretch;
   gap: var(--space-related);
 }
+/* Add-a-schedule + centres on its field (visual audit 2026-12-31,
+   proximity/Gestalt lens): the two-line field is 64px tall and the
+   48px + carried align="start" — left in the column stacks that
+   prop was made for, but top in this row — so its centre sat 8px
+   above the field centre, the only row control in Settings not
+   centred on its chunk (pause, edit, Revoke, toggle, status all
+   centre). Centre keeps the 48x48 target, field unchanged. */
+.settings-input-row > [data-schedule-add] {
+  align-self: center;
+}
 
 .settings-disclosure-body select {
   min-height: var(--shade-space-5xl);

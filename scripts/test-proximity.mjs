@@ -148,4 +148,9 @@ assert.doesNotMatch(settings,
 assert.match(rule(settings, ".connector-body .settings-card-helper"),
   /padding-left: calc\(var\(--shade-space-xl\) \+ var\(--shade-space-m\)\);/);
 
+// Add-a-schedule + alignment (2026-12-31): 48px button centred on
+// the 64px two-line field, never top-aligned 8px above centre.
+assert.match(rule(settings, ".settings-input-row > [data-schedule-add]"),
+  /align-self: center;/);
+
 console.log("proximity scale ok");
