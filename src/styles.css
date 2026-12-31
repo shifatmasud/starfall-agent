@@ -1569,7 +1569,7 @@ button[data-success] svg { flex: none; display: block; }
   cursor: pointer;
 }
 .switch-row[aria-disabled="true"] {
-  /* No row fade: the Toggle track already carries Opacity.Disabled,
+  /* No row fade: the Toggle track already carries its disabled step,
      and fading the whole row double-faded the track while washing
      out the label/description — the very words that explain why
      the switch cannot be tapped (visual audit 2026-12-31). */

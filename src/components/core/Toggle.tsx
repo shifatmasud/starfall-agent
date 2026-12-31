@@ -72,7 +72,15 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
     // 1.37:1 light / 1.62:1 dark, thumb Surface 1 same contrast.
     backgroundColor: theme.Color.Base.Surface[4],
     boxSizing: 'border-box',
-    opacity: disabled ? theme.opacity['Opacity.Disabled'] : undefined,
+    // Disabled steps to Opacity.High, not Opacity.Disabled (visual
+    // audit 2026-12-31): the off track is already the quietest surface
+    // (1.37:1 light / 1.62:1 dark on the page) and the thumb is page
+    // colour, so 0.4 composited the whole switch to 1.13:1 / 1.18:1 —
+    // the blocked Notifications switch read as missing beside the
+    // visible Pause switch. 0.8 keeps it quieter than enabled
+    // (1.28:1 / 1.44:1) while the state stays perceptible; the row
+    // words and not-allowed cursor carry why it cannot be tapped.
+    opacity: disabled ? theme.opacity['Opacity.High'] : undefined,
   };
 
   const thumbStyle: React.CSSProperties = {

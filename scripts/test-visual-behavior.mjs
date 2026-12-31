@@ -1360,6 +1360,20 @@ check("off-toggle track is Base Surface 4, visible both themes", () => {
   }
 });
 
+// Disabled toggle stays perceptible (visual audit 2026-12-31): the
+// off track is Surface 4 (1.37:1 light / 1.62:1 dark on the page)
+// and the thumb is page colour, so Opacity.Disabled (0.4) composited
+// the blocked Notifications switch to 1.13:1 / 1.18:1 — it read as
+// missing beside the visible Pause switch. Disabled uses
+// Opacity.High (0.8): quieter than enabled, state still visible.
+check("disabled toggle track uses Opacity.High, never ghosts", () => {
+  const toggle = read("src/components/core/Toggle.tsx");
+  assert.match(toggle, /opacity: disabled \? theme\.opacity\['Opacity\.High'\]/,
+    "disabled track must step to Opacity.High");
+  assert.ok(!/opacity: disabled \? theme\.opacity\['Opacity\.Disabled'\]/.test(toggle),
+    "disabled track must not composite to a ghost at Opacity.Disabled");
+});
+
 // Account actions last (visual audit 2026-12-31): Sign out + Delete
 // account data were two full-width pills (312x48 each at 360px, one
 // red) between the cloud status and Preferences, so changing Sound
