@@ -1663,9 +1663,16 @@ button[data-success] svg { flex: none; display: block; }
   gap: var(--space-group);
   margin: 0;
 }
+/* Keep/Yes confirm pair (visual audit 2026-12-31): the safe and
+   irreversible choices sat 8px apart — the related gap of an
+   ordinary pair, tighter than the 12px from question to pair — so
+   "Yes, delete" / "Yes, forget all" chunked with Keep, directly in
+   its slip path. The boundary between opposite choices takes the
+   group step, same as schedule Delete, memory Forget, MCP Done and
+   Needs-your-yes Dismiss: group 16, not related 8. */
 .account-actions-pair {
   display: flex;
-  gap: var(--shade-space-s);
+  gap: var(--space-group);
   width: 100%;
 }
 .account-confirm-row {

@@ -58,9 +58,10 @@ assert.doesNotMatch(rule(styles, ".rail-nav"), /gap:/);
 assert.doesNotMatch(rule(styles, ".rail-chat-list"), /gap:/);
 assert.doesNotMatch(styles, /\.rail-chat-group|\.rail-chats-label/);
 // Account actions: safe Sign out and destructive Delete take the
-// group step; only the confirm pair inside stays at S.
+// group step, and so does the Keep/Yes confirm pair inside —
+// opposite choices never take the related gap (2026-12-31).
 assert.match(rule(styles, ".account-actions"), /gap: var\(--space-group\)/);
-assert.match(rule(styles, ".account-actions-pair"), /gap: var\(--shade-space-s\)/);
+assert.match(rule(styles, ".account-actions-pair"), /gap: var\(--space-group\)/);
 // Sidebar +/search pair (Shifat 2026-12-29): 48px touch boxes around
 // 20px glyphs must not double-count invisible padding — negative
 // Space M gap puts glyphs Space L apart (proximity group), while

@@ -1682,4 +1682,15 @@ check("account Delete keeps its group gap from Sign out", () => {
     "account actions must take the group gap, not related");
 });
 
+// Irreversible confirm Keep/Yes must not chunk (visual audit
+// 2026-12-31): in both confirms (Delete cloud data, Forget all
+// memories) the destructive Yes sat 8px from the safe Keep — the
+// related gap of an ordinary pair, tighter than the 12px from
+// question to pair — so the irreversible tap sat in Keep's slip
+// path. The boundary between opposite choices takes the group step.
+check("confirm Keep/Yes keeps its group gap", () => {
+  assert.match(styles, /\.account-actions-pair \{\s*display: flex;\s*gap: var\(--space-group\);/,
+    "Keep/Yes pair must use the group gap, not related only");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
