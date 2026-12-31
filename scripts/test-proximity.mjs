@@ -33,6 +33,10 @@ assert.match(rule(settings, ".settings-card-actions"), /margin-top: var\(--space
 // Bottom M (2026-12-30): last control keeps Space M inset, never flush/clipped.
 assert.match(rule(settings, ".settings-disclosure-body"), /padding: var\(--shade-space-xs\) var\(--shade-space-m\) var\(--shade-space-m\);/);
 assert.match(rule(settings, ".settings-subblock"), /padding-top: var\(--shade-space-s\)/);
+// Subblock lines (connector setup steps, For builders title/helper)
+// separate at S, never XS: 4px between steps read as one paragraph
+// wall against the 20px line pitch inside a step (2026-12-31).
+assert.match(rule(settings, ".settings-subblock"), /gap: var\(--shade-space-s\);/);
 // Record cards: XL between cards, never tighter than card padding.
 assert.match(settings, /\.settings-record-item \+ \.settings-record-item \{ margin-top: var\(--space-section\); \}/);
 // Record head: the 48px edit hit box must not inflate the label row

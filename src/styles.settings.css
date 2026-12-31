@@ -441,7 +441,11 @@
 .settings-subblock {
   display: flex;
   flex-direction: column;
-  gap: var(--shade-space-xs);
+  /* Step lines separate at S (visual audit 2026-12-31): at XS the
+     4px between connector setup steps was barely more than the
+     20px line pitch inside a step, so three steps read as one
+     paragraph wall. S matches title->helper on Install/Add. */
+  gap: var(--shade-space-s);
   /* Parent gap S + S = L between subgroups (was M + M double count). */
   padding-top: var(--shade-space-s);
   border: none;
