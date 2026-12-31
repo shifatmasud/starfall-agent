@@ -1673,4 +1673,13 @@ check("active schedule cadence keeps related gap from title", () => {
     "48px pause target pull-back must live on the button itself");
 });
 
+// Account Delete must not chunk with Sign out (visual audit
+// 2026-12-31): the destructive full-width pill sat 8px below the
+// safe one, the related gap of an ordinary pair, in Sign out's
+// slip path. The boundary takes the group step.
+check("account Delete keeps its group gap from Sign out", () => {
+  assert.match(styles, /\.account-actions \{[^}]*gap: var\(--space-group\);/,
+    "account actions must take the group gap, not related");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

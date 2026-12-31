@@ -1657,8 +1657,10 @@ button[data-success] svg { flex: none; display: block; }
 .account-actions {
   display: flex;
   flex-direction: column;
-  /* Paired actions sit at S, inside the XL group separation. */
-  gap: var(--shade-space-s);
+  /* Sign out is safe, Delete below it is destructive: the boundary
+     takes the group step, never the related gap of an ordinary
+     pair (visual audit 2026-12-31). */
+  gap: var(--space-group);
   margin: 0;
 }
 .account-actions-pair {

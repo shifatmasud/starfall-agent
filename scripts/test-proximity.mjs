@@ -57,8 +57,9 @@ assert.doesNotMatch(styles, /\.rail-nav-label/);
 assert.doesNotMatch(rule(styles, ".rail-nav"), /gap:/);
 assert.doesNotMatch(rule(styles, ".rail-chat-list"), /gap:/);
 assert.doesNotMatch(styles, /\.rail-chat-group|\.rail-chats-label/);
-// Paired actions at S, inside the XL group separation.
-assert.match(rule(styles, ".account-actions"), /gap: var\(--shade-space-s\)/);
+// Account actions: safe Sign out and destructive Delete take the
+// group step; only the confirm pair inside stays at S.
+assert.match(rule(styles, ".account-actions"), /gap: var\(--space-group\)/);
 assert.match(rule(styles, ".account-actions-pair"), /gap: var\(--shade-space-s\)/);
 // Sidebar +/search pair (Shifat 2026-12-29): 48px touch boxes around
 // 20px glyphs must not double-count invisible padding — negative
