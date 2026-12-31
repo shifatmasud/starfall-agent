@@ -1608,4 +1608,13 @@ check("schedules closing helper chunks with Alerts", () => {
     "closing helper must sit inside the Alerts group, after its rows");
 });
 
+// Schedule More Delete must not chunk with the safe actions
+// (visual audit 2026-12-31): it sat 8px under Run now, the same
+// related gap as every safe step above it, in Run now's slip
+// path. The destructive boundary takes the group step.
+check("schedule More Delete keeps its group gap from Run now", () => {
+  assert.match(settings, /\.record-more-actions > \[data-schedule-action="delete"\] \{\s*margin-top: calc\(var\(--space-group\) - var\(--space-related\)\);/,
+    "Delete must take the extra group margin, not related only");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

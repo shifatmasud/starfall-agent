@@ -388,6 +388,17 @@
   gap: var(--space-related);
 }
 
+/* Schedule More (visual audit 2026-12-31): Delete sat 8px under
+   Run now — the same related gap as Snooze->Ask first,
+   Ask first->Always-on and Always-on->Run now — so the
+   destructive action chunked with the safe adjustments it must
+   stay apart from, directly in Run now's slip path. The extra
+   margin lifts its boundary to the group step: related 8 inside
+   the safe stack, group 16 to Delete. */
+.record-more-actions > [data-schedule-action="delete"] {
+  margin-top: calc(var(--space-group) - var(--space-related));
+}
+
 .settings-input-row {
   display: flex;
   align-items: stretch;
