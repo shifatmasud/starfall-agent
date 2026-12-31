@@ -6268,7 +6268,17 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     <motion.li {...morph} className="settings-row-item settings-record-item" key={schedule.id} data-schedule-row={schedule.id}>
                                       <motion.div layout="position" className="settings-record-head">
                                         <motion.strong layout="position" className="settings-row-label">{schedule.title}</motion.strong>
-                                        <motion.span layout="position" className="pill">{schedule.kind === "event" ? "automatic" : schedule.recurrence}{schedule.enabled ? "" : " · paused"}</motion.span>
+                                        {/* Cadence once: describeSchedule below already
+                                            opens with it ("Weekdays 9:00 AM — …"), so a
+                                            recurrence pill on every card repeated it and
+                                            buried "paused" inside the duplicate. The pill
+                                            now shows only what the sentence cannot say —
+                                            automatic, paused — so paused is the one
+                                            distinct mark in the list (visual audit
+                                            2026-12-31). */}
+                                        {(schedule.kind === "event" || !schedule.enabled) && (
+                                          <motion.span layout="position" className="pill">{schedule.kind === "event" ? "automatic" : ""}{schedule.kind === "event" && !schedule.enabled ? " · " : ""}{schedule.enabled ? "" : "paused"}</motion.span>
+                                        )}
                                         <Button
                                           type="button"
                                           variant="tertiary"
