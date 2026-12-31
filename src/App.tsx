@@ -5840,7 +5840,18 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           <AnimatePresence initial={false} mode="popLayout">
                           {mcpKeys.map(k=>(
                             <motion.div {...morph} className="settings-input-row" key={k.id} data-mcp-key-row={k.id}>
-                              <motion.span layout="position" className="mono mcp-guide-url">{k.name} · {k.prefix}…</motion.span>
+                              {/* Key identity leads its row (visual audit
+                                  2026-12-31): every key is named "API key",
+                                  so a 12px muted prefix was the only thing
+                                  telling rows apart beside a one-tap,
+                                  irreversible Revoke. Name/prefix read at
+                                  body size with the created moment under
+                                  it, so the key being revoked is the most
+                                  recognisable thing in the row. */}
+                              <motion.span layout="position" className="mcp-key-identity">
+                                <span className="mono mcp-key-name">{k.name} · {k.prefix}…</span>
+                                {k.createdAt ? <span className="mcp-key-created">Created {formatScheduleMoment(k.createdAt)}</span> : null}
+                              </motion.span>
                               <Button type="button" variant="destructive" size="M"
                                 data-mcp-key-action="revoke"
                                 aria-label={`Revoke API key: ${k.name} ${k.prefix}…`}

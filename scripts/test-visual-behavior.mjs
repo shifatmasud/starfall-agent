@@ -644,6 +644,17 @@ check("mcp key rows return focus on revoke", () => {
   assert.match(app, /\[data-mcp-key-create\]/,
     "empty list falls back to Create API key");
 });
+check("mcp key row identity leads, created moment shown", () => {
+  // Every key is named "API key", so identical rows differed only by
+  // a 12px muted prefix beside a one-tap irreversible Revoke (visual
+  // audit 2026-12-31). Identity reads at body size in Content 1 with
+  // the created moment chunked under it.
+  assert.match(app, /className="mcp-key-identity"/, "key identity column missing");
+  assert.match(app, /Created \{formatScheduleMoment\(k\.createdAt\)\}/,
+    "created moment not shown on key row");
+  assert.match(settings, /\.settings-input-row \.mcp-key-name \{[^}]*--shade-base-content-1[^}]*--shade-body-m-size/s,
+    "key name must read body size in Content 1");
+});
 check("mcp key-once panel can be copied and dismissed", () => {
   // Creating an MCP API key showed the shown-once config with no
   // copy control for it and no close/dismiss (measured headless
