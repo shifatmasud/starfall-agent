@@ -99,7 +99,7 @@ import {
 } from "./memory-optimizer";
 import {
   parseScheduleWords, makeSchedule, makeEventSchedule, computeNextRun,
-  describeSchedule, inQuietHours,
+  describeSchedule, formatScheduleMoment, inQuietHours,
 } from "./schedule";
 import {
   MCP_PRESETS, ALL_SCOPES, listMcpTools, callMcpTool, callMcpToolWithOutputs, disconnectMcp, preloadMcpSdk,
@@ -6239,7 +6239,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   {cloudQueue.map((item) => (
                                     <motion.li {...morph} className="settings-row-item settings-record-item" key={item.id} data-cloud-confirm={item.id}>
                                       <motion.p layout="position" className="settings-record-text">{item.actionText}</motion.p>
-                                      <motion.p layout="position" className="hint">Waited in your cloud since {new Date(item.at).toLocaleString()}. Risky steps never run silently.</motion.p>
+                                      <motion.p layout="position" className="hint">Waited in your cloud since {formatScheduleMoment(item.at)}. Risky steps never run silently.</motion.p>
                                       <motion.div layout="position" className="settings-card-actions">
                                         <Button
                                           type="button"
@@ -6279,7 +6279,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   {cloudHistory.map((h, i) => (
                                     <motion.li {...morph} className="settings-row-item settings-record-item" key={`${h.at}-${i}`}>
                                       <motion.p layout="position" className="settings-record-text">{h.note}</motion.p>
-                                      <motion.p layout="position" className="hint">{new Date(h.at).toLocaleString()} · {h.status.startsWith("ran:") ? "done" : h.status === "reminder-pushed" ? "reminded" : h.status === "held-quiet-hours" ? "held for quiet hours" : h.status.startsWith("failed") ? "could not finish" : h.status.startsWith("queued") ? "waiting for your yes" : "done"}</motion.p>
+                                      <motion.p layout="position" className="hint">{formatScheduleMoment(h.at)} · {h.status.startsWith("ran:") ? "done" : h.status === "reminder-pushed" ? "reminded" : h.status === "held-quiet-hours" ? "held for quiet hours" : h.status.startsWith("failed") ? "could not finish" : h.status.startsWith("queued") ? "waiting for your yes" : "done"}</motion.p>
                                     </motion.li>
                                   ))}
                                   </AnimatePresence>
@@ -6341,11 +6341,11 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                       <motion.p layout="position" className="settings-record-text">{describeSchedule(schedule)}</motion.p>
                                       <motion.p layout="position" className="hint">
                                         {schedule.kind === "time" && schedule.nextRunAt
-                                          ? `Next: ${new Date(schedule.nextRunAt).toLocaleString()} (${schedule.timezone})`
+                                          ? `Next: ${formatScheduleMoment(schedule.nextRunAt, schedule.timezone)} (${schedule.timezone})`
                                           : schedule.kind === "event"
                                             ? `Checks every ${schedule.pollMinutes} min`
                                             : "No next run"}
-                                        {schedule.lastRunAt ? ` · last ${new Date(schedule.lastRunAt).toLocaleString()}` : ""}
+                                        {schedule.lastRunAt ? ` · last ${formatScheduleMoment(schedule.lastRunAt, schedule.timezone)}` : ""}
                                       </motion.p>
                                       <MoreDisclosure label="More" ariaLabel={`More actions for schedule: ${schedule.title}`} bodyClassName="record-more-actions" flush>
                                         <Button 

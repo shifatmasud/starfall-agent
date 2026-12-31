@@ -26,6 +26,25 @@ export function computeNextRun(s: ScheduleRecord, from = new Date()): number | n
     s.timezone || deviceTimezone());
 }
 
+/** One humane moment for settings cards: weekday, month, day, clock —
+ * no seconds or year. Formatted in the schedule's own timezone when
+ * given, so the clock beside "(Asia/Dhaka)" is that timezone's clock,
+ * not the viewing device's (visual audit 2026-12-31). */
+export function formatScheduleMoment(ms: number, timeZone?: string): string {
+  try {
+    return new Date(ms).toLocaleString([], {
+      weekday: "short", month: "short", day: "numeric",
+      hour: "numeric", minute: "2-digit",
+      ...(timeZone ? { timeZone } : {}),
+    });
+  } catch {
+    return new Date(ms).toLocaleString([], {
+      weekday: "short", month: "short", day: "numeric",
+      hour: "numeric", minute: "2-digit",
+    });
+  }
+}
+
 export function describeSchedule(s: ScheduleRecord): string {
   if (s.kind === "event") {
     return `When ${s.eventCondition || "the event happens"} — ${s.actionText}`;
@@ -36,7 +55,7 @@ export function describeSchedule(s: ScheduleRecord): string {
   const clock = `${hour12}:${String(mm || 0).padStart(2, "0")} ${ampm}`;
   const when =
     s.recurrence === "once" && s.onceAt
-      ? new Date(s.onceAt).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+      ? formatScheduleMoment(s.onceAt, s.timezone)
       : s.recurrence === "daily" ? `Every day ${clock}`
       : s.recurrence === "weekdays" ? `Weekdays ${clock}`
       : s.recurrence === "weekly" ? `${s.days.map((d) => DAY_NAMES[d]).join(", ") || "Weekly"} ${clock}`
