@@ -5756,8 +5756,13 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             {/* Primary = first step of the OAuth path below (copy the
                                 link); creating a full-access key is the "Or" path and
                                 stays secondary, so the one loud button never pulls
-                                the eye to the riskier route first. */}
-                            <Button type="button" variant="primary" size="M" enableSuccess successLabel="Copied"
+                                the eye to the riskier route first. While a shown-once
+                                key is on screen the primary moves to Copy config
+                                below (visual audit 2026-12-31): the loud Copy link
+                                was the wrong copy target then, and the right one sat
+                                secondary below the fold. One primary, on the
+                                irreversible step. */}
+                            <Button type="button" variant={mcpKeyOnce ? "secondary" : "primary"} size="M" enableSuccess successLabel="Copied"
                               onClick={() => navigator.clipboard
                                 ? navigator.clipboard.writeText(`${window.location.origin}/mcp`)
                                   .then(() => { setCopiedMcp(true); return true; }, () => false)
@@ -5778,9 +5783,13 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           <motion.h3 layout="position" className="settings-group-heading">Or use an API key</motion.h3>
                           <motion.p layout="position" className="settings-card-helper">Create a key, copy it once, send it as Authorization: Bearer. Revoke anytime.</motion.p>
                           <MorphPresence open={Boolean(mcpKeyOnce)} collapseGap={shadeTokens.Space.M}>
-                            <pre className="mcp-guide-code">{mcpKeyConfig}</pre>
+                            {/* Copy first, code after (visual audit 2026-12-31):
+                                the 284px code block pushed Copy config to y804,
+                                below the 800px fold, so the one shown-once action
+                                was invisible until scrolling. Actions lead, the
+                                config stays below for manual checking. */}
                             <motion.div layout="position" className="settings-card-actions">
-                              <Button type="button" variant="secondary" size="M" enableSuccess successLabel="Copied"
+                              <Button type="button" variant="primary" size="M" enableSuccess successLabel="Copied"
                                 data-mcp-key-action="copy-config"
                                 onClick={() => navigator.clipboard
                                   ? navigator.clipboard.writeText(mcpKeyConfig)
@@ -5798,6 +5807,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 <span>Done</span>
                               </Button>
                             </motion.div>
+                            <pre className="mcp-guide-code">{mcpKeyConfig}</pre>
                           </MorphPresence>
                           <motion.div layout="position" className="settings-card-actions">
                             <Button type="button" variant="secondary" size="M" data-mcp-key-create="true"

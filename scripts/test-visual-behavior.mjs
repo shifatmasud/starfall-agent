@@ -1089,8 +1089,18 @@ check("forget everything hidden when memory empty", () => {
 // pulled the eye to minting a full-access key. Primary now rides the
 // first OAuth step; key creation stays secondary.
 check("MCP primary is Copy link, key creation secondary", () => {
-  assert.match(app, /variant="primary" size="M" enableSuccess successLabel="Copied"/,
-    "Copy link (first OAuth step) must be the primary");
+  // While a shown-once key is on screen the primary moves to Copy
+  // config and Copy link steps down (visual audit 2026-12-31):
+  // measured headless, Copy config sat secondary at y804, below the
+  // 800px fold under the 284px code block, while the loud primary
+  // was Copy link — the wrong copy target for a shown-once secret.
+  // Copy config now leads its panel as the one primary.
+  assert.match(app, /variant=\{mcpKeyOnce \? "secondary" : "primary"\} size="M" enableSuccess successLabel="Copied"/,
+    "Copy link is primary only until a shown-once key needs the primary");
+  assert.match(app, /variant="primary" size="M" enableSuccess successLabel="Copied"\s*\n\s*data-mcp-key-action="copy-config"/,
+    "Copy config (shown-once secret) must be the primary while shown");
+  assert.ok(app.indexOf('data-mcp-key-action="copy-config"') < app.indexOf('<pre className="mcp-guide-code">'),
+    "Copy config leads the panel, code block after it");
   assert.match(app, /variant="secondary" size="M" data-mcp-key-create="true"/,
     "Create API key (the Or path) must stay secondary");
 });

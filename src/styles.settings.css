@@ -593,4 +593,4 @@
 
 /* MCP server guide: copyable link + config, Surface 2 + Radius L tokens. */
 .mcp-guide-url { flex: 1 1 auto !important; min-width: 0; white-space: normal; overflow-wrap: anywhere; word-break: break-all; font-size: var(--shade-body-m-size); color: var(--shade-base-content-1); }
-.mcp-guide-code { margin: 0; padding: var(--shade-space-m); background: var(--shade-base-surface-2); border-radius: var(--shade-radius-l); font-family: var(--shade-font-data); font-size: var(--shade-body-s-size); line-height: var(--shade-body-m-lh); color: var(--shade-base-content-1); white-space: pre-wrap; overflow-wrap: anywhere; }
+.mcp-guide-code { margin: var(--space-related) 0 0; padding: var(--shade-space-m); background: var(--shade-base-surface-2); border-radius: var(--shade-radius-l); font-family: var(--shade-font-data); font-size: var(--shade-body-s-size); line-height: var(--shade-body-m-lh); color: var(--shade-base-content-1); white-space: pre-wrap; overflow-wrap: anywhere; }
