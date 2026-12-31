@@ -408,6 +408,15 @@
   margin-top: calc(var(--space-group) - var(--space-related));
 }
 
+/* MCP shown-once key (visual audit 2026-12-31): Done sat at the
+   related 8px gap beside Copy config, so the tap that hides the
+   key forever chunked with the one tap that saves it, directly in
+   Copy's slip path. The extra margin lifts its boundary to the
+   group step: related 8 inside an action pair, group 16 to Done. */
+.settings-card-actions > [data-mcp-key-action="dismiss-once"] {
+  margin-left: calc(var(--space-group) - var(--space-related));
+}
+
 .settings-input-row {
   display: flex;
   align-items: stretch;

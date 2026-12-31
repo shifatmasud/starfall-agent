@@ -1639,4 +1639,14 @@ check("connector Authorization label keeps related gap to its key", () => {
     "wrapped Authorization label must sit at related gap above its key field");
 });
 
+// MCP shown-once Done must not chunk with Copy config (visual
+// audit 2026-12-31): it sat at the related 8px gap beside the
+// one tap that saves the key, in Copy's slip path, and Done
+// hides the key forever. The dismiss boundary takes the group
+// step.
+check("mcp key-once Done keeps its group gap from Copy config", () => {
+  assert.match(settings, /\.settings-card-actions > \[data-mcp-key-action="dismiss-once"\] \{\s*margin-left: calc\(var\(--space-group\) - var\(--space-related\)\);/,
+    "Done must take the extra group margin, not related only");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
