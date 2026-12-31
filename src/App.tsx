@@ -6493,11 +6493,16 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   onToggle={() => void requestNotifications()}
                                 />
                               </HoverPillRows>
+                              {/* Explanation closes the Alerts group, action
+                                  first — same order as Connectors and MCP.
+                                  Inside the group it sits at the group's
+                                  24px text rhythm; as a page-stack sibling
+                                  it floated 44px below Notifications, past
+                                  the 32px page gap, reading as a new
+                                  section with no heading (visual audit
+                                  2026-12-31). */}
+                              <motion.p layout="position" className="settings-card-helper">Runs in your cloud, even with the app closed and phone off. Quiet 9:30 PM–6:30 AM. Risky steps ask first.</motion.p>
                             </motion.div>
-                            {/* Explanation closes the page, action first —
-                                same order as Connectors and MCP (visual
-                                audit 2026-12-31). */}
-                            <motion.p layout="position" className="settings-card-helper">Runs in your cloud, even with the app closed and phone off. Quiet 9:30 PM–6:30 AM. Risky steps ask first.</motion.p>
                           </motion.div>
                         )}
                         </AnimatePresence>

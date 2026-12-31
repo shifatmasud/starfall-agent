@@ -1592,4 +1592,20 @@ check("settings list helper owns a full-width line", () => {
     "all seven list rows carry the full-width helper");
 });
 
+// Schedules closing helper stays in the Alerts chunk (visual audit
+// 2026-12-31): as a page-stack sibling it sat 44px below the
+// Notifications description — past the 32px page gap and nearly
+// double the 24px heading/row rhythm — so the quiet-hours note
+// read as a new section with no heading. Inside the Alerts group
+// it keeps the same 24px text gap as every other line there.
+check("schedules closing helper chunks with Alerts", () => {
+  const alerts = app.indexOf('settings-group-heading">Alerts</motion.h3>');
+  const helper = app.indexOf('Runs in your cloud, even with the app closed');
+  const groupEnd = app.indexOf('</motion.div>', helper);
+  assert.ok(alerts > -1 && helper > alerts,
+    "closing helper must follow the Alerts heading");
+  assert.ok(groupEnd > helper && app.slice(alerts, helper).includes('</HoverPillRows>'),
+    "closing helper must sit inside the Alerts group, after its rows");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
