@@ -47,6 +47,7 @@ export interface SettingsViewProps {
   upsyServerStatus?: "not-tested" | "connecting" | "connected" | "unreachable" | "needs-https";
   summaries: {
     connectors: string;
+    mcp: string;
     memory: string;
     schedules: string;
     key: string;
@@ -307,7 +308,7 @@ export function SettingsView({
                     </motion.span>
                   </motion.span>
                   <motion.span layout="position" className="settings-row-trail">
-                    <motion.span layout="position" className="settings-row-meta">Guide</motion.span>
+                    <motion.span layout="position" className="settings-row-meta">{summaries.mcp}</motion.span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </motion.span>
                 </RowButton>

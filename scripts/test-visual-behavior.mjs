@@ -1517,4 +1517,20 @@ check("install card has no second Back", () => {
     "install card keeps the Install action");
 });
 
+// MCP row meta is live state (visual audit 2026-12-31): every settings
+// list row's right-side meta named live state (None, 3 saved, 1 active,
+// Not set) except MCP, hard-coded "Guide" — the one non-state in the
+// status column, on the page holding the link, OAuth and revocable
+// keys. It now shows the key count, empty until loaded, never a guess.
+check("MCP settings row meta shows key count, not Guide", () => {
+  assert.ok(!settingsView.includes('settings-row-meta">Guide'),
+    "MCP meta must not hard-code Guide");
+  assert.match(settingsView, /settings-row-meta">\{summaries\.mcp\}/,
+    "MCP meta must render the live summary");
+  assert.match(app, /mcp: mcpKeysLoaded/,
+    "MCP summary must wait for loaded keys, never guess No keys");
+  assert.match(app, /section==null\|\|route\.section==="mcp"/,
+    "keys must load on the settings list, not only inside MCP");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

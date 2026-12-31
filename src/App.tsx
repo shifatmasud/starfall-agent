@@ -786,11 +786,12 @@ export default function App() {
   const mcpKeyConfig = mcpKeyOnce
     ? JSON.stringify({mcpServers:{starfall:{url:`${window.location.origin}/mcp`,headers:{Authorization:`Bearer ${mcpKeyOnce}`}}}},null,2)
     : "";
-  const loadMcpKeys = () => { void fetch("/api/mcp-server?action=keys").then(r=>r.json()).then(j=>setMcpKeys(j.keys??[])).catch(()=>{}); };
+  const [mcpKeysLoaded, setMcpKeysLoaded] = useState(false);
+  const loadMcpKeys = () => { void fetch("/api/mcp-server?action=keys").then(r=>r.json()).then(j=>{setMcpKeys(j.keys??[]); setMcpKeysLoaded(true);}).catch(()=>{}); };
   const [chatgptPaste, setChatgptPaste] = useState("");
   const [chatgptStarted, setChatgptStarted] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(()=>{ if(route.page==="settings"&&route.section==="mcp") loadMcpKeys(); },[route.page,(route as {section?:string}).section]);
+  useEffect(()=>{ if(route.page==="settings"&&((route as {section?:string|null}).section==null||route.section==="mcp")) loadMcpKeys(); },[route.page,(route as {section?:string}).section]);
   useEffect(() => () => {
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
   }, []);
@@ -5277,6 +5278,16 @@ export default function App() {
             upsyServerStatus={servers.find((x) => x.id === "upsy-mcp")?.status}
             summaries={{
               connectors: connectedCount ? `${connectedCount} connected` : "None",
+              // MCP meta is live state like every sibling row (visual
+              // audit 2026-12-31): it hard-coded "Guide", the only
+              // non-state in the status column, on the page that holds
+              // the link, OAuth and revocable keys. Key count parallels
+              // Memory's "n saved"; empty until loaded, never a guess.
+              mcp: mcpKeysLoaded
+                ? mcpKeys.length
+                  ? `${mcpKeys.length} key${mcpKeys.length === 1 ? "" : "s"}`
+                  : "No keys"
+                : "",
               memory: memory?.settings.enabled ? `${savedMemoryCount} saved` : "Off",
               schedules: !memory
                 ? "0 active"
