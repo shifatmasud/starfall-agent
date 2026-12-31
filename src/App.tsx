@@ -6636,87 +6636,6 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               </motion.section>
                             ) : cloudSetupCard}
                             </MorphSwap>
-                            <motion.div layout="position" className="account-actions">
-                              <MorphPresence open={Boolean(github.entryUrl)}>
-                              {github.entryUrl ? (
-                                <Button type="button" variant="secondary" size="M"
-                                 
-                                  fullWidth
-                                  onClick={() => window.location.assign(`${github.entryUrl}/api/auth/cloudflare?next=provision`)}>
-                                  <span>Update Starfall</span>
-                                </Button>
-                              ) : null}
-                              </MorphPresence>
-                                <Button
-                                  type="button"
-                                  variant="secondary"
-                                  size="M"
-                                  label="Sign out"
-                                  icon={<SignOut weight="regular" aria-hidden="true" />}
-                                 
-                                 
-                                  fullWidth
-                                  onClick={() => void fetch("/api/auth/logout", { method: "POST" }).then(() => { setCachedGreeting(null); try { localStorage.removeItem(STORAGE_KEYS.greetingName); } catch { /* private mode */ } setGithub({ configured: true, user: null }); window.location.hash=""; window.location.reload(); })}
-                                >
-                                </Button>
-                              <MorphSwap activeKey={confirmDeleteAccount ? "confirm" : "action"}>
-                              {!confirmDeleteAccount ? (
-                                <Button 
-                                  type="button"
-                                  variant="destructive"
-                                  size="M"
-                                  label="Delete account data"
-                                  icon={<Trash weight="regular" aria-hidden="true" />}
-                                 
-                                 
-                                  fullWidth
-                                  onClick={() => setConfirmDeleteAccount(true)}
-                                >
-                                </Button>
-                              ) : (
-                                <motion.div layout="position" className="account-confirm-row">
-                                  <motion.span layout="position" className="pill">Delete cloud data?</motion.span>
-                                  {/* No fullWidth in a row pair: Button fullWidth is
-                                      width:100% + flex:none, so two of them push the
-                                      second off-screen (2026-12-30 audit: destructive
-                                      action at left 344/right 656 on 360px).
-                                      Auto width = same confirm pattern as Forget all. */}
-                                  <motion.div layout="position" className="account-actions-pair">
-                                    <Button
-                                      type="button"
-                                      variant="tertiary"
-                                      size="M"
-                                      onClick={() => setConfirmDeleteAccount(false)}
-                                    >
-                                      Keep
-                                    </Button>
-                                  <Button
-                                      type="button"
-                                      variant="destructive"
-                                      size="M"
-                                      onClick={() => {
-                                        void deleteAccountData()
-                                          .then(async () => {
-                                            clearLocalThread();
-                                            setConfirmDeleteAccount(false);
-                                            const cur = memoryRef.current;
-                                            if (cur) applyMemory(await saveMemorySettings({
-                                              ...cur.settings, cloudEnabled: false, cloudMemoryExplicitOff: true,
-                                              cloud24: false, scheduling24ExplicitOff: true,
-                                            }));
-                                            setSyncMsg("Cloud data deleted. Local memory stays.");
-                                            log("Account cloud data deleted by you.", "account");
-                                          })
-                                          .catch((err) => setSyncMsg(err instanceof Error ? err.message : "Delete failed."));
-                                      }}
-                                    >
-                                      Yes, delete
-                                    </Button>
-                                  </motion.div>
-                                </motion.div>
-                              )}
-                              </MorphSwap>
-                            </motion.div>
                           </>
                         ) : github?.configured ? (
                           <>
@@ -6759,6 +6678,94 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             </motion.div>
                           </HoverPillRows>
                         </motion.div>
+                        {/* Account actions last (visual audit 2026-12-31):
+                            everyday Preferences first, Sign out and the
+                            destructive Delete after them — never two
+                            full-width pills, one red, between the cloud
+                            status and Sound/Theme. */}
+                        {github?.user ? (
+                        <motion.div layout="position" className="account-actions">
+                          <MorphPresence open={Boolean(github.entryUrl)}>
+                          {github.entryUrl ? (
+                            <Button type="button" variant="secondary" size="M"
+                             
+                              fullWidth
+                              onClick={() => window.location.assign(`${github.entryUrl}/api/auth/cloudflare?next=provision`)}>
+                              <span>Update Starfall</span>
+                            </Button>
+                          ) : null}
+                          </MorphPresence>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="M"
+                              label="Sign out"
+                              icon={<SignOut weight="regular" aria-hidden="true" />}
+                             
+                             
+                              fullWidth
+                              onClick={() => void fetch("/api/auth/logout", { method: "POST" }).then(() => { setCachedGreeting(null); try { localStorage.removeItem(STORAGE_KEYS.greetingName); } catch { /* private mode */ } setGithub({ configured: true, user: null }); window.location.hash=""; window.location.reload(); })}
+                            >
+                            </Button>
+                          <MorphSwap activeKey={confirmDeleteAccount ? "confirm" : "action"}>
+                          {!confirmDeleteAccount ? (
+                            <Button 
+                              type="button"
+                              variant="destructive"
+                              size="M"
+                              label="Delete account data"
+                              icon={<Trash weight="regular" aria-hidden="true" />}
+                             
+                             
+                              fullWidth
+                              onClick={() => setConfirmDeleteAccount(true)}
+                            >
+                            </Button>
+                          ) : (
+                            <motion.div layout="position" className="account-confirm-row">
+                              <motion.span layout="position" className="pill">Delete cloud data?</motion.span>
+                              {/* No fullWidth in a row pair: Button fullWidth is
+                                  width:100% + flex:none, so two of them push the
+                                  second off-screen (2026-12-30 audit: destructive
+                                  action at left 344/right 656 on 360px).
+                                  Auto width = same confirm pattern as Forget all. */}
+                              <motion.div layout="position" className="account-actions-pair">
+                                <Button
+                                  type="button"
+                                  variant="tertiary"
+                                  size="M"
+                                  onClick={() => setConfirmDeleteAccount(false)}
+                                >
+                                  Keep
+                                </Button>
+                              <Button
+                                  type="button"
+                                  variant="destructive"
+                                  size="M"
+                                  onClick={() => {
+                                    void deleteAccountData()
+                                      .then(async () => {
+                                        clearLocalThread();
+                                        setConfirmDeleteAccount(false);
+                                        const cur = memoryRef.current;
+                                        if (cur) applyMemory(await saveMemorySettings({
+                                          ...cur.settings, cloudEnabled: false, cloudMemoryExplicitOff: true,
+                                          cloud24: false, scheduling24ExplicitOff: true,
+                                        }));
+                                        setSyncMsg("Cloud data deleted. Local memory stays.");
+                                        log("Account cloud data deleted by you.", "account");
+                                      })
+                                      .catch((err) => setSyncMsg(err instanceof Error ? err.message : "Delete failed."));
+                                  }}
+                                >
+                                  Yes, delete
+                                </Button>
+                              </motion.div>
+                            </motion.div>
+                          )}
+                          </MorphSwap>
+                        </motion.div>
+                        ) : null}
                       </motion.div>
                     </motion.section>
                   )}

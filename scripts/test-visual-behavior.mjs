@@ -1287,4 +1287,18 @@ check("off-toggle track is Base Surface 4, visible both themes", () => {
   }
 });
 
+// Account actions last (visual audit 2026-12-31): Sign out + Delete
+// account data were two full-width pills (312x48 each at 360px, one
+// red) between the cloud status and Preferences, so changing Sound
+// or Theme meant scanning past the destructive action first.
+// Everyday Preferences now come first; account actions close the page.
+check("account Preferences come before Sign out and Delete", () => {
+  const account = app.slice(app.indexOf('{section === "account"'), app.indexOf('{section === "install"'));
+  const prefs = account.indexOf('settings-group-heading">Preferences');
+  const signOut = account.indexOf('label="Sign out"');
+  const del = account.indexOf('label="Delete account data"');
+  assert.ok(prefs > -1 && signOut > prefs, "Sign out must sit below Preferences");
+  assert.ok(del > signOut, "Delete account data must stay after Sign out, last");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
