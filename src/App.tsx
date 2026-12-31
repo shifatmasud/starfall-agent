@@ -6515,7 +6515,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 <SegmentedTab ariaLabel="Creativity" layoutId="gemini-creativity" activeTab={ai.geminiCreativity}
                                   tabs={[{ id: "calm", title: "Calm" }, { id: "balanced", title: "Balanced" }, { id: "creative", title: "Creative" }]}
                                   onTabClick={(id) => setAi({ ...ai, geminiCreativity: id as AiSettings["geminiCreativity"] })} /></motion.div>
-                              <motion.div layout="position" className="ai-setting ai-setting-segmented"><motion.span layout="position">Reply length</motion.span>
+                              <motion.div layout="position" className="ai-setting ai-setting-segmented"><motion.span layout="position">Gemini reply length</motion.span>
                                 <SegmentedTab ariaLabel="Gemini reply length" layoutId="gemini-length" activeTab={ai.geminiLength}
                                   tabs={[{ id: "short", title: "Short" }, { id: "normal", title: "Normal" }, { id: "long", title: "Long" }]}
                                   onTabClick={(id) => setAi({ ...ai, geminiLength: id as AiSettings["geminiLength"] })} /></motion.div>
@@ -6581,7 +6581,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 <SegmentedTab ariaLabel="Creativity" layoutId="gemini-creativity-alt" activeTab={ai.geminiCreativity}
                                   tabs={[{ id: "calm", title: "Calm" }, { id: "balanced", title: "Balanced" }, { id: "creative", title: "Creative" }]}
                                   onTabClick={(id) => setAi({ ...ai, geminiCreativity: id as AiSettings["geminiCreativity"] })} /></motion.div>
-                              <motion.div layout="position" className="ai-setting ai-setting-segmented"><motion.span layout="position">Reply length</motion.span>
+                              <motion.div layout="position" className="ai-setting ai-setting-segmented"><motion.span layout="position">Gemini reply length</motion.span>
                                 <SegmentedTab ariaLabel="Gemini reply length" layoutId="gemini-length-alt" activeTab={ai.geminiLength}
                                   tabs={[{ id: "short", title: "Short" }, { id: "normal", title: "Normal" }, { id: "long", title: "Long" }]}
                                   onTabClick={(id) => setAi({ ...ai, geminiLength: id as AiSettings["geminiLength"] })} /></motion.div>
@@ -6625,7 +6625,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               <SegmentedTab ariaLabel="Reasoning" layoutId="chatgpt-reasoning" activeTab={ai.chatgptReasoning}
                                 tabs={[{ id: "low", title: "Fast" }, { id: "medium", title: "Balanced" }, { id: "high", title: "Deep" }]}
                                 onTabClick={(id) => setAi({ ...ai, chatgptReasoning: id as AiSettings["chatgptReasoning"] })} /></motion.div>
-                            <motion.div layout="position" className="ai-setting ai-setting-segmented"><motion.span layout="position">Reply length</motion.span>
+                            <motion.div layout="position" className="ai-setting ai-setting-segmented"><motion.span layout="position">ChatGPT reply length</motion.span>
                               <SegmentedTab ariaLabel="ChatGPT reply length" layoutId="chatgpt-length" activeTab={ai.chatgptLength}
                                 tabs={[{ id: "short", title: "Short" }, { id: "normal", title: "Normal" }, { id: "long", title: "Long" }]}
                                 onTabClick={(id) => setAi({ ...ai, chatgptLength: id as AiSettings["chatgptLength"] })} /></motion.div>

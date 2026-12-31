@@ -15,5 +15,5 @@ assert.deepEqual(chatgptParams(s), { reasoning:{effort:"medium"}, text:{verbosit
 const prefs = sanitizeCloudPrefs({ ai:s, updatedAt:5 });
 assert.deepEqual(prefs.ai, s);
 const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
-for (const label of ["Gemini model","Voice","Thinking","Creativity","Reply length","ChatGPT model","Reasoning"]) assert.ok(app.includes(label), label);
+for (const label of ["Gemini model","Voice","Thinking","Creativity","Gemini reply length","ChatGPT model","Reasoning","ChatGPT reply length"]) assert.ok(app.includes(label), label);
 console.log("ai settings ok");

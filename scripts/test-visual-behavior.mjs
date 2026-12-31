@@ -778,12 +778,22 @@ check("AI key controls name their card (Gemini vs ChatGPT)", () => {
   // "Voice" select and a "Reply length" group (measured headless
   // 2026-12-30: Reply length x2, different settings), while the
   // model selects already said Gemini/ChatGPT model. Accessible
-  // names now carry the card; visible labels stay Voice/Reply length.
+  // names carry the card, and visible Reply length labels do too
+  // (visual audit 2026-12-31: two identical visible labels, y612
+  // and y1032, for two different settings).
   for (const name of ["Gemini voice", "Gemini reply length", "ChatGPT reply length"]) {
     assert.ok(app.includes(`ariaLabel="${name}"`), `${name} named`);
   }
   assert.ok(!app.includes('ariaLabel="Voice"'), "bare Voice name must not return");
   assert.ok(!app.includes('ariaLabel="Reply length"'), "bare Reply length name must not return");
+});
+check("AI key visible Reply length labels name their provider", () => {
+  assert.equal((app.match(/>Gemini reply length<\/motion\.span>/g) || []).length, 2,
+    "both Gemini states label their reply length");
+  assert.equal((app.match(/>ChatGPT reply length<\/motion\.span>/g) || []).length, 1,
+    "ChatGPT card labels its reply length");
+  assert.ok(!app.includes('>Reply length</motion.span>'),
+    "bare visible Reply length label must not return");
 });
 check("connector action buttons name their server", () => {
   // Every connector card shared the identical action names Connect /
