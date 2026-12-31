@@ -5445,14 +5445,21 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           />
                         </motion.div>
                         <motion.div layout="position" className="settings-input-row">
-                          <span className="mono" aria-hidden="true">Authorization: Bearer</span>
+                          {/* "Only if needed" lives on the always-visible
+                              label, not in the placeholder (visual audit
+                              2026-12-31): at 360px the placeholder measured
+                              292px in a 288px field, so the browser clipped
+                              it to "...needs ..." and hid the one fact that
+                              says the key is optional. The short placeholder
+                              now fits whole on phone and desktop. */}
+                          <span className="mono" aria-hidden="true">Authorization: Bearer — only if needed</span>
                           <ShadeInput
                             variant="row"
                             type="password"
                             value={server.token}
                             placeholder={server.serverSide && !server.token
                               ? "Saved on server — paste to replace"
-                              : "Paste your key only (if this server needs one)"}
+                              : "Paste your key only"}
                             ariaLabel={`${server.name} Authorization Bearer key`}
                             autoComplete="off"
                             wrapperStyle={{ flex: 1, minWidth: 0 }}
