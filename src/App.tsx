@@ -6140,8 +6140,17 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   Forget everything
                                 </Button>
                               ) : (
-                                <motion.div layout="position" className="row">
-                                  <motion.span layout="position" className="pill">Forget all memories?</motion.span>
+                                <motion.div layout="position" className="account-confirm-row">
+                                  {/* Confirm question reads as a question
+                                      (visual audit 2026-12-31): it wore the
+                                      12px status pill ("paused" size) while
+                                      Keep/Yes stood 48px tall, and the
+                                      inline row wrapped Yes alone under
+                                      Keep. Same pattern as Delete cloud
+                                      data: label-size question, pair
+                                      together below. */}
+                                  <motion.span layout="position" className="settings-row-label">Forget all memories?</motion.span>
+                                  <motion.div layout="position" className="account-actions-pair">
                                   <Button 
                                     type="button"
                                     variant="primary"
@@ -6162,6 +6171,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   >
                                     Yes, forget all
                                   </Button>
+                                  </motion.div>
                                 </motion.div>
                               )}
                               </MorphSwap>
@@ -6840,7 +6850,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             </Button>
                           ) : (
                             <motion.div layout="position" className="account-confirm-row">
-                              <motion.span layout="position" className="pill">Delete cloud data?</motion.span>
+                              <motion.span layout="position" className="settings-row-label">Delete cloud data?</motion.span>
                               {/* No fullWidth in a row pair: Button fullWidth is
                                   width:100% + flex:none, so two of them push the
                                   second off-screen (2026-12-30 audit: destructive

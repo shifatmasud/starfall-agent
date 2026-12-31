@@ -1533,4 +1533,23 @@ check("MCP settings row meta shows key count, not Guide", () => {
     "keys must load on the settings list, not only inside MCP");
 });
 
+// Irreversible confirm question reads as a question (visual audit
+// 2026-12-31): "Forget all memories?" and "Delete cloud data?" wore
+// the 12px status pill while Keep/Yes stood 48px tall, and the
+// memory row wrapped Yes alone under Keep. Both questions use the
+// row-label type, and both keep the safe/destructive pair together
+// below the question.
+check("confirm questions are label-size, pair together", () => {
+  assert.ok(app.includes('className="settings-row-label">Forget all memories?</motion.span>'),
+    "forget-all question must use row-label type, not the status pill");
+  assert.ok(app.includes('className="settings-row-label">Delete cloud data?</motion.span>'),
+    "delete-data question must use row-label type, not the status pill");
+  assert.ok(!app.includes('className="pill">Forget all memories?'),
+    "forget-all question must not wear the pill class");
+  assert.ok(!app.includes('className="pill">Delete cloud data?'),
+    "delete-data question must not wear the pill class");
+  assert.equal(app.split('className="account-actions-pair"').length - 1, 2,
+    "both confirms keep Keep/Yes in one pair row");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
