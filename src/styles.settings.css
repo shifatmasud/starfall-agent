@@ -508,6 +508,24 @@
 .settings-record-actions > button { flex: none; }
 .settings-record-head .pill { padding: 0; background: transparent; }
 
+/* Schedule head chunk (2026-12-31 visual audit): space-between scattered
+   title / cadence-status / pause across the card — on desktop the status
+   floated mid-card far from its title, and on phone a long title pushed
+   status + pause/resume a whole row down, so the same control sat in a
+   different place on every card. Title + status now read as one left
+   chunk (status under title at Space S) and pause/resume holds the
+   top-right corner at every title length and width. */
+[data-schedule-row] .settings-record-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-group);
+  row-gap: var(--space-related);
+  align-items: start;
+}
+[data-schedule-row] .settings-record-head .settings-row-label { grid-column: 1; grid-row: 1; min-width: 0; }
+[data-schedule-row] .settings-record-head .pill { grid-column: 1; grid-row: 2; justify-self: start; }
+[data-schedule-row] .settings-record-head > button { grid-column: 2; grid-row: 1 / span 2; }
+
 /* Connector accordion body: list is negative-margin, so inline Space M
    brings input/actions back onto the row-label edge (optical alignment);
    generous bottom space separates it from the next row. */

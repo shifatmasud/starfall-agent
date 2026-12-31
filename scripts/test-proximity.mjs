@@ -40,6 +40,14 @@ assert.match(settings, /\.settings-record-item \+ \.settings-record-item \{ marg
 // cards). Negative Space M keeps the target, label hugs its text.
 assert.match(rule(settings, ".settings-record-head:has(> button)"),
   /margin-block: calc\(-1 \* var\(--shade-space-m\)\)/);
+// Schedule head chunk (2026-12-31): title + cadence/status one left
+// chunk, pause/resume fixed top-right — never space-between scatter
+// (status floated 188px from its title on desktop; long titles pushed
+// pause 56px down on phone).
+assert.match(rule(settings, "[data-schedule-row] .settings-record-head"), /display: grid/);
+assert.match(rule(settings, "[data-schedule-row] .settings-record-head"), /grid-template-columns: minmax\(0, 1fr\) auto/);
+assert.match(rule(settings, "[data-schedule-row] .settings-record-head .pill"), /grid-row: 2/);
+assert.match(rule(settings, "[data-schedule-row] .settings-record-head > button"), /grid-column: 2/);
 // AI selector rows separate at L, label->control stays XS.
 assert.match(settings, /\.ai-settings \{[^}]*gap: var\(--shade-space-l\)/);
 // Sidebar nav one clean list (Shifat 2026-12-29): no group labels,
