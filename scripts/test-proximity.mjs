@@ -92,4 +92,9 @@ assert.match(rule(styles, ".rail-controls"), /gap: 0;/);
 assert.doesNotMatch(styles, /\.rail-item::after/);
 assert.match(styles, /\.rail-active-bg \{[^}]*top: 0; bottom: 0;/s);
 assert.doesNotMatch(styles, /pillInsetY/);
+// Empty connector actions (2026-12-31): no Connect/OAuth button yet
+// must not leave a 20px void pushing "Custom headers" 32px from its
+// form, closer to the next connector (24px) than to its own group.
+assert.match(rule(settings, ".connector-actions:not(:has(button))"), /display: none/);
+
 console.log("proximity scale ok");

@@ -624,6 +624,14 @@
   padding: var(--shade-space-xs) var(--shade-space-m) var(--shade-space-l);
 }
 .connector-actions > button { flex: 1 1 0; }
+/* Empty connector actions take no space (visual audit 2026-12-31,
+   proximity lens): before a link is typed there is no Connect or
+   OAuth button, but the empty row still consumed the body gap plus
+   its margin — a 20px invisible void that left "Custom headers"
+   32px below its own form and only 24px above the next connector,
+   so it chunked with the wrong row. With no button it leaves the
+   stack entirely; the disclosure keeps the body's Space M gap. */
+.connector-actions:not(:has(button)) { display: none; }
 
 /* Connect Vercel: three quiet steps, space + contrast only. */
 .cloud-steps {
