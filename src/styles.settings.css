@@ -202,6 +202,23 @@
 .connector-tail-helper {
   padding-left: calc(var(--shade-space-xl) + var(--shade-space-m));
 }
+/* Connectors tail chunk (visual audit 2027-01-01, proximity lens):
+   Computer, Custom connectors and the closing note look like the
+   connector rows above (icon + label + helper), but the detail
+   stack's 32px page gap stacked on the row/trigger Space M inset,
+   so their text sat 46/44/44px below the chunk above while
+   row-to-row text is 25px — three orphans past the page step,
+   not one list with a page break. Pull each up by the inset it
+   double-counts (Computer also the 2XS its taller status pill
+   adds above the title) so every tail boundary nets the 32px
+   page text gap: related 8 < group 16 < section 24 < page 32. */
+.connector-tail-computer {
+  margin-top: calc(-1 * (var(--shade-space-m) + var(--shade-space-2xs)));
+}
+.connector-tail-custom,
+.settings-card-helper.connector-tail-note {
+  margin-top: calc(-1 * var(--shade-space-m));
+}
 .connector-row-helper-text {
   min-width: 0;
 }

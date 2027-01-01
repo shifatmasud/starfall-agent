@@ -257,4 +257,11 @@ const settingsView = readFileSync("src/components/SettingsView.tsx", "utf8");
 assert.match(settingsView,
   /settings-card-actions">\s*<Button[\s\S]{0,400}?onClick=\{handleConnectUpsy\}/);
 
+// Connectors tail (2027-01-01): Computer/Custom/note text sat
+// 46/44/44px below the chunk above (page gap + row inset double-
+// counted) vs 25px row-to-row. Pull-ups net the 32px page text gap.
+assert.match(rule(settings, ".connector-tail-computer"),
+  /margin-top: calc\(-1 \* \(var\(--shade-space-m\) \+ var\(--shade-space-2xs\)\)\);/);
+assert.match(settings,
+  /\.connector-tail-custom,\n\.settings-card-helper\.connector-tail-note \{[^}]*margin-top: calc\(-1 \* var\(--shade-space-m\)\);/s);
 console.log("proximity scale ok");

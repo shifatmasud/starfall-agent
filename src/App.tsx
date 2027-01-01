@@ -5703,7 +5703,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           </HoverPillRows>
                         </motion.div>
 
-                        <motion.section layout="position" className="settings-card" data-layout="true" aria-label="Starfall Computer">
+                        <motion.section layout="position" className="settings-card connector-tail-computer" data-layout="true" aria-label="Starfall Computer">
                           <motion.div layout="position" className="settings-card-head">
                             <motion.span layout="position" className="settings-row-lead">
                               <span className="settings-row-icon" aria-hidden="true">
@@ -5729,7 +5729,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           </MorphPresence>
                         </motion.section>
 
-                        <motion.section layout="position" data-hover-row data-hover-card className="settings-card settings-disclosure settings-expandable-card" data-layout="true">
+                        <motion.section layout="position" data-hover-row data-hover-card className="settings-card settings-disclosure settings-expandable-card connector-tail-custom" data-layout="true">
                           <RowButton
                             type="button"
                             className="settings-disclosure-trigger"
@@ -5785,7 +5785,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             pushing every connector status below a six-line
                             wall on phone. It closes the page verbatim as
                             reference; each row already names its own state. */}
-                        <motion.p layout="position" className="settings-card-helper">Remote MCP servers only — no local connectors. Upsy, InstaBox and your pods by default, plus any remote MCP server by link, with a Bearer key, custom headers, or OAuth. Everything runs on your server, even when your machine is off. Starfall asks before anything risky.</motion.p>
+                        <motion.p layout="position" className="settings-card-helper connector-tail-note">Remote MCP servers only — no local connectors. Upsy, InstaBox and your pods by default, plus any remote MCP server by link, with a Bearer key, custom headers, or OAuth. Everything runs on your server, even when your machine is off. Starfall asks before anything risky.</motion.p>
                       </motion.div>
                     </motion.section>
                   )}
