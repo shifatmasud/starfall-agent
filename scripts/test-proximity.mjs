@@ -291,4 +291,13 @@ assert.doesNotMatch(rule(settings, ".settings-card > .hint"), /margin: var/);
 assert.match(rule(settings, ".connector-body .connector-actions"),
   /margin-top: calc\(var\(--space-group\) - var\(--shade-space-m\)\);/);
 
+// Schedule run confirm (2027-01-01): Cancel sat at the related 8px
+// gap from Allow in the Run-now confirm bar, while Needs-your-yes
+// Allow/Dismiss and every Keep/Yes pair take group 16. The hook
+// plus group-minus-related margin lifts only this boundary.
+assert.match(readFileSync("src/App.tsx", "utf8"),
+  /data-schedule-action="cancel-run"/);
+assert.match(rule(settings, '.confirm-bar [data-schedule-action="cancel-run"]'),
+  /margin-left: calc\(var\(--space-group\) - var\(--space-related\)\);/);
+
 console.log("proximity scale ok");

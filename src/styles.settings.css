@@ -467,6 +467,17 @@
   margin-top: calc(var(--space-related) - var(--shade-space-xs));
 }
 
+/* Schedule run confirm (visual audit 2027-01-01, proximity lens):
+   Cancel sat 8px from Allow in the Run-now confirm bar — the
+   related gap of an ordinary pair — so the safe refusal chunked
+   with the tap that runs the risky step, directly in its slip
+   path, while the same Allow boundary in Needs your yes and
+   every Keep/Yes pair already takes the group step. The extra
+   margin lifts this opposite-choice boundary to group 16. */
+.confirm-bar [data-schedule-action="cancel-run"] {
+  margin-left: calc(var(--space-group) - var(--space-related));
+}
+
 /* Connected Disconnect (visual audit 2026-12-31): Disconnect sat
    8px from Pause on every connected connector, and from Manage
    usage on the connected ChatGPT card — the related gap of an

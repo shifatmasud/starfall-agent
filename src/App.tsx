@@ -6274,6 +6274,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     type="button"
                                     variant="tertiary"
                                     size="M"
+                                    data-schedule-action="cancel-run"
                                     onClick={() => setPendingSchedRun(null)}
                                   >
                                     Cancel
