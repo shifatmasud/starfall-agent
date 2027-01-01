@@ -6475,6 +6475,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 />
                                 <SwitchRow
                                   label="Notifications"
+                                  descriptionTone={notifPerm === "denied" || notifPerm === "unsupported" ? "warning" : undefined}
                                   description={notifPerm === "denied"
                                     ? "Blocked in browser settings. Allow notifications there to get alerts."
                                     : notifPerm === "unsupported"

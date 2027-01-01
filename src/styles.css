@@ -1607,6 +1607,19 @@ button[data-success] svg { flex: none; display: block; }
   line-height: var(--shade-body-m-lh);
   color: var(--shade-base-content-2);
 }
+/* Blocked notifications read warning (visual audit 2027-01-01,
+   contrast lens): "Blocked in browser settings. Allow
+   notifications there to get alerts." wore the same Base
+   Content 2 at the same 14/400 as the calm Pause-all
+   description above it and the closing helper below it
+   (7.46:1 light / 8.06:1 dark on the page, ratio 1.00 vs
+   helper), so the one state that needs action outside
+   Starfall scanned as an explanation. Warning Content 1
+   (6.09:1 light / 8.69:1 dark, AA kept) separates it;
+   granted/default descriptions stay grey. */
+.switch-desc.is-warning {
+  color: var(--shade-warning-content-1);
+}
 .switch-meta {
   flex: none;
   display: inline-flex;

@@ -1519,6 +1519,22 @@ check("notifications switch disabled once browser owns permission", () => {
     "disabled switch row must not fade its label/description");
 });
 
+// Blocked notifications read warning (visual audit 2027-01-01,
+// contrast lens): the denied/unsupported description wore the
+// helper's Base Content 2 at the same 14/400 as the calm
+// Pause-all description and closing helper (ratio 1.00), so the
+// one state needing action in browser settings scanned as an
+// explanation. It wears Warning Content 1; granted/default stay
+// grey.
+check("blocked notifications description wears warning tone", () => {
+  assert.match(app, /descriptionTone=\{notifPerm === "denied" \|\| notifPerm === "unsupported" \? "warning" : undefined\}/,
+    "warning tone only when denied or unsupported");
+  assert.match(primitives, /switch-desc\$\{descriptionTone === "warning" \? " is-warning" : ""\}/,
+    "SwitchRow must apply is-warning from descriptionTone");
+  assert.match(styles, /\.switch-desc\.is-warning \{\s*color: var\(--shade-warning-content-1\);\s*\}/,
+    "is-warning must read Warning Content 1");
+});
+
 // Cloud setup card status pill names the state (visual audit
 // 2026-12-31): the owner card's status pill reads "Ready", but the
 // not-set-up card put "Private · Free" in the same status slot — a

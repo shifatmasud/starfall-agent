@@ -315,12 +315,14 @@ export function LabelSlot({ active, candidates }: { active: string; candidates: 
 export function SwitchRow({
   label,
   description,
+  descriptionTone,
   checked,
   disabled,
   onToggle,
 }: {
   label: string;
   description?: string;
+  descriptionTone?: "warning";
   checked: boolean;
   disabled?: boolean;
   onToggle: () => void;
@@ -336,7 +338,7 @@ export function SwitchRow({
     >
       <span className="switch-copy">
         <span className="switch-label">{label}</span>
-        {description && <span className="switch-desc">{description}</span>}
+        {description && <span className={`switch-desc${descriptionTone === "warning" ? " is-warning" : ""}`}>{description}</span>}
       </span>
       {/* No On/Off text beside toggles (Shifat 2026-12-30): the
           switch position is the state. */}
