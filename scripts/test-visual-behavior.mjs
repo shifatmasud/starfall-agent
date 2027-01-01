@@ -975,6 +975,13 @@ check("rail avatar initials fit their 20px circle", () => {
     "initials must use Label S size, not inherit Label L");
   assert.match(styles, /\.avatar-initials-lg\{[^}]*font-size:var\(--shade-label-l-size\)/,
     "large profile initials keep Label L size");
+  // No-name ✦ mark steps up alone (visual audit 2027-01-01).
+  assert.match(styles, /\.avatar-initials-mark\{[^}]*font-size:var\(--shade-label-l-size\)/,
+    "rail no-name mark uses Label L, not speck-size Label S");
+  assert.match(styles, /\.avatar-initials-lg\.avatar-initials-mark\{[^}]*font-size:var\(--shade-title-l-size\)/,
+    "profile no-name mark uses Title L in its 56px circle");
+  assert.equal((app.match(/avatar-initials-mark/g) || []).length, 2,
+    "both rail and profile apply the mark class only for the fallback glyph");
 });
 
 // Connector helper squeezed (visual audit 2026-12-30): the helper

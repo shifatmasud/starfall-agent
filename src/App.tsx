@@ -4953,7 +4953,7 @@ export default function App() {
             {github?.user ? (
               <span key="user" style={{ display: "contents" }}>
                 <motion.span layout="position" initial={false} className="account-avatar" aria-hidden="true">
-                  {avatarUrl && !avatarFailed ? <img src={avatarUrl} alt="" width={20} height={20} referrerPolicy="no-referrer" onError={() => setAvatarTry((t) => t + 1)} /> : <span className="avatar-initials">{avatarInitials}</span>}
+                  {avatarUrl && !avatarFailed ? <img src={avatarUrl} alt="" width={20} height={20} referrerPolicy="no-referrer" onError={() => setAvatarTry((t) => t + 1)} /> : <span className={`avatar-initials${avatarInitials === "✦" ? " avatar-initials-mark" : ""}`}>{avatarInitials}</span>}
                 </motion.span>
                 <motion.span layout="position" initial={false} className="rail-account-label">{github.user.name || github.user.login}</motion.span>
               </span>
@@ -6740,7 +6740,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           <>
                             <motion.div layout="position" className="account-profile">
                               <motion.span layout="position" className="account-profile-avatar" aria-hidden="true">
-                                  {avatarUrl && !avatarFailed ? <img src={avatarUrl} alt="" width={44} height={44} referrerPolicy="no-referrer" onError={() => setAvatarTry((t) => t + 1)} /> : <span className="avatar-initials avatar-initials-lg">{avatarInitials}</span>}
+                                  {avatarUrl && !avatarFailed ? <img src={avatarUrl} alt="" width={44} height={44} referrerPolicy="no-referrer" onError={() => setAvatarTry((t) => t + 1)} /> : <span className={`avatar-initials avatar-initials-lg${avatarInitials === "✦" ? " avatar-initials-mark" : ""}`}>{avatarInitials}</span>}
                                 </motion.span>
                               <motion.div layout="position" className="account-profile-meta">
                                 <motion.strong layout="position" className="account-profile-name">{github.user.name || github.user.login}</motion.strong>

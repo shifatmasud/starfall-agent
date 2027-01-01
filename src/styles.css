@@ -2123,6 +2123,14 @@ p, .settings-row-helper, .rail-chats-empty {
    (visual audit 2026-12-30). Large profile avatar keeps Label L. */
 .avatar-initials{display:grid;place-items:center;width:100%;height:100%;font-size:var(--shade-label-s-size);line-height:var(--shade-label-s-lh);letter-spacing:var(--shade-label-s-ls);font-weight:var(--shade-label-l-weight);color:var(--shade-base-content-1)}
 .avatar-initials-lg{font-size:var(--shade-label-l-size);line-height:var(--shade-label-l-lh);letter-spacing:var(--shade-label-l-ls)}
+/* No-name fallback mark (visual audit 2027-01-01): the single ✦ glyph
+   at initials size measured as a speck in its circle (11px in 20px rail,
+   14px in 56px profile) while two-letter initials read fine at the same
+   size — glyph ink area, not contrast, was the weak figure. The mark
+   alone steps up one token rank (Label L rail, Title L profile);
+   letter initials keep their sizes so they never outrank the name. */
+.avatar-initials-mark{font-size:var(--shade-label-l-size);line-height:var(--shade-label-l-lh);letter-spacing:var(--shade-label-l-ls)}
+.avatar-initials-lg.avatar-initials-mark{font-size:var(--shade-title-l-size);line-height:var(--shade-title-l-lh);letter-spacing:var(--shade-title-l-ls);font-weight:var(--shade-title-l-weight)}
 .account-profile-avatar{display:grid;place-items:center}
 
 /* Every hover = one shared Button StateLayer pill (HoverLayerGroup);
