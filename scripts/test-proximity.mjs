@@ -114,10 +114,11 @@ assert.match(rule(settings, ".connector-actions:not(:has(button))"), /display: n
 // Add custom connector (2026-12-31): with a form expanded it sat
 // 44px below "Custom headers" and 20px above "For builders",
 // chunking with the builders note. Pull-up nets group 16 above,
-// XS margin nets section 24 below; expanded-form scope only.
-assert.match(rule(settings, "#custom-connectors-body:has(.connector-body) > [data-custom-connector-add]"),
+// XS margin nets section 24 below; last-expanded-form scope
+// only (2027-01-01: any-form scope dragged Add over a closed last row).
+assert.match(rule(settings, "#custom-connectors-body:has(li:last-child .connector-body) > [data-custom-connector-add]"),
   /margin-top: calc\(var\(--space-related\) - var\(--shade-space-m\) - var\(--shade-space-l\)\)/);
-assert.match(rule(settings, "#custom-connectors-body:has(.connector-body) > [data-custom-connector-add]"),
+assert.match(rule(settings, "#custom-connectors-body:has(li:last-child .connector-body) > [data-custom-connector-add]"),
   /margin-bottom: var\(--shade-space-xs\)/);
 // For builders boundary (2027-01-01): with no form expanded the XS
 // margin was missing, so "For builders" sat 20px under Add (body
