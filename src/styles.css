@@ -1802,7 +1802,9 @@ button[data-success] svg { flex: none; display: block; }
 }
 .status .ok { color: var(--shade-success-content-1); }
 .status .warn { color: var(--shade-warning-content-1); }
-.status .err { color: var(--shade-error-content-1); }
+/* .hint .err: schedule cloud-history "could not finish" (visual
+   audit 2027-01-01) — same error tone, done/held stay grey. */
+.status .err, .hint .err { color: var(--shade-error-content-1); }
 
 /* 16px inputs, ellipsis, reserved chevron room on select, full-width on mobile (RCA-12) */
 input[type='text'],

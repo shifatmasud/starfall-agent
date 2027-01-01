@@ -1470,6 +1470,19 @@ check("Upsy page pill shows Can't reach when server unreachable", () => {
     "Can't reach must wear the error tone, not is-connected");
 });
 
+// Cloud-history failed run reads error (visual audit 2027-01-01,
+// contrast lens): "could not finish" wore the same Content 2 grey
+// 12/400 as "done"/"held for quiet hours" in the Ran in your cloud
+// list, so failure and success had identical strength. The failed
+// status word alone wears .err (Error Content 1, like .status .err);
+// every other status stays calm grey.
+check("schedule cloud-history failed status wears error tone", () => {
+  assert.match(app, /<span className=\{h\.status\.startsWith\("failed"\) \? "err" : undefined\}>/,
+    "failed history status must wear the err tone");
+  assert.match(styles, /\.status \.err, \.hint \.err \{ color: var\(--shade-error-content-1\); \}/,
+    "hint err must read Error Content 1");
+});
+
 // Saved-key card has no Get free key (visual audit 2026-12-31): with a
 // key saved there is no paste field, so Get free key (120x48 at y180,
 // measured headless) led to a new key with nowhere to enter it, at the

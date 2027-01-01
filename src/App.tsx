@@ -6331,7 +6331,15 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   {cloudHistory.map((h, i) => (
                                     <motion.li {...morph} className="settings-row-item settings-record-item" key={`${h.at}-${i}`}>
                                       <motion.p layout="position" className="settings-record-text">{h.note}</motion.p>
-                                      <motion.p layout="position" className="hint">{formatScheduleMoment(h.at)} · {h.status.startsWith("ran:") ? "done" : h.status === "reminder-pushed" ? "reminded" : h.status === "held-quiet-hours" ? "held for quiet hours" : h.status.startsWith("failed") ? "could not finish" : h.status.startsWith("queued") ? "waiting for your yes" : "done"}</motion.p>
+                                      {/* Failed run wears the error tone (visual audit
+                                          2027-01-01, contrast lens): "could not finish"
+                                          read in the same Content 2 grey, same 12/400,
+                                          as "done" and "held for quiet hours" beside
+                                          it, so the one row that needs attention was
+                                          indistinguishable by strength from success.
+                                          Same .err tone as .status .err; done/held/
+                                          waiting stay calm grey. */}
+                                      <motion.p layout="position" className="hint">{formatScheduleMoment(h.at)} · <span className={h.status.startsWith("failed") ? "err" : undefined}>{h.status.startsWith("ran:") ? "done" : h.status === "reminder-pushed" ? "reminded" : h.status === "held-quiet-hours" ? "held for quiet hours" : h.status.startsWith("failed") ? "could not finish" : h.status.startsWith("queued") ? "waiting for your yes" : "done"}</span></motion.p>
                                     </motion.li>
                                   ))}
                                   </AnimatePresence>
