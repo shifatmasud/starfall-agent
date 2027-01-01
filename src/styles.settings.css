@@ -742,8 +742,16 @@
 /* Essential AI selectors: one scan column — label above a
    full-width control, same pattern for selects and segmented
    rows, so all five controls share both edges (visual audit
-   2026-12-30). Tokens only. */
-.ai-settings { display: flex; flex-direction: column; gap: var(--shade-space-l); }
+   2026-12-30). Tokens only.
+   First selector group (visual audit 2027-01-01): it sat only
+   the card's related 8px below Save/Get free key (and below
+   Remove, and the ChatGPT helper when connected), while every
+   later selector group takes the group 16px below the control
+   above it — so Gemini model chunked with the key actions
+   instead of starting the selector stack. The extra margin
+   lifts its top boundary to the same group step: related 8
+   inside a chunk, group 16 between chunks. */
+.ai-settings { display: flex; flex-direction: column; gap: var(--shade-space-l); margin-top: calc(var(--space-group) - var(--space-related)); }
 .ai-setting { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--shade-space-xs); }
 .ai-setting > span { font-size: var(--shade-label-l-size); line-height: var(--shade-label-l-lh); font-weight: var(--shade-label-l-weight); color: var(--shade-base-content-2); }
 .ai-setting .shade-select, .ai-setting > div { min-width: 0; }

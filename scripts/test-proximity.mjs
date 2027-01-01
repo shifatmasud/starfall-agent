@@ -54,6 +54,13 @@ assert.match(rule(settings, "[data-schedule-row] .settings-record-head .pill"), 
 assert.match(rule(settings, "[data-schedule-row] .settings-record-head > button"), /grid-column: 2/);
 // AI selector rows separate at L, label->control stays XS.
 assert.match(settings, /\.ai-settings \{[^}]*gap: var\(--shade-space-l\)/);
+// First AI selector group (visual audit 2027-01-01): Gemini model
+// sat the related 8px below Save/Get free key while Voice,
+// Thinking, Creativity and reply length each take group 16 below
+// the control above — the first group chunked with the key
+// actions. Extra margin nets group 16 at its top boundary too.
+assert.match(rule(settings, ".ai-settings"),
+  /margin-top: calc\(var\(--space-group\) - var\(--space-related\)\);/);
 // Sidebar nav one clean list (Shifat 2026-12-29): no group labels,
 // no group breaks — item->item text 12 throughout (32px pitch, 48px hit,
 // no flex gap), so proximity reads as one list, never groups.
