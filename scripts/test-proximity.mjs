@@ -278,5 +278,11 @@ assert.match(rule(styles, ".account-actions"),
 // above and page 32 below.
 assert.match(rule(settings, ".settings-card > .hint"), /margin: 0;/);
 assert.doesNotMatch(rule(settings, ".settings-card > .hint"), /margin: var/);
+// Connector actions group gap (2027-01-01): body gap M + actions
+// margin related left Connect 20px below its helper, looser than
+// the 12px down to "Custom headers" — off-ladder, wrong chunk.
+// Margin nets group 16 inside the connector body only.
+assert.match(rule(settings, ".connector-body .connector-actions"),
+  /margin-top: calc\(var\(--space-group\) - var\(--shade-space-m\)\);/);
 
 console.log("proximity scale ok");

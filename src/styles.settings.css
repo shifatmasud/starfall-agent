@@ -742,6 +742,18 @@
   padding-left: calc(var(--shade-space-xl) + var(--shade-space-m));
 }
 .connector-actions > button { flex: 1 1 0; }
+/* Connector actions keep the group gap from their form (visual audit
+   2027-01-01, proximity lens): the actions margin-top related was
+   written for a related parent gap (content->actions = group), but
+   the connector body's gap is Space M, so Connect sat 20px below
+   its helper — off the ladder, and looser than the 12px from
+   Connect down to "Custom headers", so the primary action chunked
+   with the disclosure below instead of the form it submits. The
+   smaller margin nets the group step (M + XS = L, 16px) inside
+   the connector body only. */
+.connector-body .connector-actions {
+  margin-top: calc(var(--space-group) - var(--shade-space-m));
+}
 /* Empty connector actions take no space (visual audit 2026-12-31,
    proximity lens): before a link is typed there is no Connect or
    OAuth button, but the empty row still consumed the body gap plus
