@@ -900,7 +900,14 @@
 }
 @media (max-width: 480px) {
   .settings-input-row { flex-wrap: wrap; }
-  .settings-input-row .mono { flex: 1 1 100%; }
+  /* Wrapped label must stay inside the column (visual audit
+     2027-01-01, narrow 320): nowrap kept the 288px mono ink on
+     one line, so at 320 it ran 16px past its 272px row/fields
+     and off the card surface, 8px from the viewport edge while
+     every other line keeps the 24px page margin. Let it wrap
+     inside the column like every other label; desktop keeps
+     nowrap beside its field. */
+  .settings-input-row .mono { flex: 1 1 100%; white-space: normal; }
   /* Wrapped label belongs to the field under it (visual audit
      2026-12-31): link->label measured 16px and label->key 12px, so
      the Authorization label floated between the two fields instead

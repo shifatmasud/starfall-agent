@@ -1797,4 +1797,13 @@ check("connector failure note reads error tone", () => {
     "is-error helper must read Error Content 1");
 });
 
+// Authorization label stays inside the column at 320 (visual audit
+// 2027-01-01, narrow-width lens): nowrap mono ink measured 288px
+// in a 272px row, running 16px past both fields and off the card
+// surface. On phone the wrapped label must wrap inside the column.
+check("connector Authorization label wraps inside the phone column", () => {
+  assert.match(settings, /\.settings-input-row \.mono \{ flex: 1 1 100%; white-space: normal; \}/,
+    "phone Authorization label must wrap, not nowrap past the card edge");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
