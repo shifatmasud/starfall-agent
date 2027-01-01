@@ -1,7 +1,7 @@
 // Pure route/label mock tests (modular DX refactor 2026-12-21).
 import assert from "node:assert/strict";
 import { parseRoute, routeHash, routesEqual, SETTINGS_GROUPS, SETTINGS_SECTIONS } from "../src/route.ts";
-import { plainServerStatus, plainScopeLabel, needsServerAuth } from "../src/labels.ts";
+import { plainServerStatus, needsServerAuth } from "../src/labels.ts";
 assert.deepEqual(parseRoute(""), { page: "main" });
 assert.deepEqual(parseRoute("#/settings"), { page: "settings", section: null });
 assert.deepEqual(parseRoute("#/settings/connectors"), { page: "settings", section: "connectors" });
@@ -17,7 +17,6 @@ assert.equal(routesEqual(parseRoute("#/settings/upsy"), parseRoute("#/settings/u
 assert.equal(routesEqual(parseRoute("#/"), parseRoute("#/settings")), false);
 assert.equal(plainServerStatus({ paused: true, status: "connected" }), "Paused");
 assert.equal(plainServerStatus({ paused: false, status: "connected" }), "Connected");
-assert.equal(plainScopeLabel("delete"), "Delete");
 assert.equal(needsServerAuth({ status: "unreachable", note: "401 unauthorized" }), true);
 assert.equal(needsServerAuth({ status: "connected", note: "401" }), false);
 // One IA taxonomy: every list section in exactly one group, order kept;

@@ -326,7 +326,7 @@ export const newMcpServer = (preset?: (typeof MCP_PRESETS)[number]): McpServerCo
   token: "",
   headers: "",
   proxyUrl: "",
-  scopes: ["read", "click"],
+  scopes: [...ALL_SCOPES],
   paused: false,
   status: "not-tested",
   tools: [],

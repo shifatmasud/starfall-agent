@@ -41,7 +41,6 @@ export const APP_TOOL_DESCRIPTIONS: Record<string, string> = {
   internal_connector_pause: "Pause or resume a connector by name (args: connector, paused)",
   internal_connector_add: "Add and connect a connector from a link the person gives (args: url, name)",
   internal_connector_remove: "Remove/disconnect a connector by name (risky, needs confirm)",
-  internal_connector_permissions: "Allow or block a connector permission: view, tap, type, send, delete (args: connector, scope, enabled; send/delete needs confirm)",
   internal_connector_tool: "Turn one connector action/tool on or off (args: connector, tool, enabled)",
   internal_upsy_connect: "Connect Upsy: auto-connect if already signed in, otherwise start Upsy OAuth sign-in",
   internal_upsy_disconnect: "Disconnect Upsy and remove its saved credential (risky, needs confirm)",
@@ -146,17 +145,6 @@ export function themeFrom(text: string, args?: Record<string, unknown>): "light"
   if (/dark|black|night/.test(t)) return "dark";
   if (/system|auto|device/.test(t)) return "system";
   return null;
-}
-
-export function scopeFrom(text: string, args?: Record<string, unknown>): string {
-  const raw = argString(args, "scope", "permission").toLowerCase();
-  const t = `${raw} ${text.toLowerCase()}`;
-  if (/delete|remove|erase/.test(t)) return "delete";
-  if (/send|post|publish|pay|buy/.test(t)) return "send";
-  if (/type|write|fill|input/.test(t)) return "type";
-  if (/tap|click|press|scroll|open/.test(t)) return "click";
-  if (/view|read|look|see/.test(t)) return "read";
-  return "";
 }
 
 export function urlFrom(text: string, args?: Record<string, unknown>): string {

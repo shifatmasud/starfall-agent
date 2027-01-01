@@ -1865,16 +1865,6 @@ select {
   letter-spacing: var(--shade-label-m-ls);
   white-space: nowrap;
 }
-/* Risky tool scope (visual audit 2027-01-01, optical contrast +
-   hierarchy): Send/Delete "asks first" wore the same Base
-   Content 2 grey as View/Tap/Type (6.90:1 light / 7.49:1 dark
-   12/500) in a connected connector's action list, so the two
-   scopes that can send or delete were indistinguishable by
-   strength or hue from read-only ones — scanning permissions
-   meant reading every pill. Warning Content 1 (5.64:1 light /
-   8.08:1 dark on the panel) is the existing asks-first tone;
-   safe scopes keep calm grey. */
-.pill.is-risky { color: var(--shade-warning-content-1); }
 .pill strong { color: var(--shade-base-content-1); font-weight: var(--shade-title-s-weight); }
 
 .mcp-server {

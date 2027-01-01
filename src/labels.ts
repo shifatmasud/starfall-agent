@@ -2,7 +2,7 @@
  * Plain-words labels for connector state — pure, testable.
  * Extracted from App.tsx (modular DX refactor 2026-12-21); copy identical.
  */
-import type { McpScope, McpServerConfig } from "./mcp";
+import type { McpServerConfig } from "./mcp";
 
 export function plainServerStatus(server: McpServerConfig): string {
   if (server.paused) return "Paused";
@@ -12,16 +12,6 @@ export function plainServerStatus(server: McpServerConfig): string {
     case "needs-https": return "Needs https://";
     case "unreachable": return "Can't reach";
     default: return "Not connected";
-  }
-}
-
-export function plainScopeLabel(scope: McpScope): string {
-  switch (scope) {
-    case "read": return "View";
-    case "click": return "Tap";
-    case "type": return "Type";
-    case "send": return "Send";
-    case "delete": return "Delete";
   }
 }
 

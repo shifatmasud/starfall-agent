@@ -63,7 +63,7 @@ import {
   refreshOAuthToken, clearOAuthTokens,
 } from "./mcp-oauth";
 import { savePendingIntent, takePendingIntent } from "./connect-resume";
-import { argBool, argString, parseAppCommand, scopeFrom, sectionFrom, themeFrom, urlFrom } from "./app-tools";
+import { argBool, argString, parseAppCommand, sectionFrom, themeFrom, urlFrom } from "./app-tools";
 import {
   decide as decideDirect, testGeminiKey, matchToolLocally,
   SERVER_KEY, serverKeyStatus, saveServerKey, removeServerKey, fetchLiveToken,
@@ -101,8 +101,8 @@ import {
   describeSchedule, scheduleCardLine, formatScheduleMoment, inQuietHours,
 } from "./schedule";
 import {
-  MCP_PRESETS, ALL_SCOPES, listMcpTools, callMcpTool, callMcpToolWithOutputs, disconnectMcp, preloadMcpSdk,
-  newMcpServer, isDestructive, inferScope, type McpServerConfig, type McpScope,
+  MCP_PRESETS, listMcpTools, callMcpTool, callMcpToolWithOutputs, disconnectMcp, preloadMcpSdk,
+  newMcpServer, isDestructive, inferScope, type McpServerConfig,
 } from "./mcp";
 import {
   connectorConfigKey, isLatestConnectionAttempt, mergeLoadedServers,
@@ -157,7 +157,7 @@ import {
 import { parseRoute, routeHash, routesEqual, type Route, type SettingsSection } from "./route";
 import { mapPool } from "./pool";
 import { validateCustomHeaders } from "./mcp-headers";
-import { needsServerAuth, plainRouteLabel, plainScopeLabel, plainServerStatus } from "./labels";
+import { needsServerAuth, plainRouteLabel, plainServerStatus } from "./labels";
 import { AccordionBody, LabelSlot, MoreDisclosure, PageSwap, MorphPresence, MorphSwap, RowButton, SwitchRow, useMorphItemProps } from "./components/primitives";
 import { isReducedMotion } from "./route-motion";
 import { STORAGE_KEYS } from "./storage-keys";
@@ -1646,9 +1646,9 @@ export default function App() {
     if (!server) return { error: "That connector is not connected anymore." };
     const tool = server.tools.find((t) => t.name === toolName);
     if (server.paused) return { error: `${server.name} is paused, so nothing ran.` };
-    if (!tool?.allowed || !server.scopes.includes(tool.scope)) {
-      log(`Blocked by permissions: ${server.name} (${toolName.replaceAll("_", " ")})`, "trust-gate");
-      return { error: "That action is turned off in your permissions, so Starfall stopped it." };
+    if (!tool?.allowed) {
+      log(`Blocked, action off: ${server.name} (${toolName.replaceAll("_", " ")})`, "trust-gate");
+      return { error: "That action is turned off, so Starfall stopped it." };
     }
     const confirmed = args._starfall_confirmed === true;
     const cleanArgs = { ...args };
@@ -3146,7 +3146,7 @@ export default function App() {
       const server = serversRef.current.find((x) => x.id === schedule.eventServerId);
       const tool = server?.tools.find((t) => t.name === schedule.eventTool);
       if (!server || !tool || server.paused || server.status !== "connected") return;
-      if (tool.scope !== "read" || !tool.allowed || !server.scopes.includes("read")) return;
+      if (tool.scope !== "read" || !tool.allowed) return;
       await upsertSchedule({ ...schedule, lastRunAt: Date.now(), updatedAt: Date.now() });
       try {
         const result = await callMcpTool(server, tool.name, {});
@@ -3205,7 +3205,7 @@ export default function App() {
     if (!tool) { if (!quiet) setSyncMsg(`No ${direction === "pull" ? "view" : "save"} action found on ${server.name}. Connect it first.`); return; }
     if (direction === "pull" && !state.settings.syncRead) { if (!quiet) setSyncMsg("Turn on Read from other app first."); return; }
     if (direction === "push" && !state.settings.syncWrite) { if (!quiet) setSyncMsg("Turn on Save to other app first."); return; }
-    if (!tool.allowed || !server.scopes.includes(tool.scope)) {
+    if (!tool.allowed) {
       if (!quiet) setSyncMsg(`Allow ${tool.name.replaceAll("_", " ")} on ${server.name} first.`);
       return;
     }
@@ -4406,21 +4406,6 @@ export default function App() {
         }
         return { result: `${server.name} removed.` };
       }
-      case "internal_connector_permissions": {
-        const server = findServer();
-        const scope = scopeFrom(text, args) as McpScope;
-        if (!server || !scope) return { error: "Which connector and permission: view, tap, type, send, or delete?" };
-        const enabled = argBool(args, text, "enabled", "allow") ?? !server.scopes.includes(scope);
-        if (enabled && (scope === "send" || scope === "delete") && !confirmed) {
-          return park(`allow ${plainScopeLabel(scope).toLowerCase()} on ${server.name} (still asks before each risky action)`);
-        }
-        updateServer(server.id, {
-          scopes: enabled
-            ? [...new Set([...server.scopes, scope])]
-            : server.scopes.filter((x) => x !== scope),
-        });
-        return { result: `${server.name}: ${plainScopeLabel(scope)} ${enabled ? "allowed" : "blocked"}.` };
-      }
       case "internal_connector_tool": {
         const server = findServer();
         const wanted = argString(args, "tool", "action").toLowerCase();
@@ -4435,7 +4420,6 @@ export default function App() {
         }
         updateServer(server.id, {
           tools: server.tools.map((x) => x.name === tool.name ? { ...x, allowed: enabled } : x),
-          scopes: enabled ? [...new Set([...server.scopes, tool.scope])] : server.scopes,
         });
         return { result: `${tool.name.replaceAll("_", " ")} on ${server.name} ${enabled ? "on" : "off"}.` };
       }
@@ -5621,26 +5605,6 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 onChange={(e) => updateServer(server.id, { proxyUrl: e.target.value })}
                               />
                             </motion.div>
-                            <MorphPresence open={isConnected} collapseGap={shadeTokens.Space.M}>
-                              <motion.div layout="position" className="settings-card-actions" style={{ marginTop: shadeTokens.Space.M }} role="group" aria-label={`${server.name} permissions`}>
-                                {ALL_SCOPES.map((scope: McpScope) => (
-                                  <Button 
-                                    type="button"
-                                    key={scope}
-                                    variant={server.scopes.includes(scope) ? "secondary" : "tertiary"}
-                                    size="M"
-                                    aria-pressed={server.scopes.includes(scope)}
-                                    onClick={() => updateServer(server.id, {
-                                      scopes: server.scopes.includes(scope)
-                                        ? server.scopes.filter((x) => x !== scope)
-                                        : [...server.scopes, scope],
-                                    })}
-                                  >
-                                    {plainScopeLabel(scope)}
-                                  </Button>
-                                ))}
-                              </motion.div>
-                            </MorphPresence>
                         </MoreDisclosure>
                         <MorphPresence open={isConnected && server.tools.length > 0} collapseGap={shadeTokens.Space.M}>
                           <MoreDisclosure label={`${server.tools.length} actions`} ariaLabel={`${server.tools.length} actions for ${server.name}`} bodyClassName="tool-list">
@@ -5655,7 +5619,6 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     })}
                                   />
                                   <motion.span layout="position" className="mono">{tool.name.replaceAll("_", " ")}</motion.span>
-                                  <motion.span layout="position" className={`pill${isDestructive(tool.scope) ? " is-risky" : ""}`}>{plainScopeLabel(tool.scope)}{isDestructive(tool.scope) ? " · asks first" : ""}</motion.span>
                                 </motion.label>
                               ))}
                               </AnimatePresence>

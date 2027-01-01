@@ -1722,14 +1722,17 @@ check("confirm Keep/Yes keeps its group gap", () => {
     "Keep/Yes pair must use the group gap, not related only");
 });
 
-// Risky tool scope must outrank safe scope (visual audit
-// 2027-01-01): Send/Delete "asks first" wore the same Content 2
-// grey as View in the connector action list.
-check("risky tool scope pill reads Warning tone", () => {
-  assert.match(app, /className=\{`pill\$\{isDestructive\(tool\.scope\) \? " is-risky" : ""\}`\}/,
-    "destructive scope pill must wear is-risky");
-  assert.match(styles, /\.pill\.is-risky \{ color: var\(--shade-warning-content-1\); \}/,
-    "is-risky must read Warning Content 1");
+// Scope controls removed (Shifat 2027-01-01 "We don't need
+// scope controls. Remove."): no scope toggle buttons, no
+// per-tool scope pill, no voice permission tool. Backend
+// asks-first for destructive calls stays.
+check("no scope controls in connectors UI", () => {
+  assert.doesNotMatch(app, /ALL_SCOPES\.map/, "scope toggle buttons must be gone");
+  assert.doesNotMatch(app, /asks first/, "scope pill must be gone");
+  assert.doesNotMatch(app, /internal_connector_permissions/, "voice scope tool must be gone");
+  assert.doesNotMatch(styles, /\.pill\.is-risky/, "is-risky pill style must be gone");
+  assert.match(app, /destructiveCall/, "asks-first destructive gate must stay");
+  assert.match(app, /needs_confirmation: true/, "asks-first confirmation must stay");
 });
 
 console.log(`visual-behavior: ${n} checks passed`);
