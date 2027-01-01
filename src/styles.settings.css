@@ -724,6 +724,16 @@
 .settings-record-actions { display: flex; width: 100%; }
 .settings-record-actions > button { flex: none; }
 .settings-record-head .pill { padding: 0; background: transparent; }
+/* Paused schedule status reads Content 1 (visual audit 2027-01-01,
+   optical contrast + hierarchy): "paused" wore the pill's Base
+   Content 2 at Label M 12/500 — identical colour to the 12/400
+   next-run hint under it (6.84:1 light / 7.18:1 dark on the
+   Surface 2 card, ratio 1.00 vs hint) and far quieter than the
+   16/400 cadence line between them, so a card that will not run
+   scanned as calmly as its own schedule. Connector "Paused"
+   already reads Content 1; this matches it (17.32:1 light /
+   12.63:1 dark). Calm "automatic" alone stays grey. */
+[data-schedule-row] .pill.is-paused { color: var(--shade-base-content-1); }
 
 /* Schedule head chunk (2026-12-31 visual audit): space-between scattered
    title / cadence-status / pause across the card — on desktop the status

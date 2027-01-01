@@ -1535,6 +1535,20 @@ check("blocked notifications description wears warning tone", () => {
     "is-warning must read Warning Content 1");
 });
 
+// Paused schedule status reads Content 1 (visual audit 2027-01-01,
+// contrast lens): "paused" wore the pill's Base Content 2 at 12/500
+// — identical colour to the 12/400 next-run hint (ratio 1.00) and
+// quieter than the 16/400 cadence — so a card that will not run
+// scanned as calmly as its own schedule. Connector "Paused"
+// already reads Content 1; calm "automatic" alone stays grey.
+check("paused schedule pill reads Content 1, automatic stays grey", () => {
+  assert.match(app, /className=\{`pill\$\{schedule\.enabled && !memory\.settings\.schedulesPaused \? "" : " is-paused"\}`\}/,
+    "is-paused only when the schedule will not run");
+  const settingsCss = readFileSync(new URL("../src/styles.settings.css", import.meta.url), "utf8");
+  assert.match(settingsCss, /\[data-schedule-row\] \.pill\.is-paused \{ color: var\(--shade-base-content-1\); \}/,
+    "is-paused must read Base Content 1");
+});
+
 // Cloud setup card status pill names the state (visual audit
 // 2026-12-31): the owner card's status pill reads "Ready", but the
 // not-set-up card put "Private · Free" in the same status slot — a

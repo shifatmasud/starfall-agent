@@ -6351,7 +6351,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                             that stops them all. Same pill, same
                                             word as an individual pause. */}
                                         {(schedule.kind === "event" || !schedule.enabled || memory.settings.schedulesPaused) && (
-                                          <motion.span layout="position" className="pill">{schedule.kind === "event" ? "automatic" : ""}{schedule.kind === "event" && (!schedule.enabled || memory.settings.schedulesPaused) ? " · " : ""}{schedule.enabled && !memory.settings.schedulesPaused ? "" : "paused"}</motion.span>
+                                          <motion.span layout="position" className={`pill${schedule.enabled && !memory.settings.schedulesPaused ? "" : " is-paused"}`}>{schedule.kind === "event" ? "automatic" : ""}{schedule.kind === "event" && (!schedule.enabled || memory.settings.schedulesPaused) ? " · " : ""}{schedule.enabled && !memory.settings.schedulesPaused ? "" : "paused"}</motion.span>
                                         )}
                                         <Button
                                           type="button"
