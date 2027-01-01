@@ -10,17 +10,18 @@ It answers in plain English, acts through remote MCP hands, remembers
 what helps, and keeps schedules running in your own cloud home even
 when your phone and browser are closed — even with your machine off.
 
-- Private home (owner): https://starfall.shifatmasud.workers.dev
-- Entry (quota-split provisioning): https://starfall-entry.shifatmasud.workers.dev
+- One link for all: https://starfall.page — signed in, it is your
+  home; signed out, Create my Starfall makes your own home on your
+  own free Cloudflare, then you land signed in there.
+- Legacy door: https://start.starfall.page redirects pages to
+  starfall.page; its auth API stays alive for old Update links.
 - License: MIT
 
-> Honest status (2026-12-22): the owner home and entry above are live
-> on Cloudflare Free and verified after deploy. Public signup is **not**
-> open yet — the Cloudflare OAuth client is still private while domain
-> verification for public promotion is in flight (see
-> [QUOTA-SPLIT.md](QUOTA-SPLIT.md)). Do not claim public signup until
-> that verification, public promotion, and a real second-account
-> provisioning proof are done.
+> Honest status: starfall.page is the one front door (2027-01-01).
+> Each person's home still runs on their own Cloudflare Free quota;
+> nobody else's data or usage lands on the door. A real
+> second-account provisioning proof is still owed before claiming
+> public signup proven end to end (see [QUOTA-SPLIT.md](QUOTA-SPLIT.md)).
 
 ## Formula
 

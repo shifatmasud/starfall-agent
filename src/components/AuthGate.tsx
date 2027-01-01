@@ -3,7 +3,7 @@ import { motion, MotionConfig } from "framer-motion";
 import { MorphPresence } from "./primitives";
 import { Button } from "./core/Button";
 
-type AuthState = { configured?: boolean; user?: unknown; mode?: string; entryUrl?: string } | null;
+type AuthState = { configured?: boolean; user?: unknown; owner?: boolean; mode?: string; entryUrl?: string } | null;
 
 /** Zero signed-out (Shifat, 2026-12-22): Cloudflare sign-in first. App, key,
  * memory, chats, connectors and settings never mount signed out. */
@@ -18,8 +18,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
       .catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
   }, []);
-  const user = auth?.user;
-  const entry = auth?.mode === "entry";
+  // One link for all (2027-01-01): same gate every host. Only the
+  // deployment owner is signed in here; anyone else creates/opens
+  // their own home, never a broken signed-in shell on this one.
+  const user = auth?.owner ? auth?.user : null;
   const provisionFailed = new URLSearchParams(window.location.search).get("provision") === "failed";
   if (user) return <>{children}</>;
   // One preloader only (Shifat 2026-12-27): while sign-in checks,
@@ -41,21 +43,19 @@ export function AuthGate({ children }: { children: ReactNode }) {
           <motion.p layout="position" className="auth-gate-copy">
             {failed ? "Could not check sign-in."
               : provisionFailed ? "Could not create your Starfall. Tap again and allow Workers access."
-              : entry ? "Your own quiet Starfall, free on your Cloudflare."
-              : "Sign in to your private cloud."}
+              : "Your own quiet Starfall, free on your Cloudflare."}
           </motion.p>
           <MorphPresence open={Boolean(auth && !failed)}>
             <Button type="button" variant="primary" size="M" fullWidth
-              onClick={() => window.location.assign(entry ? "/api/auth/cloudflare?next=provision"
-                : auth?.entryUrl && !auth?.configured ? `${auth.entryUrl}/api/auth/cloudflare?next=provision`
-                : "/api/auth/cloudflare")}>
-              {entry ? "Create my Starfall" : "Sign in with Cloudflare"}
+              onClick={() => window.location.assign(auth?.entryUrl && !auth?.configured ? `${auth.entryUrl}/api/auth/cloudflare?next=provision`
+                : "/api/auth/cloudflare?next=provision")}>
+              Create my Starfall
             </Button>
           </MorphPresence>
-          <MorphPresence open={Boolean(auth && !failed && entry)}>
-            <Button type="button" variant="tertiary" size="M" fullWidth
-              onClick={() => window.location.assign("/api/auth/cloudflare?next=provision")}>
-              I already have my Starfall
+          <MorphPresence open={Boolean(auth && !failed)}>
+            <Button type="button" variant="secondary" size="M" fullWidth
+              onClick={() => window.location.assign("/api/auth/cloudflare")}>
+              Sign in with Cloudflare
             </Button>
           </MorphPresence>
           <MorphPresence open={failed}>

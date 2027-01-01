@@ -158,6 +158,14 @@ export default {
   async fetchInner(req:Request,env:Env):Promise<Response>{
     const url=new URL(req.url);
     bindEnv(env);
+    // One link for all (2027-01-01): start.starfall.page is legacy.
+    // Pages go to starfall.page; auth API below still answers so old
+    // Update buttons and in-flight OAuth callbacks keep working.
+    if(env.STARFALL_MODE==="entry"&&url.hostname==="start.starfall.page"
+      &&(req.method==="GET"||req.method==="HEAD")
+      &&!url.pathname.startsWith("/api/")&&url.pathname!=="/mcp"
+      &&!url.pathname.startsWith("/.well-known/"))
+      return new Response(null,{status:302,headers:{Location:`https://starfall.page${url.pathname}${url.search}`,"Cache-Control":"no-store"}});
     // Entry mode: landing + auth/provision + release only. No user
     // data APIs, no vault use, no cron — quota split stays clean.
     if(env.STARFALL_MODE==="entry"&&url.pathname.startsWith("/api/")&&!url.pathname.startsWith("/api/auth/"))

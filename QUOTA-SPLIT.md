@@ -4,9 +4,16 @@ Locked 2026-12-22: "We need split. Their cloudflare quota. Not mine."
 
 ## Model
 
-- **Hosted site = entry only** (`STARFALL_MODE=entry`). It serves the
-  landing/sign-in shell and provisioning. It stores no user memory,
-  chats, schedules or connector secrets, and runs no user cron.
+- **One link for all (2027-01-01): https://starfall.page.** The
+  signed-out gate is identical on every host: Create my Starfall
+  (primary) + Sign in with Cloudflare (secondary). The owner signs
+  in to their home there; a new person creates their own home and
+  lands signed in there. Plain sign-in sessions only the deployment
+  owner — anyone else is sent to Create, never a broken shell.
+- **Legacy door:** `start.starfall.page` (`STARFALL_MODE=entry`)
+  redirects pages to starfall.page and keeps only its auth API
+  alive for old Update links and in-flight OAuth callbacks. It
+  stores no user data and runs no user cron.
 - **Each user gets their own Starfall** (`STARFALL_MODE=owner`) in
   their own Cloudflare account: their Worker, Static Assets, Durable
   Object SQLite vault, Cron Triggers, workers.dev URL — all on their
@@ -16,7 +23,7 @@ Locked 2026-12-22: "We need split. Their cloudflare quota. Not mine."
 
 ## One-click flow
 
-1. Tap "Create my Starfall" on the entry site.
+1. Tap "Create my Starfall" on https://starfall.page.
 2. Cloudflare OAuth consent, scopes
    `account-settings.read workers-scripts.admin` (verified live
    2026-12-22: Edit cannot create a new script, Admin can; PKCE
@@ -40,7 +47,8 @@ provisioning is the route. It also avoids a repo fork per user.
 ## Live proof (2026-12-22)
 
 - Entry live: https://starfall-entry.shifatmasud.workers.dev
-  (mode=entry, data APIs 403 entry-only, no user cron).
+  (mode=entry, data APIs 403 entry-only, no user cron); public
+  legacy door https://start.starfall.page redirects to the one link.
 - Full journey in Upsy browser: Create my Starfall -> Cloudflare
   consent (2 permissions) -> provision/update own home -> one-time
   handoff -> signed in "Hello, Shifat!" on

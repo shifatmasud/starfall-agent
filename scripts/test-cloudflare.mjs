@@ -227,4 +227,49 @@ delete globalThis.__STARFALL_BROWSER;
   const post=await workerMod.default.fetch(new Request("https://start.example/some/deep/link",{method:"POST",body:"x"}),shellEnv,ctx);
   assert.equal(post.status,404,"POST asset-miss stays plain 404, never shell");
 }
+
+// One link for all (2027-01-01): starfall.page is the only front door.
+// Non-owner plain sign-in must NOT get a session on someone else's home
+// (broken signed-in shell); it goes to Create/provision instead. Owner
+// plain sign-in unchanged (asserted above). _me treats non-owner as
+// signed out. start.starfall.page is legacy: pages redirect to
+// starfall.page, auth API still answers. Gate is identical every host.
+{
+  const s=await auth.start(new Request("https://starfall.page/api/auth/cloudflare"));
+  const ck=s.headers.getSetCookie().join("; ");
+  const st=new URL(s.headers.get("location")).searchParams.get("state");
+  globalThis.fetch=async(url)=>{const u=String(url);
+    if(u.includes("/oauth2/token"))return Response.json({access_token:"tok"});
+    if(u.includes("/oauth2/userinfo"))return Response.json({sub:"user-2",email:"other@example.com",name:"Other"});
+    if(u.includes("/client/v4/accounts"))return Response.json({result:[{id:"acct-other",name:"Other"}]});
+    throw new Error("unexpected fetch "+u);};
+  try{
+    const cb=await auth.callback(new Request(`https://starfall.page/api/auth/callback?code=abc&state=${st}`,{headers:{cookie:ck}}));
+    assert.equal(cb.status,302);
+    assert.equal(cb.headers.get("location"),"/api/auth/cloudflare?next=provision","non-owner plain sign-in goes to Create");
+    assert.doesNotMatch(cb.headers.getSetCookie().join(";"),/starfall_session=[^;]/,"non-owner gets no session cookie");
+  }finally{globalThis.fetch=realFetch}
+  const me=(await import("../api/auth/_me.ts")).GET;
+  const otherCookie=(await sessionCookie({sub:"user-2",login:"other@example.com",name:"Other",avatar:"",email:"other@example.com",accountId:"acct-other"})).split(";")[0];
+  const meRes=await me(new Request("https://starfall.page/api/auth/me",{headers:{cookie:otherCookie}}));
+  const meBody=await meRes.json();
+  assert.equal(meBody.user,null,"_me: non-owner session reads signed out");
+  assert.equal(meBody.owner,false);
+  process.env.STARFALL_ENTRY_URL="https://start.starfall.page";
+  assert.equal((await (await me(new Request("https://starfall.page/api/auth/me"))).json()).entryUrl,"https://starfall.page","legacy entry URL canonicalizes to one link");
+  delete process.env.STARFALL_ENTRY_URL;
+  const gate=read("../src/components/AuthGate.tsx");
+  assert.match(gate,/Create my Starfall/); assert.match(gate,/Sign in with Cloudflare/);
+  assert.doesNotMatch(gate,/mode === "entry"|Sign in to your private cloud|I already have my Starfall/,"one gate every host, no mode branch");
+  const ctx={waitUntil(p){Promise.resolve(p).catch(()=>{})}};
+  const entryEnv={STARFALL_MODE:"entry",OWNER:{idFromName:()=>"owner",get:()=>stub},ASSETS:{async fetch(){return new Response("shell",{status:200})}}};
+  assert.match(read("../wrangler.entry.jsonc"),/"run_worker_first": \["\/",/,"entry root runs worker first so legacy redirect fires");
+  const legacy=await workerMod.default.fetch(new Request("https://start.starfall.page/some/path?x=1"),entryEnv,ctx);
+  assert.equal(legacy.status,302); assert.equal(legacy.headers.get("location"),"https://starfall.page/some/path?x=1","start pages redirect to one link");
+  const legacyApi=await workerMod.default.fetch(new Request("https://start.starfall.page/api/auth/me"),entryEnv,ctx);
+  assert.equal(legacyApi.status,200,"start auth API still answers");
+  assert.equal((await legacyApi.json()).mode,"entry");
+  const legacyData=await workerMod.default.fetch(new Request("https://start.starfall.page/api/memory"),entryEnv,ctx);
+  assert.equal(legacyData.status,403,"start data API stays entry-only");
+}
 console.log("cloudflare tests passed");

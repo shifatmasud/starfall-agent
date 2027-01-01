@@ -38,3 +38,11 @@ export function ownerDisplayName(user: Pick<SessionUser,"email"|"login">|null|un
   // greeting fallback for Shifat's private deployment.
   return email==="shifatmasud@gmail.com" ? "Shifat Masud" : "";
 }
+
+/** One link for all: the public door is starfall.page. The legacy
+ * start.* door canonicalizes to it wherever an entry URL is handed
+ * out (update button, handoff retry, newly provisioned homes). */
+export function canonicalEntryUrl(value: string): string {
+  const v = value.trim().replace(/\/$/, "");
+  return !v || v === "https://start.starfall.page" ? "https://starfall.page" : v;
+}

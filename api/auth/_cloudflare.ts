@@ -11,7 +11,7 @@
 // without openid). Access token is used once, then discarded.
 export const CLOUDFLARE_OAUTH_SCOPE = "account-settings.read";
 import { cloudflareConfigured, readSession, sessionCookie, sha256Hex, signPayload, verifyPayload } from "../_auth.js";
-import { isDeploymentOwner } from "../_owner.js";
+import { canonicalEntryUrl, isDeploymentOwner } from "../_owner.js";
 import { PROVISION_SCOPES, provisionOwnStarfall, type Release } from "../_provision.js";
 import { createHandoffToken, verifyHandoffToken } from "../_handoff.js";
 const b64url=(b:Uint8Array)=>btoa(String.fromCharCode(...b)).replaceAll("+","-").replaceAll("/","_").replaceAll("=","");
@@ -143,7 +143,7 @@ export async function callback(req:Request):Promise<Response>{
       const manifest=await manifestRes.json() as {version:string;assets:Release["assets"]};
       const workerRes=await own("/release/worker.js");
       if(!workerRes.ok) throw new Error("release worker missing");
-      const out=await provisionOwnStarfall({accountId:account.id,email,accessToken:token.access_token,entryUrl:url.origin,
+      const out=await provisionOwnStarfall({accountId:account.id,email,accessToken:token.access_token,entryUrl:canonicalEntryUrl(url.origin),
         release:{version:manifest.version,assets:manifest.assets,workerJs:await workerRes.blob()},
         loadAsset:async(a)=>{const r=await own(a.path);if(!r.ok)throw new Error(`asset ${a.path} ${r.status}`);return r.blob();}});
       for(let i=0;i<5;i++){ // best-effort readiness: new secret/version live?
@@ -159,6 +159,11 @@ export async function callback(req:Request):Promise<Response>{
       return new Response(null,{status:302,headers:[["Location",`/?provision=failed&reason=${encodeURIComponent(detail)}`],...clearCookies] as unknown as HeadersInit});
     }
   }
+  // One link for all: plain sign-in only sessions the deployment
+  // owner. Anyone else goes to Create/provision (their own home on
+  // their own quota) instead of a broken signed-in shell here.
+  if(!isDeploymentOwner(user))
+    return new Response(null,{status:302,headers:[["Location","/api/auth/cloudflare?next=provision"],...clearCookies] as unknown as HeadersInit});
   const session=await sessionCookie(user);
   // Resume the pending MCP authorize (or Upsy connect) that sent the
   // owner to sign in; only fall back to home for a plain sign-in.
@@ -177,7 +182,7 @@ export async function handoff(req:Request):Promise<Response>{
     // secret rotation on re-provision), so auto-retry the same link a
     // few times before asking the user to start again at the entry.
     const tries=Math.min(4,Math.max(0,Number(url.searchParams.get("r")??0)||0));
-    const entry=(process.env.STARFALL_ENTRY_URL??"").trim().replace(/\/$/,"");
+    const entry=canonicalEntryUrl(process.env.STARFALL_ENTRY_URL??"");
     const retry=entry?`${entry}/api/auth/cloudflare?next=provision`:"/api/auth/cloudflare?next=provision";
     const again=new URL(url); again.searchParams.set("r",String(tries+1));
     const refresh=tries<4?`<meta http-equiv="refresh" content="2;url=${again.pathname}${again.search}">`:"";
