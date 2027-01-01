@@ -45,10 +45,10 @@ await runWithVault(ownerVault, async () => assert.equal(await get("accounts/cf-s
 // is Cloudflare sign-in; self-host provision stays optional path.
 const worker = readFileSync(new URL("../cloudflare/worker.ts", import.meta.url), "utf8");
 assert.match(worker, /tenantNameFor/, "worker tenant routing");
-assert.ok(!/GOOGLE_OAUTH/.test(worker), "no Google door");
+assert.match(worker, /GOOGLE_OAUTH_CLIENT_ID/, "google secret bound");
 const gate = readFileSync(new URL("../src/components/AuthGate.tsx", import.meta.url), "utf8");
-assert.match(gate, /Sign in with Cloudflare/, "CF primary");
-assert.ok(!/Continue with Google/.test(gate), "no Google door");
+assert.match(gate, /Continue with Google/, "Google hosted primary");
+assert.match(gate, /Sign in with Cloudflare/, "CF fallback/owner");
 const cf = readFileSync(new URL("../api/auth/_cloudflare.ts", import.meta.url), "utf8");
 assert.match(cf, /hosted: true/, "non-owner CF login becomes hosted tenant");
 assert.match(cf, /account-settings\.read/, "login scope only, no Workers scope");
@@ -57,3 +57,15 @@ assert.match(acct, /next\.schedules = \[\]; next\.connectors = \[\]/, "hosted sc
 const gem = readFileSync(new URL("../api/gemini.ts", import.meta.url), "utf8");
 assert.ok(!/process\.env\.(GEMINI|GOOGLE)_API_KEY/.test(gem), "no platform Gemini key fallback");
 console.log("hosted-home: all passed");
+
+// Google hosted session: tenant by sub, never owner, real name/photo kept.
+const gu={sub:"g-sub",login:"person@gmail.com",name:"Real Person",avatar:"https://lh3.googleusercontent.com/a/photo",email:"person@gmail.com",provider:"google",hosted:true};
+assert.equal(isHostedUser(gu),true);
+assert.equal(isDeploymentOwner(gu,{STARFALL_OWNER_EMAIL:"person@gmail.com"}),false);
+assert.equal(tenantNameFor(gu),"hosted:google:g-sub");
+const gcookie=await sessionCookie(gu);
+const gback=await readSession(new Request("https://starfall.page/",{headers:{cookie:gcookie.split(";")[0]}}));
+assert.equal(gback.provider,"google");assert.equal(gback.name,"Real Person");assert.match(gback.avatar,/googleusercontent/);
+const google=readFileSync(new URL("../api/auth/_google.ts",import.meta.url),"utf8");
+assert.match(google,/openid email profile/);assert.match(google,/google-callback/);
+console.log("google-hosted: all passed");

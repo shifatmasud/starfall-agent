@@ -16,7 +16,8 @@ export function hostedAllowed(email: string, env: NodeJS.ProcessEnv = process.en
 }
 /** Tenant DO name keyed by Cloudflare account id: each hosted user
  * gets own vault object; owner/everyone else keep owner object. */
-export function tenantNameFor(user: Pick<SessionUser, "accountId" | "provider" | "hosted"> | null | undefined): string {
+export function tenantNameFor(user: Pick<SessionUser, "accountId" | "provider" | "hosted" | "sub"> | null | undefined): string {
+  if (user?.provider === "google" && user.hosted && user.sub) return `hosted:google:${user.sub}`;
   return user?.provider === "cloudflare" && user.hosted && user.accountId ? `hosted:cf:${user.accountId}` : "owner";
 }
 export const HOSTED_CAP_MESSAGE = "Hosted Starfall gives hosting, storage and sign-in only — no AI credits. Add your own free Gemini key for AI; connectors, schedules and cloud runs need your own Cloudflare (Settings).";
