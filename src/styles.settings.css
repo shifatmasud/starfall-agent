@@ -550,15 +550,30 @@
   margin-top: calc(var(--space-section) - var(--space-page));
 }
 
+/* Card-head status pill (visual audit 2027-01-01, proximity lens):
+   with no line-height the pill inherited the 20px body line, so it
+   stood 28px tall beside the 24px title and pushed the helper to
+   10px below the title — while pill-free cards (Install, For
+   builders) keep title->helper at the related 8px. The saved-key
+   pill also carries .mono, whose Space XS margins inflated its
+   head to 32px and title->helper to 12px, floating the title 4px
+   below every other page's first-content line. Label M line-height
+   (like .pill) plus no mono margin inside a head: every head is
+   the title's 24px and title->helper is related 8 everywhere.
+   Connector-row status keeps its helper line-height override. */
 .settings-status-pill {
   display: inline-flex;
   align-items: center;
   padding: var(--shade-space-xs) 0;
   font-size: var(--shade-label-m-size);
+  line-height: var(--shade-label-m-lh);
   font-weight: var(--shade-label-m-weight);
   background: transparent;
   color: var(--shade-base-content-2);
   border: none;
+}
+.settings-card-head .settings-status-pill.mono {
+  margin: 0;
 }
 
 .settings-status-pill.is-connected {

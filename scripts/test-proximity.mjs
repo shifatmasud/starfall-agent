@@ -166,4 +166,14 @@ assert.match(rule(settings, ".settings-input-row > [data-schedule-add]"),
 assert.match(rule(settings, ".settings-record-item > .hint"),
   /margin-top: 0;/);
 
+// Card-head status pill (2027-01-01): no line-height meant the pill
+// inherited the 20px body line, stood 28px beside the 24px title and
+// pushed title->helper to 10px (12px for the saved-key mono pill,
+// whose Space XS margins inflated the head to 32px), while pill-free
+// cards keep related 8. Label M line-height, no mono margin in a head.
+assert.match(rule(settings, ".settings-status-pill"),
+  /line-height: var\(--shade-label-m-lh\)/);
+assert.match(rule(settings, ".settings-card-head .settings-status-pill.mono"),
+  /margin: 0;/);
+
 console.log("proximity scale ok");
