@@ -78,7 +78,7 @@ async function handler(req: Request): Promise<Response> {
     if (!isDeploymentOwner(user) && !isHostedUser(user) && req.method !== "GET" && req.method !== "DELETE") {
       return ownerOnlyResponse();
     }
-    const lane = isHostedUser(user) ? "google" : "github";
+    const lane = isHostedUser(user) ? "hosted" : "github";
     vault = (await sha256Hex(`starfall-vault:${lane}:${user.sub}`)).slice(0, 40);
     auth = await sha256Hex(`starfall-auth:${lane}:${user.sub}`);
   }

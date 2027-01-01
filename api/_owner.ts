@@ -11,7 +11,7 @@ export const OWNER_ONLY_MESSAGE = "This Starfall is private. Sign in with the ow
 export function ownerLogin(env: NodeJS.ProcessEnv = process.env): string {
   return (env.STARFALL_OWNER_EMAIL || env.STARFALL_OWNER_LOGIN || "").trim().toLowerCase();
 }
-export function isHostedUser(user: Pick<SessionUser,"provider"|"hosted">|null|undefined): boolean { return user?.provider === "google" && user.hosted === true; }
+export function isHostedUser(user: Pick<SessionUser,"provider"|"hosted">|null|undefined): boolean { return user?.provider === "cloudflare" && user.hosted === true; }
 export function isDeploymentOwner(user: Pick<SessionUser,"sub"|"login"|"email"|"accountId"|"provider"|"hosted">|null|undefined, env: NodeJS.ProcessEnv = process.env): boolean {
   if (!user || isHostedUser(user)) return false;
   const accountId=(env.STARFALL_OWNER_CLOUDFLARE_ACCOUNT_ID??"").trim();

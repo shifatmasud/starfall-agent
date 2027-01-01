@@ -12,6 +12,7 @@
 export const CLOUDFLARE_OAUTH_SCOPE = "account-settings.read";
 import { cloudflareConfigured, readSession, sessionCookie, sha256Hex, signPayload, verifyPayload } from "../_auth.js";
 import { canonicalEntryUrl, isDeploymentOwner } from "../_owner.js";
+import { hostedAllowed, hostedEnabled } from "../_hosted.js";
 import { PROVISION_SCOPES, provisionOwnStarfall, type Release } from "../_provision.js";
 import { createHandoffToken, verifyHandoffToken } from "../_handoff.js";
 const b64url=(b:Uint8Array)=>btoa(String.fromCharCode(...b)).replaceAll("+","-").replaceAll("/","_").replaceAll("=","");
@@ -176,11 +177,19 @@ export async function callback(req:Request):Promise<Response>{
       return new Response(null,{status:302,headers:[["Location",`/?provision=failed&reason=${encodeURIComponent(detail)}`],...clearCookies] as unknown as HeadersInit});
     }
   }
-  // One link for all: plain sign-in only sessions the deployment
-  // owner. Anyone else goes to Create/provision (their own home on
-  // their own quota) instead of a broken signed-in shell here.
-  if(!isDeploymentOwner(user))
+  // Cloudflare login for all: owner gets owner home; anyone else
+  // gets a hosted tenant in OUR deployment (login scope only, no
+  // Workers access, no subdomain/email-verify wall). Self-host
+  // provision stays the optional next=provision path above.
+  if(!isDeploymentOwner(user)){
+    if(hostedEnabled()&&account?.id&&hostedAllowed(email)){
+      const hostedSession=await sessionCookie({...user,provider:"cloudflare",hosted: true});
+      return new Response(null,{status:302,headers:[["Location","/?signedin=cloudflare"],["Set-Cookie",hostedSession],...clearCookies] as unknown as HeadersInit});
+    }
+    if(hostedEnabled()&&account?.id)
+      return new Response(null,{status:302,headers:[["Location","/?hosted=invite-only"],...clearCookies] as unknown as HeadersInit});
     return new Response(null,{status:302,headers:[["Location","/api/auth/cloudflare?next=provision"],...clearCookies] as unknown as HeadersInit});
+  }
   const session=await sessionCookie(user);
   // Resume the pending MCP authorize (or Upsy connect) that sent the
   // owner to sign in; only fall back to home for a plain sign-in.

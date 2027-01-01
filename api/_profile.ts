@@ -14,7 +14,7 @@ export async function profileFor(
   // Owner-quota isolation: non-owners never provision or use this
   // deployment's Blob/function quota (see api/_owner.ts).
   if (!user || (!isDeploymentOwner(user) && !isHostedUser(user))) return null;
-  const lane = isHostedUser(user) ? "google" : "github";
+  const lane = isHostedUser(user) ? "hosted" : "github";
   const vault = (await sha256Hex(`starfall-vault:${lane}:${user.sub}`)).slice(0, 40);
   const authHash = await sha256Hex(await sha256Hex(`starfall-auth:${lane}:${user.sub}`));
   let profile = await readProfile(vault);

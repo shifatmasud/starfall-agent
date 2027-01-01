@@ -11,7 +11,7 @@
   "durable_objects": { "bindings": [{ "name": "OWNER", "class_name": "StarfallOwner" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["StarfallOwner"] }],
   "triggers": { "crons": ["*/5 * * * *", "0 3 * * *"] },
-  "vars": { "STARFALL_STORE": "cloudflare" },
+  "vars": { "STARFALL_STORE": "cloudflare", "STARFALL_HOSTED_ENABLED": "1" },
   "observability": { "enabled": true }
   // Vault = owner Durable Object SQLite only (binding OWNER above).
   // No object-storage bucket: activating one demands a card/PayPal

@@ -1,7 +1,7 @@
 import { cloudflareConfigured, maybeRenewSession, readSession } from "../_auth.js";
 import { ensureAccount } from "../_account.js";
 import { canonicalEntryUrl, isDeploymentOwner, isHostedUser, ownerDisplayName, starfallMode } from "../_owner.js";
-import { googleConfigured } from "../_hosted.js";
+import { hostedEnabled } from "../_hosted.js";
 import { storeConfigured } from "../_store.js";
 import { resolveAvatarUrl } from "../_avatar.js";
 async function handler(req:Request):Promise<Response>{
@@ -13,6 +13,6 @@ async function handler(req:Request):Promise<Response>{
   }
   const headers:[string,string][]=[["Content-Type","application/json"],["Cache-Control","no-store"]];
   const renewed=user?await maybeRenewSession(user):null; if(renewed)headers.push(["Set-Cookie",renewed]);
-  return new Response(JSON.stringify({configured:cloudflareConfigured(),googleConfigured:googleConfigured(),provider:hosted?"google":"cloudflare",hosted,mode,entryUrl:canonicalEntryUrl(process.env.STARFALL_ENTRY_URL??""),releaseVersion:(process.env.STARFALL_RELEASE_VERSION??"").trim(),user:user?{login:user.login,name:user.name||(owner?ownerDisplayName(user):""),avatar:owner?await resolveAvatarUrl({...user,name:user.name||ownerDisplayName(user),githubLogin:(process.env.STARFALL_OWNER_GITHUB_LOGIN??'').trim()}):user.avatar,email:user.email}:null,owner,deployOwn:"",defaults:{memory:true,scheduling24:true,quietHours:"21:30-06:30"},account}),{headers:headers as unknown as HeadersInit});
+  return new Response(JSON.stringify({configured:cloudflareConfigured(),hostedConfigured:hostedEnabled(),provider:"cloudflare",hosted,mode,entryUrl:canonicalEntryUrl(process.env.STARFALL_ENTRY_URL??""),releaseVersion:(process.env.STARFALL_RELEASE_VERSION??"").trim(),user:user?{login:user.login,name:user.name||(owner?ownerDisplayName(user):""),avatar:owner?await resolveAvatarUrl({...user,name:user.name||ownerDisplayName(user),githubLogin:(process.env.STARFALL_OWNER_GITHUB_LOGIN??'').trim()}):user.avatar,email:user.email}:null,owner,deployOwn:"",defaults:{memory:true,scheduling24:true,quietHours:"21:30-06:30"},account}),{headers:headers as unknown as HeadersInit});
 }
 export const GET=handler;

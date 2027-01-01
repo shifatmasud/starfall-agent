@@ -3,7 +3,7 @@ import { motion, MotionConfig } from "framer-motion";
 import { MorphPresence } from "./primitives";
 import { Button } from "./core/Button";
 
-type AuthState = { configured?: boolean; googleConfigured?: boolean; user?: unknown; owner?: boolean; hosted?: boolean; mode?: string; entryUrl?: string } | null;
+type AuthState = { configured?: boolean; hostedConfigured?: boolean; user?: unknown; owner?: boolean; hosted?: boolean; mode?: string; entryUrl?: string } | null;
 
 /** Zero signed-out (Shifat, 2026-12-22): Cloudflare sign-in first. App, key,
  * memory, chats, connectors and settings never mount signed out. */
@@ -50,27 +50,22 @@ export function AuthGate({ children }: { children: ReactNode }) {
           <motion.p layout="position" className="auth-gate-copy">
             {failed ? "Could not check sign-in."
               : provisionFailed ? "Could not create your Starfall. Tap again and allow Workers access."
-              : auth?.googleConfigured ? "Your quiet Starfall. Sign in with Google for a hosted home; add your own free Gemini key for AI."
+              : new URLSearchParams(window.location.search).get("hosted") === "invite-only" ? "Hosted Starfall is invite-only for now. You can still own your Starfall on Cloudflare."
+              : auth?.hostedConfigured ? "Your quiet Starfall. Sign in with Cloudflare; add your own free Gemini key for AI."
               : "Your own quiet Starfall, free on your Cloudflare."}
           </motion.p>
-          <MorphPresence open={Boolean(auth && !failed && auth?.googleConfigured)}>
-            <Button type="button" variant="primary" size="M" fullWidth
-              onClick={() => window.location.assign("/api/auth/google")}>
-              Continue with Google
-            </Button>
-          </MorphPresence>
           <MorphPresence open={Boolean(auth && !failed)}>
-            <Button type="button" variant={auth?.googleConfigured ? "secondary" : "primary"} size="M" fullWidth
+            <Button type="button" variant="primary" size="M" fullWidth
               onClick={() => window.location.assign(auth?.entryUrl && !auth?.configured ? `${auth.entryUrl}/api/auth/cloudflare?next=provision`
-                : "/api/auth/cloudflare?next=provision")}>
-              {auth?.googleConfigured ? "Own your Starfall on Cloudflare" : "Create my Starfall"}
+                : "/api/auth/cloudflare")}>
+              Sign in with Cloudflare
             </Button>
           </MorphPresence>
           <MorphPresence open={Boolean(auth && !failed)}>
             <Button type="button" variant="secondary" size="M" fullWidth
               onClick={() => window.location.assign(auth?.entryUrl && !auth?.configured ? `${auth.entryUrl}/api/auth/cloudflare?next=provision`
-                : "/api/auth/cloudflare")}>
-              Sign in with Cloudflare
+                : "/api/auth/cloudflare?next=provision")}>
+              {auth?.hostedConfigured ? "Own your Starfall on Cloudflare" : "Create my Starfall"}
             </Button>
           </MorphPresence>
           <MorphPresence open={failed}>

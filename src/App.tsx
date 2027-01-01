@@ -420,7 +420,7 @@ export default function App() {
     user: { login: string; name: string; avatar: string; email?: string } | null;
     owner?: boolean;
     hosted?: boolean;
-    googleConfigured?: boolean;
+    hostedConfigured?: boolean;
     deployOwn?: string;
     entryUrl?: string;
     defaults?: { memory: boolean; scheduling24: boolean; quietHours: string };
