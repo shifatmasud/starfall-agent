@@ -264,4 +264,11 @@ assert.match(rule(settings, ".connector-tail-computer"),
   /margin-top: calc\(-1 \* \(var\(--shade-space-m\) \+ var\(--shade-space-2xs\)\)\);/);
 assert.match(settings,
   /\.connector-tail-custom,\n\.settings-card-helper\.connector-tail-note \{[^}]*margin-top: calc\(-1 \* var\(--shade-space-m\)\);/s);
+// Account actions boundary (2027-01-01): detail-stack page gap +
+// Theme row bottom inset M stacked to 44px above Sign out, past
+// the 32px page step of every other Account boundary. The actions
+// chunk cancels the row inset, net page 32.
+assert.match(rule(styles, ".account-actions"),
+  /margin: calc\(-1 \* var\(--shade-space-m\)\) 0 0;/);
+
 console.log("proximity scale ok");

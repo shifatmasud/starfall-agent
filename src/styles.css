@@ -1672,7 +1672,14 @@ button[data-success] svg { flex: none; display: block; }
      takes the group step, never the related gap of an ordinary
      pair (visual audit 2026-12-31). */
   gap: var(--space-group);
-  margin: 0;
+  /* Preferences boundary (visual audit 2027-01-01): the detail
+     stack page gap stacked on the Theme row's bottom inset M, so
+     the visible Theme control sat 44px above Sign out — past the
+     32px page step every other Account boundary takes (profile->
+     cloud, cloud->Preferences). Cancelling the row inset puts the
+     actions chunk at the page step: related 8 < group 16 <
+     section 24 < page 32, no step above page. */
+  margin: calc(-1 * var(--shade-space-m)) 0 0;
 }
 /* Keep/Yes confirm pair (visual audit 2026-12-31): the safe and
    irreversible choices sat 8px apart — the related gap of an
