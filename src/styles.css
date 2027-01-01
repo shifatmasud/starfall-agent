@@ -350,7 +350,7 @@ button[data-success] svg { flex: none; display: block; }
    the + button moves Space M right into the pair. */
 .rail-chat-actions { display:inline-flex; align-items:center; gap:0; }
 .rail-chat-actions > button + button { margin-left:calc(-1 * var(--shade-space-m)); }
-.rail-search-clear { flex:none; width:auto; height:auto; min-width:var(--shade-space-5xl); min-height:var(--shade-space-5xl); border:none; border-radius:50%; background:transparent; color:var(--shade-base-content-1); cursor:pointer; }
+.rail-search-clear { display:inline-flex; align-items:center; justify-content:center; flex:none; width:auto; height:auto; min-width:var(--shade-space-5xl); min-height:var(--shade-space-5xl); border:none; border-radius:50%; background:transparent; color:var(--shade-base-content-1); cursor:pointer; }
 .rail-chat-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .rail-chat-date { flex:none; font-size:var(--shade-label-s-size); line-height:var(--shade-label-s-lh); font-weight:var(--shade-label-s-weight); letter-spacing:var(--shade-label-s-ls); color:var(--shade-base-content-2); }
 .rail-chat-row.is-active .rail-chat-open { font-weight:var(--shade-title-s-weight); }

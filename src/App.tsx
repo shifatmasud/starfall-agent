@@ -4761,7 +4761,7 @@ export default function App() {
                       // mcp-key Done) so keyboard place is not lost.
                       document.querySelector<HTMLInputElement>('input[aria-label="Search chats"]')?.focus({ preventScroll: true });
                       setChatSearch("");
-                    }}>×</RowButton>
+                    }}><X size={16} weight="regular" aria-hidden="true" /></RowButton>
                   </motion.span>
                 )}
               </AnimatePresence>
