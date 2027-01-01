@@ -230,5 +230,12 @@ assert.match(rule(styles, ".more-body"), /gap: var\(--space-related\)/);
 assert.match(rule(settings, ".settings-input-row .mcp-guide-url"), /margin: 0;/);
 assert.match(rule(settings, ".settings-input-row:has(> .mcp-guide-url)"),
   /row-gap: var\(--space-related\);/);
+// Account profile (visual audit 2027-01-01): transparent, borderless
+// profile carried Space M vertical padding, so the avatar started
+// 12px below every other settings page's first content and sat 46px
+// above "Your Starfall cloud", past the 32px page step. Padding 0;
+// the stack gaps alone set both boundaries.
+assert.match(rule(styles, ".account-profile"), /padding: 0;/);
+assert.doesNotMatch(rule(styles, ".account-profile"), /padding: var\(--shade-space-m\) 0;/);
 
 console.log("proximity scale ok");

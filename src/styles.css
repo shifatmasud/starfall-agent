@@ -1610,7 +1610,14 @@ button[data-success] svg { flex: none; display: block; }
   align-items: center;
   gap: var(--shade-space-l);
   margin: 0;
-  padding: var(--shade-space-m) 0;
+  /* No vertical padding (visual audit 2027-01-01): the profile is
+     transparent with no border, so its Space M inset was invisible
+     spacing double-counted on both sides — the avatar started 12px
+     below every other settings page's first content and sat 46px
+     above "Your Starfall cloud", past the 32px page step. With 0
+     the stack gaps alone set both boundaries: first content on the
+     shared line, page 32 below the profile. */
+  padding: 0;
   background: transparent;
   border: none;
 }
