@@ -176,6 +176,7 @@ import {
 // Settings is off the home path: lazy chunk, preloaded on idle below.
 const loadSettings = () => import("./components/SettingsView");
 const SettingsView = lazy(() => loadSettings().then((m) => ({ default: m.SettingsView })));
+import { Spring } from "./designTokens.js";
 import {
   applyShadeTokens,
   shadeTokens,
@@ -1507,7 +1508,7 @@ export default function App() {
 
   useEffect(() => {
     registerServiceWorker(() => setUpdateReady(true));
-    window.setTimeout(() => { void loadSettings(); }, 2500);
+    window.setTimeout(() => { void loadSettings(); }, 500);
     const onPrompt = (e: Event) => { e.preventDefault(); setInstallEvent(e as InstallPromptEvent); };
     const onInstalled = () => {
       setInstalled(true); setInstallEvent(null);
@@ -4695,6 +4696,8 @@ export default function App() {
       />
 
       <aside
+        onPointerEnter={() => { void loadSettings(); }}
+        onFocus={() => { void loadSettings(); }}
         id="side-panel"
         ref={sidePanelRef}
         className={`rail ${panelOpen ? "is-open" : ""}`}
@@ -4822,7 +4825,7 @@ export default function App() {
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "connectors" }); }}
           >
             {(railSection === "connectors" || railSection === "upsy") && (
-              <motion.span layout="position" layoutId="rail-active-bg" transition={{ duration: 0 }} className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
+              <motion.span layout="position" layoutId="rail-active-bg" transition={Spring.Segmented} className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
             )}
             <motion.span layout="position" className="rail-icon-box">
               <MorphIcon
@@ -4842,7 +4845,7 @@ export default function App() {
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "mcp" }); }}
           >
             {railSection === "mcp" && (
-              <motion.span layout="position" layoutId="rail-active-bg" transition={{ duration: 0 }} className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
+              <motion.span layout="position" layoutId="rail-active-bg" transition={Spring.Segmented} className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
             )}
             <motion.span layout="position" className="rail-icon-box">
               <MorphIcon
@@ -4862,7 +4865,7 @@ export default function App() {
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "memory" }); }}
           >
             {railSection === "memory" && (
-              <motion.span layout="position" layoutId="rail-active-bg" transition={{ duration: 0 }} className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
+              <motion.span layout="position" layoutId="rail-active-bg" transition={Spring.Segmented} className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
             )}
             <motion.span layout="position" className="rail-icon-box">
               <MorphIcon
@@ -4882,7 +4885,7 @@ export default function App() {
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "schedules" }); }}
           >
             {railSection === "schedules" && (
-              <motion.span layout="position" layoutId="rail-active-bg" transition={{ duration: 0 }} className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
+              <motion.span layout="position" layoutId="rail-active-bg" transition={Spring.Segmented} className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
             )}
             <motion.span layout="position" className="rail-icon-box">
               <MorphIcon
@@ -4902,7 +4905,7 @@ export default function App() {
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "key" }); }}
           >
             {railSection === "key" && (
-              <motion.span layout="position" layoutId="rail-active-bg" transition={{ duration: 0 }} className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
+              <motion.span layout="position" layoutId="rail-active-bg" transition={Spring.Segmented} className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
             )}
             <motion.span layout="position" className="rail-icon-box">
               <MorphIcon
@@ -4924,7 +4927,7 @@ export default function App() {
               onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "install" }); }}
             >
               {railSection === "install" && (
-                <motion.span layout="position" layoutId="rail-active-bg" transition={{ duration: 0 }} className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
+                <motion.span layout="position" layoutId="rail-active-bg" transition={Spring.Segmented} className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
               )}
               <motion.span layout="position" className="rail-icon-box">
                 <MorphIcon
@@ -4948,7 +4951,7 @@ export default function App() {
             onClick={(e) => { e.preventDefault(); navigate({ page: "settings", section: "account" }); }}
           >
             {railSection === "account" && (
-              <motion.span layout="position" layoutId="rail-active-bg" transition={{ duration: 0 }} className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
+              <motion.span layout="position" layoutId="rail-active-bg" transition={Spring.Segmented} className="rail-active-bg" data-layout="true" data-layout-id="rail-active-bg" aria-hidden="true" />
             )}
             {github?.user ? (
               <span key="user" style={{ display: "contents" }}>

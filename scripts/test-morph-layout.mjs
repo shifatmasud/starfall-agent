@@ -197,18 +197,19 @@ check("NO page transition: no ease/spring on page swap (Shifat 2026-12-30 22:33)
   assert.ok(!/motion\.|AnimatePresence|transition|spring|ease|initial=|animate=|exit=/.test(swap),
     "PageSwap must be a plain instant jump cut, no ease/spring");
   assert.ok(!(app + settingsView + primitives).includes("MorphPageSwap"), "MorphPageSwap name must not return");
-  // Rail active pill snaps to the new page row, never spring-glides.
+  // Page content switches instant; rail tab pill glides in parallel
+  // (Shifat 2027-01-01: do not wait tab anim, content immediate).
   const pills = app.match(/layoutId="rail-active-bg"[^>]*>/g) ?? [];
-  assert.ok(pills.length >= 5 && pills.every((t) => t.includes("transition={{ duration: 0 }}")),
-    "rail-active-bg must transition duration 0 (no spring on page change)");
+  assert.ok(pills.length >= 5 && pills.every((t) => t.includes("transition={Spring.Segmented}")),
+    "rail-active-bg must glide with Spring.Segmented in parallel with instant content");
   // During the swap frame: MotionConfig duration 0 + CSS transition none,
   // so drawer/scrim/layout glides cannot ride the page change. In-page
   // component motion (StateLayer/accordion/input) is untouched after.
   assert.match(app, /<MotionConfig reducedMotion="user" transition=\{pageJump \? \{ duration: 0 \} : undefined\}>/,
     "pageJump must zero Framer transitions for the swap frame");
   assert.match(app, /is-page-jump/, "shell must carry is-page-jump during page swap");
-  assert.match(styles, /\.shell\.is-page-jump \*[\s\S]*?transition: none !important;/,
-    "is-page-jump must kill CSS transitions during page swap");
+  assert.match(styles, /\.shell\.is-page-jump \*:not\(\.rail, \.rail \*, \.panel-scrim\)[\s\S]*?transition: none !important;/,
+    "is-page-jump kills page CSS transitions but never rail/drawer tab motion");
   assert.doesNotMatch(styles, /::view-transition/, "no view-transition page animation");
   // Greeting page carries no enter/exit page morph props.
   const greeting = read("src/components/HomeGreeting.tsx");

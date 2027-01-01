@@ -236,11 +236,13 @@ button[data-success] svg { flex: none; display: block; }
    drawer slide). No transform, gradient, feather or transition. */
 /* No page transition (Shifat 2026-12-30 22:33 "Rm transitions from
    page. No ease or spring"): during the page-swap frame every CSS
-   transition is off, so drawer/scrim/composer cannot ease along with
-   the page change. In-page component transitions return next frame. */
-.shell.is-page-jump *,
-.shell.is-page-jump *::before,
-.shell.is-page-jump *::after {
+   transition is off, so composer/page cannot ease along with the
+   page change. Rail tab pill + drawer keep their motion in parallel
+   (Shifat 2027-01-01: content immediate, tab anim parallel, never
+   wait for it). In-page transitions return next frame. */
+.shell.is-page-jump *:not(.rail, .rail *, .panel-scrim),
+.shell.is-page-jump *:not(.rail, .rail *, .panel-scrim)::before,
+.shell.is-page-jump *:not(.rail, .rail *, .panel-scrim)::after {
   transition: none !important;
 }
 
