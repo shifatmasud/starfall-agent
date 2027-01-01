@@ -13,6 +13,7 @@ export const CLOUDFLARE_OAUTH_SCOPE = "account-settings.read";
 import { cloudflareConfigured, readSession, sessionCookie, sha256Hex, signPayload, verifyPayload } from "../_auth.js";
 import { canonicalEntryUrl, isDeploymentOwner } from "../_owner.js";
 import { hostedAllowed, hostedEnabled } from "../_hosted.js";
+import { resolveCloudflareProfile } from "../_cf-profile.js";
 import { PROVISION_SCOPES, provisionOwnStarfall, type Release } from "../_provision.js";
 import { createHandoffToken, verifyHandoffToken } from "../_handoff.js";
 const b64url=(b:Uint8Array)=>btoa(String.fromCharCode(...b)).replaceAll("+","-").replaceAll("/","_").replaceAll("=","");
@@ -127,9 +128,10 @@ export async function callback(req:Request):Promise<Response>{
   const token=await tokenRes.json() as {access_token?:string};
   if(!token.access_token) return plainRetry(ret,"no_token",502);
   const auth={Authorization:`Bearer ${token.access_token}`};
-  const [infoRes,accountsRes]=await Promise.all([
+  const [infoRes,accountsRes,userRes]=await Promise.all([
     fetch("https://dash.cloudflare.com/oauth2/userinfo",{headers:auth,signal:AbortSignal.timeout(10000)}).catch(()=>null),
     fetch("https://api.cloudflare.com/client/v4/accounts?per_page=50",{headers:auth,signal:AbortSignal.timeout(10000)}).catch(()=>null),
+    fetch("https://api.cloudflare.com/client/v4/user",{headers:auth,signal:AbortSignal.timeout(10000)}).catch(()=>null),
   ]);
   const infoRaw=infoRes?.ok?await infoRes.json() as Record<string,unknown>:{};
   const info=(infoRaw.result&&typeof infoRaw.result==="object"?infoRaw.result:infoRaw) as Record<string,unknown>;
@@ -139,12 +141,12 @@ export async function callback(req:Request):Promise<Response>{
   const account=pickAccount(accounts,{email:infoEmail,pinned,provision:provisionFlow});
   // Account names look like "owner@example.com's Account" — recover the
   // email when userinfo is unavailable without the openid scope.
-  const accountEmail=(account?.name??"").match(/[\w.+-]+@[\w-]+\.[\w.-]+/)?.[0]??"";
-  const email=String(info.email??accountEmail).trim().toLowerCase();
-  const name=String(info.name??info.given_name??"").trim();
+  const cfUserRaw=userRes?.ok?await userRes.json().catch(()=>null) as {result?:Record<string,unknown>}|null:null;
+  const profile=resolveCloudflareProfile({userinfo:info,cfUser:cfUserRaw?.result??{},account});
+  const email=profile.email; const name=profile.name;
   const sub=String(info.sub??info.id??account?.id??(email?await sha256Hex(`cloudflare:${email}`):""));
   if(!sub) return plainRetry(ret,"no_identity",502);
-  const user={sub,login:email||name||"owner",name,avatar:String(info.picture??""),email,accountId:account?.id??pinned};
+  const user={sub,login:email||name||"owner",name,avatar:profile.avatar,email,accountId:account?.id??pinned};
   const clear0="HttpOnly; Secure; SameSite=Lax; Path=/api/auth; Max-Age=0";
   const clearCookies:[string,string][]=[["Set-Cookie",`starfall_oauth_state=; ${clear0}`],["Set-Cookie",`starfall_oauth_verifier=; ${clear0}`],["Set-Cookie",`starfall_auth_next=; ${clear0}`],["Set-Cookie",`starfall_auth_return=; ${clear0}`]];
   if(provisionFlow){
