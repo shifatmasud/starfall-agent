@@ -11,6 +11,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState<AuthState>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
+    // Legacy door: pages on start.* go to the one link. (Worker
+    // redirects deep paths; the root shell is asset-served, so the
+    // gate finishes the job. Auth API on start.* stays alive.)
+    if (window.location.hostname === "start.starfall.page") {
+      window.location.replace(`https://starfall.page${window.location.pathname}${window.location.search}${window.location.hash}`);
+      return;
+    }
     let live = true;
     void fetch("/api/auth/me", { credentials: "same-origin" })
       .then(async (r) => { if (!r.ok) throw new Error("auth"); return r.json(); })

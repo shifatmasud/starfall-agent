@@ -261,6 +261,7 @@ delete globalThis.__STARFALL_BROWSER;
   const gate=read("../src/components/AuthGate.tsx");
   assert.match(gate,/Create my Starfall/); assert.match(gate,/Sign in with Cloudflare/);
   assert.doesNotMatch(gate,/mode === "entry"|Sign in to your private cloud|I already have my Starfall/,"one gate every host, no mode branch");
+  assert.match(gate,/start\.starfall\.page/,"legacy root shell redirects to one link");
   const ctx={waitUntil(p){Promise.resolve(p).catch(()=>{})}};
   const entryEnv={STARFALL_MODE:"entry",OWNER:{idFromName:()=>"owner",get:()=>stub},ASSETS:{async fetch(){return new Response("shell",{status:200})}}};
   assert.match(read("../wrangler.entry.jsonc"),/"run_worker_first": true/,"entry worker runs first so legacy root redirect fires");
