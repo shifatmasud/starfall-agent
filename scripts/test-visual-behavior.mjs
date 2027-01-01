@@ -470,7 +470,7 @@ check("one preloader only: metallic 3D logo, no second AuthGate loader", () => {
   const index = read("index.html");
   // While sign-in checks, AuthGate keeps the exact index #boot
   // metallic logo (same versioned URLs) — no flat star, no copy.
-  assert.match(gate, /if \(!auth && !failed\) return \(/, "auth-check must keep metallic boot logo");
+  assert.match(gate, /if \(\(!auth \|\| !pageLoaded\) && !failed\) return \(/, "loader stays until auth + page load done, metallic boot logo");
   assert.ok(!gate.includes("Opening your private cloud"), "second preloader copy returned");
   for (const asset of ["loader.webp", "loader-static.webp"]) {
     const v = (s) => s.match(new RegExp(`/${asset.replace(".", "\\.")}\\?v=([a-f0-9]+)`))?.[1];

@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const greeting = readFileSync("src/components/HomeGreeting.tsx", "utf8");
+assert.doesNotMatch(greeting, /framer-motion|motion\./, "greeting has no appear/layout animation");
+const gate = readFileSync("src/components/AuthGate.tsx", "utf8");
+assert.match(gate, /readyState === "complete"|addEventListener\("load"/, "loader waits for page load done");
+assert.match(gate, /pageLoaded/, "loader gated on pageLoaded");
+const profile = readFileSync("api/_cf-profile.ts", "utf8");
+assert.match(profile, /d=identicon/, "hosted avatar always generated, never blank");
+assert.doesNotMatch(profile, /method: "HEAD"/, "no gravatar probe that can return blank");
+console.log("greeting loader avatar ok");

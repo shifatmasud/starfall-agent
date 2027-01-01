@@ -10,6 +10,15 @@ type AuthState = { configured?: boolean; hostedConfigured?: boolean; user?: unkn
 export function AuthGate({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState<AuthState>(null);
   const [failed, setFailed] = useState(false);
+  // Functional loader (Shifat 2027-01-01): stays until page load fully
+  // done (window load), then goes. Never decorative timing.
+  const [pageLoaded, setPageLoaded] = useState(() => document.readyState === "complete");
+  useEffect(() => {
+    if (document.readyState === "complete") { setPageLoaded(true); return; }
+    const done = () => setPageLoaded(true);
+    window.addEventListener("load", done, { once: true });
+    return () => window.removeEventListener("load", done);
+  }, []);
   useEffect(() => {
     // Legacy door: pages on start.* go to the one link. (Worker
     // redirects deep paths; the root shell is asset-served, so the
@@ -30,13 +39,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
   // their own home, never a broken signed-in shell on this one.
   const user = auth?.owner || auth?.hosted ? auth?.user : null;
   const provisionFailed = new URLSearchParams(window.location.search).get("provision") === "failed";
-  if (user) return <>{children}</>;
+  if (user && pageLoaded) return <>{children}</>;
   // One preloader only (Shifat 2026-12-27): while sign-in checks,
   // keep the exact metallic 3D logo from index.html #boot — same
   // markup/classes/versioned URLs, seamless handoff, no second
   // flat-star "Opening…" card, no fade. Version sync is test-locked
   // and scripts/render-loader-frames.mjs re-stamps both files.
-  if (!auth && !failed) return (
+  if ((!auth || !pageLoaded) && !failed) return (
     <div id="boot" role="status" aria-label="Loading Starfall"><div className="boot-stage"><picture><source media="(prefers-reduced-motion: reduce)" srcSet="/loader-static.webp?v=4b5543b5" /><img className="boot-img" src="/loader.webp?v=ba76f841" width={168} height={168} alt="" fetchPriority="high" decoding="sync" /></picture></div></div>
   );
   return (

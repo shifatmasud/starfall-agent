@@ -1,5 +1,3 @@
-import { motion, useReducedMotion } from "framer-motion";
-
 export interface HomeGreetingUser {
   name?: string | null;
   login?: string | null;
@@ -24,26 +22,17 @@ export function deriveFirstName(user: HomeGreetingUser | null | undefined): stri
 }
 
 /**
- * Gemini-style personal home greeting for the Starfall home screen.
- * Greeting only — no subtitle, no home actions. Styled with Shade-DS tokens
- * and native Motion layout morph (reduced-motion safe, no fade/blur):
- * name arriving / stage centering changes glide instead of jumping.
+ * Gemini-style personal home greeting. No appear animation
+ * (Shifat 2027-01-01): plain static text, instant.
  */
 export function HomeGreeting({ user }: HomeGreetingProps) {
-  const reducedMotion = useReducedMotion();
   const firstName = deriveFirstName(user);
   const greetingText = firstName ? `Hello, ${firstName}!` : "Hello!";
 
   return (
-    <motion.div
-      layout={reducedMotion ? false : "position"}
-      className="empty-state home-greeting"
-      // No page transition (Shifat 2026-12-30 22:33): greeting<->
-      // thread is an instant jump cut, no enter/exit ease or spring.
-      initial={false}
-    >
+    <div className="empty-state home-greeting">
       {/* Greeting is display text, not a second h1: the shell owns the one h1. */}
-      <motion.p layout="position" className="home-greeting-title">{greetingText}</motion.p>
-    </motion.div>
+      <p className="home-greeting-title">{greetingText}</p>
+    </div>
   );
 }

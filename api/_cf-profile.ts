@@ -55,23 +55,15 @@ export function hostedDisplayName(user: { name?: string; email?: string; login?:
   return prettifyEmailName(email);
 }
 
-const cache = new Map<string, { url: string; at: number }>();
-/** Hosted avatar: stored provider picture, else their Gravatar. */
+/** Hosted avatar: stored provider picture, else Gravatar identicon
+ * generated from their own email hash — always an image, never
+ * blank/broken (d=404 probe left users with no avatar live). */
 export async function resolveHostedAvatarUrl(
   user: { avatar?: string; email?: string; login?: string },
-  fetchFn: typeof fetch = fetch,
 ): Promise<string> {
   if (user.avatar) return user.avatar;
   const email = emailOf(user.email ?? user.login ?? "");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return "";
-  const hit = cache.get(email);
-  if (hit && Date.now() - hit.at < (hit.url ? 86_400_000 : 3_600_000)) return hit.url;
-  let url = "";
-  try {
-    const g = await gravatarUrl(email);
-    const r = await fetchFn(g, { method: "HEAD", signal: AbortSignal.timeout(4000) });
-    if (r.status === 200) url = g;
-  } catch { /* initials fallback */ }
-  cache.set(email, { url, at: Date.now() });
-  return url;
+  const g = await gravatarUrl(email);
+  return g.replace("d=404", "d=identicon");
 }
