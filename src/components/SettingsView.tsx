@@ -502,6 +502,7 @@ export function SettingsView({
                         type="button"
                         variant="destructive"
                         size="M"
+                        data-connector-action="disconnect"
                         onClick={() => void handleDisconnectUpsy()}
                       >
                         Disconnect

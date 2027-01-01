@@ -434,7 +434,10 @@
    one in its slip path. Every other destructive boundary in
    settings already takes the group step (schedule Delete, memory
    Forget, account Delete, Keep/Yes); these two were the last at
-   related. The extra margin lifts them to group 16. */
+   related. The extra margin lifts them to group 16. Upsy's
+   Disconnect (2027-01-01) carries the same data hook: it sat 8px
+   from Test connection, the one connected Disconnect still at
+   the related gap, so it takes the same group step. */
 .settings-card-actions > [data-connector-action="disconnect"],
 .settings-card-actions > [data-chatgpt-action="disconnect"] {
   margin-left: calc(var(--space-group) - var(--space-related));

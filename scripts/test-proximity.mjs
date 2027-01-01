@@ -120,7 +120,12 @@ assert.match(rule(settings, "#custom-connectors-body:has(.connector-body) > [dat
 // Destructive Disconnect boundary (visual audit 2026-12-31):
 // connector Pause|Disconnect and ChatGPT Manage usage|Disconnect
 // take the group step, like every other destructive boundary.
+// Upsy Test connection|Disconnect (2027-01-01) was the last
+// connected Disconnect at the related 8px: its button carries the
+// same data hook so the group-step rule reaches it too.
 assert.match(settings, /\.settings-card-actions > \[data-connector-action="disconnect"\],\n\.settings-card-actions > \[data-chatgpt-action="disconnect"\] \{[^}]*margin-left: calc\(var\(--space-group\) - var\(--space-related\)\);/s);
+assert.match(readFileSync("src/components/SettingsView.tsx", "utf8"),
+  /data-connector-action="disconnect"\s*\n\s*onClick=\{\(\) => void handleDisconnectUpsy\(\)\}/);
 // MCP Create chunk (2026-12-31): helper->Create was 20px (group gap
 // M + actions margin related) while Create->first saved key was 12px,
 // grouping the button with the list below over its own heading/helper.
