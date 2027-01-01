@@ -135,6 +135,11 @@ assert.match(readFileSync("src/components/SettingsView.tsx", "utf8"),
 // Net related 8 above Create, net group 16 down to the key list.
 assert.match(rule(settings, ".settings-card-actions:has(> [data-mcp-key-create])"),
   /margin-top: calc\(var\(--space-related\) - var\(--shade-space-m\)\)/);
+// MCP shown-once actions (2027-01-01): Copy config/Done kept the
+// stacked 20px helper gap Create was fixed out of, off the ladder,
+// while code below and normal-state Create both sit at related 8.
+assert.match(rule(settings, '.settings-card-actions:has(> [data-mcp-key-action="copy-config"])'),
+  /margin-top: calc\(var\(--space-related\) - var\(--shade-space-m\)\)/);
 assert.match(rule(settings, "[data-mcp-key-row]"),
   /margin-top: calc\(var\(--space-group\) - var\(--shade-space-m\)\)/);
 // Forget everything (2026-12-31): page stack gap + Space S padding

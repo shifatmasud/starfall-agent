@@ -815,6 +815,16 @@
 .settings-card-actions:has(> [data-mcp-key-create]) {
   margin-top: calc(var(--space-related) - var(--shade-space-m));
 }
+/* MCP shown-once actions (visual audit 2027-01-01): Copy config/Done
+   kept the stacked 20px above them (group gap M + actions margin
+   related) that Create was fixed out of — off the 8/16/24/32 ladder,
+   while the code block below them sat at related 8 and Create in the
+   normal state sits related 8 under the same helper. The one
+   irreversible action pair floated looser from its helper than every
+   sibling boundary on the page. Same net related 8 above the pair. */
+.settings-card-actions:has(> [data-mcp-key-action="copy-config"]) {
+  margin-top: calc(var(--space-related) - var(--shade-space-m));
+}
 [data-mcp-key-row] {
   margin-top: calc(var(--space-group) - var(--shade-space-m));
   /* One Revoke column (visual audit 2026-12-31): the phone
