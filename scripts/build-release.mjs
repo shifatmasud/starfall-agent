@@ -31,7 +31,13 @@ const assets = walk(dist).map(path => {
   const ext = extname(path);
   // Wrangler asset hash: sha256(content + extension), 32 hex chars.
   const hash = createHash("sha256").update(body).update(ext.slice(1)).digest("hex").slice(0, 32);
-  return { path: "/" + relative(dist, path), hash, size: body.length, type: TYPES[ext] ?? "application/octet-stream" };
+  const assetPath = "/" + relative(dist, path);
+  // _headers/_redirects are Cloudflare config: uploaded to the user's
+  // assets they apply, but the entry never serves them back, so the
+  // provisioner cannot fetch them. Inline their (tiny) content.
+  const inline = assetPath === "/_headers" || assetPath === "/_redirects";
+  return { path: assetPath, hash, size: body.length, type: TYPES[ext] ?? "application/octet-stream",
+    ...(inline ? { base64: body.toString("base64") } : {}) };
 }).sort((a, b) => a.path.localeCompare(b.path));
 const worker = readFileSync(join(out, "worker.js"));
 const version = createHash("sha256").update(worker).update(JSON.stringify(assets)).digest("hex").slice(0, 12);

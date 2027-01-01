@@ -80,7 +80,11 @@ export async function provisionOwnStarfall(input: ProvisionInput): Promise<{ url
     const prepared = await Promise.all(bucket.map(async (hash) => {
       const asset = byHash.get(hash);
       if (!asset) throw new Error(`Release asset missing for hash ${hash}`);
-      const blob = input.loadAsset ? await input.loadAsset(asset) : assetBlob(asset);
+      // Inline content wins: _headers/_redirects are Cloudflare config,
+      // never served as fetchable assets (loadAsset 404s on them), so
+      // the release inlines them base64 in the manifest.
+      const blob = (asset.base64 || asset.blob) ? assetBlob(asset)
+        : input.loadAsset ? await input.loadAsset(asset) : assetBlob(asset);
       const bytes = new Uint8Array(await blob.arrayBuffer());
       let bin = ""; for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
       return { hash, type: asset.type, body: btoa(bin) };
