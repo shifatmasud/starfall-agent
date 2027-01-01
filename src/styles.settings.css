@@ -527,6 +527,18 @@
   overflow-wrap: anywhere;
 }
 
+/* Record hint chunk (visual audit 2027-01-01, proximity lens): the
+   hint's own Space XS top margin stacked on the card's related gap,
+   so cadence->next-run sat 12px apart — on no ladder step, looser
+   than the related 8 title->cadence above it and exactly as loose
+   as hint->More below it, flattening the chunk hierarchy inside
+   every schedule, history and needs-yes card. No top margin here;
+   the card gap alone keeps the related step. Bottom margin stays,
+   so the boundary below the hint is unchanged. */
+.settings-record-item > .hint {
+  margin-top: 0;
+}
+
 /* Forget everything (visual audit 2026-12-31): the detail-stack page
    gap (32) plus this row's Space S top padding put the destructive
    action 40px below the last saved-memory card — farther than the

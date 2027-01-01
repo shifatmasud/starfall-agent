@@ -160,4 +160,10 @@ assert.match(rule(settings, ".connector-body .settings-card-helper"),
 assert.match(rule(settings, ".settings-input-row > [data-schedule-add]"),
   /align-self: center;/);
 
+// Record hint chunk (2027-01-01): hint XS top margin stacked on the
+// card related gap made text->hint 12px, off-ladder and looser than
+// title->text 8 inside the same card. Top margin netted out only.
+assert.match(rule(settings, ".settings-record-item > .hint"),
+  /margin-top: 0;/);
+
 console.log("proximity scale ok");
