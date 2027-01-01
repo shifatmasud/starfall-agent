@@ -5655,7 +5655,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     })}
                                   />
                                   <motion.span layout="position" className="mono">{tool.name.replaceAll("_", " ")}</motion.span>
-                                  <motion.span layout="position" className="pill">{plainScopeLabel(tool.scope)}{isDestructive(tool.scope) ? " · asks first" : ""}</motion.span>
+                                  <motion.span layout="position" className={`pill${isDestructive(tool.scope) ? " is-risky" : ""}`}>{plainScopeLabel(tool.scope)}{isDestructive(tool.scope) ? " · asks first" : ""}</motion.span>
                                 </motion.label>
                               ))}
                               </AnimatePresence>

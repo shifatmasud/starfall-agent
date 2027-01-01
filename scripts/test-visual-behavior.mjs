@@ -1722,4 +1722,14 @@ check("confirm Keep/Yes keeps its group gap", () => {
     "Keep/Yes pair must use the group gap, not related only");
 });
 
+// Risky tool scope must outrank safe scope (visual audit
+// 2027-01-01): Send/Delete "asks first" wore the same Content 2
+// grey as View in the connector action list.
+check("risky tool scope pill reads Warning tone", () => {
+  assert.match(app, /className=\{`pill\$\{isDestructive\(tool\.scope\) \? " is-risky" : ""\}`\}/,
+    "destructive scope pill must wear is-risky");
+  assert.match(styles, /\.pill\.is-risky \{ color: var\(--shade-warning-content-1\); \}/,
+    "is-risky must read Warning Content 1");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
