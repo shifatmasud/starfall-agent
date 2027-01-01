@@ -1251,8 +1251,8 @@ check("schedule plain-words field wraps the whole sentence", () => {
 check("AI settings rows share one full-width control column", () => {
   const settingsCss = readFileSync(new URL("../src/styles.settings.css", import.meta.url), "utf8");
   assert.match(settingsCss,
-    /\.ai-setting \{ display: grid; grid-template-columns: minmax\(0, 1fr\); gap: var\(--shade-space-xs\); \}/,
-    "ai-setting must be one column, label above control");
+    /\.ai-setting \{ display: grid; grid-template-columns: minmax\(0, 1fr\); gap: var\(--space-related\); \}/,
+    "ai-setting must be one column, label above control at related gap");
   assert.doesNotMatch(settingsCss, /\.ai-setting \{[^}]*1\.4fr/s,
     "no half-width right-hand select column");
 });

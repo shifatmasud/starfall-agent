@@ -316,5 +316,11 @@ assert.match(rule(styles, ".rail-search"),
   /margin-bottom: var\(--space-related\);/);
 assert.match(rule(styles, ".rail-chats:has(.rail-search) .rail-chats-empty"),
   /padding-top: 0;/);
+// AI selector label chunk (2027-01-01): every label sat XS 4px
+// above its control while Account Theme's segmented control and
+// every other label/helper->control pair keeps related 8px.
+// Both selector rules take the related token inside the chunk.
+assert.match(rule(settings, ".ai-setting"), /gap: var\(--space-related\);/);
+assert.match(rule(settings, ".ai-setting-segmented"), /gap: var\(--space-related\);/);
 
 console.log("proximity scale ok");

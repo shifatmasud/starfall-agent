@@ -885,10 +885,17 @@
    lifts its top boundary to the same group step: related 8
    inside a chunk, group 16 between chunks. */
 .ai-settings { display: flex; flex-direction: column; gap: var(--shade-space-l); margin-top: calc(var(--space-group) - var(--space-related)); }
-.ai-setting { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--shade-space-xs); }
+/* Label->control inside one selector chunk (visual audit
+   2027-01-01, proximity lens): the XS half-step left every label
+   4px above its control surface, while the same segmented control
+   on Account (Theme) and every other label/helper->control pair
+   in settings keeps the related 8px — one control, two chunk
+   rhythms, and the label read squeezed onto its field. Related
+   inside the chunk, group 16 between chunks. */
+.ai-setting { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-related); }
 .ai-setting > span { font-size: var(--shade-label-l-size); line-height: var(--shade-label-l-lh); font-weight: var(--shade-label-l-weight); color: var(--shade-base-content-2); }
 .ai-setting .shade-select, .ai-setting > div { min-width: 0; }
-.ai-setting-segmented { grid-template-columns: minmax(0, 1fr); gap: var(--shade-space-xs); }
+.ai-setting-segmented { grid-template-columns: minmax(0, 1fr); gap: var(--space-related); }
 
 /* MCP server guide: copyable link + config, Surface 2 + Radius L tokens.
    Link heading chunk (visual audit 2027-01-01): the generic .mono
