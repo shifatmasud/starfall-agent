@@ -387,6 +387,19 @@
   color: var(--shade-base-content-2);
 }
 
+/* AI key free-key hint (visual audit 2027-01-01, proximity lens):
+   the hint's own Space XS margin double-counted on both sides —
+   card gap S + XS above it (12px under the selector stack, on no
+   ladder step) and XS + the detail stack's page gap below it, so
+   "ChatGPT plan" sat 38px under the hint, past the 32px page step
+   every other settings boundary takes. Inside a card the card
+   gap alone sets the boundary: related 8 above the hint, page 32
+   below it. Hints elsewhere (schedule cadence, sync code) keep
+   their margin — only the direct card child is reset. */
+.settings-card > .hint {
+  margin: 0;
+}
+
 .settings-card-actions {
   display: flex;
   flex-wrap: wrap;

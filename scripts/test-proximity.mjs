@@ -270,5 +270,13 @@ assert.match(settings,
 // chunk cancels the row inset, net page 32.
 assert.match(rule(styles, ".account-actions"),
   /margin: calc\(-1 \* var\(--shade-space-m\)\) 0 0;/);
+// AI key free-key hint (visual audit 2027-01-01): its Space XS
+// margin double-counted both sides — 12px under the selector
+// stack (card gap S + XS) and 38px to "ChatGPT plan" (XS + page
+// gap + head offset), past the 32px page step. Direct card-child
+// hints take no margin; the card/stack gaps alone set related 8
+// above and page 32 below.
+assert.match(rule(settings, ".settings-card > .hint"), /margin: 0;/);
+assert.doesNotMatch(rule(settings, ".settings-card > .hint"), /margin: var/);
 
 console.log("proximity scale ok");
