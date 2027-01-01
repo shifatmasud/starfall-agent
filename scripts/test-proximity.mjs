@@ -193,5 +193,16 @@ assert.match(rule(settings, ".settings-card-head .settings-status-pill.mono"),
 // 12px below its helper. Stacked gap is Space S (related 8).
 assert.match(settings,
   /@media \(max-width:480px\)\{\.settings-theme-row\{[^}]*gap:var\(--shade-space-s\)/);
+// Cloud Sign in chunk (2027-01-01): Sign in with Cloudflare was a
+// bare card child at the related 8px gap under its helper — the
+// title->helper step — in both the Account cloud card and the
+// Connectors Computer card, while sibling card actions take the
+// group 16px via .settings-card-actions. The shared button wraps
+// in the actions row, so helper->action is one boundary (16).
+const app = readFileSync("src/App.tsx", "utf8");
+assert.match(app,
+  /settings-card-actions">\s*<Button[\s\S]{0,300}?onClick=\{startConnectVercel\}/);
+assert.match(rule(settings, ".settings-card-actions"),
+  /margin-top: var\(--space-related\)/);
 
 console.log("proximity scale ok");

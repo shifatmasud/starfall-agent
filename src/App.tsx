@@ -5320,16 +5320,28 @@ export default function App() {
               const startConnectVercel = () => {
                 window.location.assign("/api/auth/cloudflare");
               };
+              /* Same actions wrapper as every other settings card
+                 (visual audit 2027-01-01, proximity lens): as a bare
+                 card child, Sign in sat at the card's related 8px gap
+                 under its helper — the same step as title->helper, so
+                 the one primary action read as a third line of the
+                 text chunk — in both places it appears (Account cloud
+                 card, Connectors Computer card), while sibling card
+                 actions (Remove, Manage usage) take the group 16px
+                 (card gap + actions margin). Helper->action is one
+                 boundary everywhere. */
               const connectVercelButton = (
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="M"
-                  fullWidth
-                  onClick={startConnectVercel}
-                >
-                  Sign in with Cloudflare
-                </Button>
+                <motion.div layout="position" className="settings-card-actions">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="M"
+                    fullWidth
+                    onClick={startConnectVercel}
+                  >
+                    Sign in with Cloudflare
+                  </Button>
+                </motion.div>
               );
               const cloudSetupCard = (
                 <motion.section layout="position" className="settings-card" aria-label="Your Starfall cloud">
