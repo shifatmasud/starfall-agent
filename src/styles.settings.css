@@ -718,7 +718,17 @@
    builders note, not the form it extends. The pull-up nets the
    group step above Add (16px) and the XS margin nets the section
    step below it (24px). Scoped to an expanded form: with no form,
-   Add already hugs the trigger at 12px and must not move. */
+   Add already hugs the trigger at 12px and must not move.
+   Below Add the section step holds in both states (visual audit
+   2027-01-01, proximity lens): with no form expanded the XS margin
+   was missing, so "For builders" sat 20px under Add — body gap M
+   plus subblock padding S, on no ladder step — while the same
+   boundary took the section 24px once a form was expanded, and
+   the builders note read as part of the Add chunk it only
+   references. The XS margin is the boundary's, not the form's. */
+#custom-connectors-body > [data-custom-connector-add] {
+  margin-bottom: var(--shade-space-xs);
+}
 #custom-connectors-body:has(.connector-body) > [data-custom-connector-add] {
   margin-top: calc(var(--space-related) - var(--shade-space-m) - var(--shade-space-l));
   margin-bottom: var(--shade-space-xs);

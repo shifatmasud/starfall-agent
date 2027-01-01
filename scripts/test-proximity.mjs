@@ -119,6 +119,12 @@ assert.match(rule(settings, "#custom-connectors-body:has(.connector-body) > [dat
   /margin-top: calc\(var\(--space-related\) - var\(--shade-space-m\) - var\(--shade-space-l\)\)/);
 assert.match(rule(settings, "#custom-connectors-body:has(.connector-body) > [data-custom-connector-add]"),
   /margin-bottom: var\(--shade-space-xs\)/);
+// For builders boundary (2027-01-01): with no form expanded the XS
+// margin was missing, so "For builders" sat 20px under Add (body
+// gap M + subblock padding S, off-ladder) vs the section 24px with
+// a form expanded. The XS margin holds in both states.
+assert.match(rule(settings, "#custom-connectors-body > [data-custom-connector-add]"),
+  /margin-bottom: var\(--shade-space-xs\)/);
 
 // Destructive Disconnect boundary (visual audit 2026-12-31):
 // connector Pause|Disconnect and ChatGPT Manage usage|Disconnect
