@@ -216,5 +216,13 @@ assert.match(rule(settings, ".settings-card-actions"),
 assert.match(rule(styles, ".more-body"), /display: flex/);
 assert.match(rule(styles, ".more-body"), /flex-direction: column/);
 assert.match(rule(styles, ".more-body"), /gap: var\(--space-related\)/);
+// MCP link heading chunk (visual audit 2027-01-01): the generic
+// .mono Space XS margin stacked on the group gap M, putting
+// "Your MCP link" 16px above its link vs 12px for every sibling
+// heading on the page. No margin on the link; the wrapped phone
+// row takes the related row gap so link->Copy link stays 8px.
+assert.match(rule(settings, ".settings-input-row .mcp-guide-url"), /margin: 0;/);
+assert.match(rule(settings, ".settings-input-row:has(> .mcp-guide-url)"),
+  /row-gap: var\(--space-related\);/);
 
 console.log("proximity scale ok");

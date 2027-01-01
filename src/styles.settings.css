@@ -794,8 +794,15 @@
 .ai-setting .shade-select, .ai-setting > div { min-width: 0; }
 .ai-setting-segmented { grid-template-columns: minmax(0, 1fr); gap: var(--shade-space-xs); }
 
-/* MCP server guide: copyable link + config, Surface 2 + Radius L tokens. */
-.mcp-guide-url { flex: 1 1 auto !important; min-width: 0; white-space: normal; overflow-wrap: anywhere; word-break: break-all; font-size: var(--shade-body-m-size); color: var(--shade-base-content-1); }
+/* MCP server guide: copyable link + config, Surface 2 + Radius L tokens.
+   Link heading chunk (visual audit 2027-01-01): the generic .mono
+   Space XS margin stacked on the group gap M, so "Your MCP link"
+   sat 16px above its link while every sibling heading on the page
+   sits 12px above its content — the first chunk read looser than
+   the three below it. No margin here; the wrapped phone row takes
+   the related row gap so link->Copy link stays 8px. */
+.settings-input-row .mcp-guide-url { flex: 1 1 auto !important; min-width: 0; margin: 0; white-space: normal; overflow-wrap: anywhere; word-break: break-all; font-size: var(--shade-body-m-size); color: var(--shade-base-content-1); }
+.settings-input-row:has(> .mcp-guide-url) { row-gap: var(--space-related); }
 /* MCP key row identity: name/prefix + created moment chunked as one
    column, so identical "API key" rows differ by age at a glance and
    the identity out-reads the Revoke pill beside it. Tokens only. */
