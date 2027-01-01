@@ -494,6 +494,22 @@
   margin-left: calc(var(--space-group) - var(--space-related));
 }
 
+/* ChatGPT paste chunk (visual audit 2027-01-01): the paste field
+   shrink-wrapped inside the actions row — 226px wide on phone
+   against the 312px card column every other settings field fills,
+   and squeezed between Continue and Finish on desktop — so the
+   one field holding a long pasted address broke the card's right
+   edge and hid most of what was pasted. The chunk takes the full
+   row below Continue; the field fills the card column like its
+   Gemini sibling above. */
+/* Both wrappers on the path (MorphPresence inside the actions row,
+   MorphSwap around it, 581px in the 640px desktop column) take the
+   full row while the paste chunk is open. */
+.settings-card-actions > div:has([data-chatgpt-paste]) {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
 .settings-input-row {
   display: flex;
   align-items: stretch;

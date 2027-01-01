@@ -306,6 +306,12 @@ assert.match(readFileSync("src/App.tsx", "utf8"),
   /data-schedule-action="cancel-run"/);
 assert.match(rule(settings, '.confirm-bar [data-schedule-action="cancel-run"]'),
   /margin-left: calc\(var\(--space-group\) - var\(--space-related\)\);/);
+// ChatGPT paste chunk (2027-01-01): paste field shrink-wrapped to
+// 226px inside the actions row vs the 312px card column (desktop:
+// squeezed between Continue and Finish). Full row below Continue.
+assert.match(readFileSync("src/App.tsx", "utf8"), /data-chatgpt-paste="true"/);
+assert.match(rule(settings, ".settings-card-actions > div:has([data-chatgpt-paste])"),
+  /flex: 1 1 100%;/);
 
 // Sidebar search results gap (2027-01-01): the search pill sat
 // flush (0px) on the first chat row, both Base Surface 2, merging

@@ -6719,7 +6719,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 Continue with ChatGPT
                               </Button>
                               <MorphPresence open={chatgptStarted} collapseGap={shadeTokens.Space.S}>
-                                <motion.div layout="position" className="field-row">
+                                <motion.div layout="position" className="field-row" data-chatgpt-paste="true">
                                   <ShadeInput type="text" value={chatgptPaste}
                                     placeholder="Paste the 127.0.0.1 address here…"
                                     ariaLabel="ChatGPT callback address"
