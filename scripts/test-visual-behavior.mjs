@@ -1829,15 +1829,14 @@ check("add-connector pull-up only when last connector expanded", () => {
     "pull-up must not fire for a non-last expanded form");
 });
 
-// Selected rail fill steps past hover (visual audit 2027-01-01,
-// contrast lens): Surface 2 measured 245 light / 30 dark vs the 4%
-// hover StateLayer's 246 / 26 — a hovered chat/nav row read as a
-// second selected row. Both selected fills wear Surface 3.
-check("selected rail fill steps one surface past hover", () => {
-  assert.match(styles, /\.rail-chat-row\.is-active::before \{[^}]*background: var\(--shade-base-surface-3\);/s,
-    "active chat row must wear Surface 3");
-  assert.match(styles, /\.rail-active-bg \{[^}]*background: var\(--shade-base-surface-3\);/s,
-    "active nav pill must wear Surface 3");
+// Parked guard (Shifat 2027-01-01 "No park 3d70d11"): selected rail
+// fill stays Surface 2. The selected-vs-hover Surface 3 step was
+// parked and must never be re-offered or re-landed by audit slices.
+check("parked 3d70d11: selected rail fill stays Surface 2", () => {
+  assert.match(styles, /\.rail-chat-row\.is-active::before \{[^}]*background: var\(--shade-base-surface-2\);/s,
+    "active chat row must stay Surface 2 (parked 3d70d11)");
+  assert.match(styles, /\.rail-active-bg \{[^}]*background: var\(--shade-base-surface-2\);/s,
+    "active nav pill must stay Surface 2 (parked 3d70d11)");
 });
 
 console.log(`visual-behavior: ${n} checks passed`);

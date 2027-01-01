@@ -434,16 +434,11 @@ button[data-success] svg { flex: none; display: block; }
 }
 
 .rail-chat-row.is-active { color: var(--shade-base-content-1); }
-/* Selected steps one surface past hover (visual audit 2027-01-01,
-   contrast lens): Surface 2 measured 245 light / 30 dark against
-   the 4% hover StateLayer's 246 / 26 — selected-vs-hover 1.01:1
-   light, 1.04:1 dark, so a hovered row read as a second selected
-   row. Surface 3 reads 1.12:1 / 1.23:1 against hover, still calm. */
 .rail-chat-row.is-active::before {
   content: ""; position: absolute; left: 0; right: 0;
   top: 0; bottom: 0;
   border-radius: var(--shade-radius-l);
-  background: var(--shade-base-surface-3); pointer-events: none;
+  background: var(--shade-base-surface-2); pointer-events: none;
 }
 .rail-chat-open {
   display: flex;
@@ -538,9 +533,7 @@ button[data-success] svg { flex: none; display: block; }
   top: 0; bottom: 0;
   z-index: 0;
   border-radius: var(--shade-radius-l);
-  /* Surface 3, one step past the 4% hover layer — same selected-vs-
-     hover collision as .rail-chat-row.is-active above. */
-  background: var(--shade-base-surface-3);
+  background: var(--shade-base-surface-2);
   pointer-events: none;
 }
 
