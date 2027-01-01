@@ -364,6 +364,13 @@ button[data-success] svg { flex: none; display: block; }
 .rail-search {
   position: relative;
   margin-top: var(--shade-space-2xs);
+  /* Related gap below (visual audit 2027-01-01, proximity lens):
+     the search pill sat flush (0px) on the first chat row, and
+     both wear Base Surface 2, so the field and the active chat
+     merged into one grey blob — the empty line below search
+     already keeps Space S, the list kept none. Related 8
+     separates field from results it filters. */
+  margin-bottom: var(--space-related);
   display: flex;
   align-items: center;
   gap: var(--shade-space-s);
@@ -397,6 +404,10 @@ button[data-success] svg { flex: none; display: block; }
   line-height: var(--shade-body-s-lh);
   color: var(--shade-base-content-muted);
 }
+/* With search open its related bottom margin already sets the
+   Space S above the empty/no-match line; the line's own top
+   padding would double it to 16px, looser than the closed state. */
+.rail-chats:has(.rail-search) .rail-chats-empty { padding-top: 0; }
 .rail-chat-list {
   margin-top: 0;
   flex: 1;

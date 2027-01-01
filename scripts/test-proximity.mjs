@@ -300,4 +300,14 @@ assert.match(readFileSync("src/App.tsx", "utf8"),
 assert.match(rule(settings, '.confirm-bar [data-schedule-action="cancel-run"]'),
   /margin-left: calc\(var\(--space-group\) - var\(--space-related\)\);/);
 
+// Sidebar search results gap (2027-01-01): the search pill sat
+// flush (0px) on the first chat row, both Base Surface 2, merging
+// field and active chat into one blob; the empty line below search
+// already kept Space S. Related margin below search, and the empty
+// line drops its own top padding while search is open (no double).
+assert.match(rule(styles, ".rail-search"),
+  /margin-bottom: var\(--space-related\);/);
+assert.match(rule(styles, ".rail-chats:has(.rail-search) .rail-chats-empty"),
+  /padding-top: 0;/);
+
 console.log("proximity scale ok");
