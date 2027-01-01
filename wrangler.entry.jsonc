@@ -11,7 +11,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "keep_vars": true,
-  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/*", "!/assets/*", "!/release/*"] },
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true },
   "browser": { "binding": "BROWSER" },
   "durable_objects": { "bindings": [{ "name": "OWNER", "class_name": "StarfallOwner" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["StarfallOwner"] }],
