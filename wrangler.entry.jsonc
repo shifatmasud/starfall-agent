@@ -1,7 +1,7 @@
 {
   // Starfall entry Worker — same code as owner, entry mode only.
   // Legacy door: start.starfall.page pages redirect to starfall.page
-  // (one link for all); "/" runs worker first so the redirect fires.
+  // (one link for all); worker runs first so the redirect fires.
   // Stores no memory/chat/schedule/secret, runs no user cron.
   // Workers Builds deploy command:
   //   npx wrangler deploy --config wrangler.entry.jsonc
@@ -11,7 +11,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "keep_vars": true,
-  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/", "/index.html", "/api/*", "/mcp", "/.well-known/*"] },
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/*", "!/assets/*", "!/release/*"] },
   "browser": { "binding": "BROWSER" },
   "durable_objects": { "bindings": [{ "name": "OWNER", "class_name": "StarfallOwner" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["StarfallOwner"] }],

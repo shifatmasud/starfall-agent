@@ -263,7 +263,7 @@ delete globalThis.__STARFALL_BROWSER;
   assert.doesNotMatch(gate,/mode === "entry"|Sign in to your private cloud|I already have my Starfall/,"one gate every host, no mode branch");
   const ctx={waitUntil(p){Promise.resolve(p).catch(()=>{})}};
   const entryEnv={STARFALL_MODE:"entry",OWNER:{idFromName:()=>"owner",get:()=>stub},ASSETS:{async fetch(){return new Response("shell",{status:200})}}};
-  assert.match(read("../wrangler.entry.jsonc"),/"run_worker_first": \["\/",/,"entry root runs worker first so legacy redirect fires");
+  assert.match(read("../wrangler.entry.jsonc"),/"run_worker_first": \["\/\*",/,"entry worker runs first so legacy root redirect fires");
   const legacy=await workerMod.default.fetch(new Request("https://start.starfall.page/some/path?x=1"),entryEnv,ctx);
   assert.equal(legacy.status,302); assert.equal(legacy.headers.get("location"),"https://starfall.page/some/path?x=1","start pages redirect to one link");
   const legacyApi=await workerMod.default.fetch(new Request("https://start.starfall.page/api/auth/me"),entryEnv,ctx);
