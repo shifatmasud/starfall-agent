@@ -472,21 +472,31 @@ export function SettingsView({
                   </motion.p>
                   <MorphSwap activeKey={upsyStatus === "connected" ? "connected" : state.action === "connect" ? "connect" : "none"}>
                   {state.action === "connect" && (
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="M"
-                      fullWidth
-                      disabled={busy}
-                      onClick={handleConnectUpsy}
-                    >
-                      <LinkIcon size={16} aria-hidden="true" />
-                      <span>
-                        {upsyStatus === "connecting" && lastAction === "connect"
-                          ? "Starting sign-in…"
-                          : "Connect Upsy"}
-                      </span>
-                    </Button>
+                    /* Same actions wrapper as the connected branch below
+                       (visual audit 2027-01-01, proximity lens): as a bare
+                       card child, Connect sat at the card's related 8px
+                       gap under the helper — the same step as title->helper,
+                       so the one primary action read as a third line of the
+                       text chunk — while Test/Disconnect in this same card
+                       take the group 16px (card gap + actions margin).
+                       Helper->action is one boundary in both states. */
+                    <motion.div layout="position" className="settings-card-actions">
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="M"
+                        fullWidth
+                        disabled={busy}
+                        onClick={handleConnectUpsy}
+                      >
+                        <LinkIcon size={16} aria-hidden="true" />
+                        <span>
+                          {upsyStatus === "connecting" && lastAction === "connect"
+                            ? "Starting sign-in…"
+                            : "Connect Upsy"}
+                        </span>
+                      </Button>
+                    </motion.div>
                   )}
                   {upsyStatus === "connected" && (
                     <motion.div layout="position" className="settings-card-actions">

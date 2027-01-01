@@ -248,5 +248,13 @@ assert.match(rule(settings, "[data-cloud-confirm] > .settings-card-actions"),
 // hint->MORE and the 16px card inset below expanded Delete.
 assert.match(readFileSync("src/components/primitives.tsx", "utf8"),
   /marginTop: -shadeTokens\.Space\.M, marginBottom: -\(shadeTokens\.Space\.S \+ shadeTokens\.Space\.M\)/);
+// Upsy Connect chunk (2027-01-01): Connect was a bare card child at
+// the related 8px gap under the helper — the title->helper step —
+// while Test/Disconnect in the same card take the group 16px via
+// .settings-card-actions. Both Upsy states wrap their actions the
+// same way, so helper->action is one boundary (16) in both.
+const settingsView = readFileSync("src/components/SettingsView.tsx", "utf8");
+assert.match(settingsView,
+  /settings-card-actions">\s*<Button[\s\S]{0,400}?onClick=\{handleConnectUpsy\}/);
 
 console.log("proximity scale ok");
