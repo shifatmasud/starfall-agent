@@ -18,7 +18,14 @@ export function deriveFirstName(user: HomeGreetingUser | null | undefined): stri
   // older sessions stored name=login when the profile name was missing, and
   // /api/auth/me now refetches the real profile name for those sessions.
   if (!fullName || fullName.toLowerCase() === login) return "";
-  return fullName.split(/\s+/)[0] || "";
+  // Never greet with raw email/@handle (stored preferredName may hold
+  // one): fall back to prettified local-part, trailing digits stripped.
+  if (fullName.includes("@")) {
+    const local = fullName.replace(/^@+/, "").split("@")[0]?.split("+")[0] ?? "";
+    const part = local.split(/[._-]+/).map((p) => p.replace(/\d+$/, "")).find((p) => /[a-z]/i.test(p)) ?? "";
+    return part ? part.charAt(0).toUpperCase() + part.slice(1) : "";
+  }
+  return (fullName.split(/\s+/)[0] || "").replace(/^@+/, "").replace(/\d+$/, "");
 }
 
 /**

@@ -13,10 +13,18 @@ const clean = (v: unknown) => String(v ?? "").trim().replace(/\s+/g, " ").slice(
 const emailOf = (v: unknown) => clean(v).toLowerCase();
 
 export function prettifyEmailName(email: string): string {
-  const local = emailOf(email).split("@")[0]?.split("+")[0] ?? "";
-  const parts = local.split(/[._-]+/).filter((p) => /[a-z]/i.test(p));
+  const local = emailOf(email).replace(/^@+/, "").split("@")[0]?.split("+")[0] ?? "";
+  const parts = local.split(/[._-]+/).map((p) => p.replace(/\d+$/, "")).filter((p) => /[a-z]/i.test(p));
   if (!parts.length) return "";
   return parts.map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(" ").slice(0, 80);
+}
+
+/** A display name is never a raw email/@handle; trailing digits are
+ * username noise (jehaduddin72 -> Jehaduddin), real names untouched. */
+export function sanitizeDisplayName(value: unknown): string {
+  const raw = clean(value).replace(/^@+/, "").trim();
+  if (!raw || raw.includes("@")) return "";
+  return raw.split(" ").map((w) => w.replace(/\d+$/, "")).filter(Boolean).join(" ");
 }
 
 export function accountDisplayName(accountName: string, email: string): string {
@@ -34,11 +42,11 @@ export function resolveCloudflareProfile(input: {
   const cf = input.cfUser ?? {};
   const accountEmail = (input.account?.name ?? "").match(/[\w.+-]+@[\w-]+\.[\w.-]+/)?.[0] ?? "";
   const email = emailOf(info.email ?? cf.email ?? accountEmail);
-  const cfName = clean([clean(cf.first_name), clean(cf.last_name)].filter(Boolean).join(" "));
+  const cfName = sanitizeDisplayName([clean(cf.first_name), clean(cf.last_name)].filter(Boolean).join(" "));
   const name =
-    clean(info.name ?? info.given_name) ||
+    sanitizeDisplayName(info.name ?? info.given_name) ||
     cfName ||
-    accountDisplayName(input.account?.name ?? "", email) ||
+    sanitizeDisplayName(accountDisplayName(input.account?.name ?? "", email)) ||
     prettifyEmailName(email);
   const picture = clean(info.picture ?? cf.avatar ?? cf.picture);
   const avatar = /^https:\/\/(lh3\.googleusercontent\.com|avatars\.githubusercontent\.com|www\.gravatar\.com|secure\.gravatar\.com)\//.test(picture)
@@ -49,7 +57,7 @@ export function resolveCloudflareProfile(input: {
 
 /** Name for an existing hosted session (stored before profile resolve). */
 export function hostedDisplayName(user: { name?: string; email?: string; login?: string }): string {
-  const stored = clean(user.name);
+  const stored = sanitizeDisplayName(user.name);
   const email = emailOf(user.email ?? user.login ?? "");
   if (stored && stored.toLowerCase() !== email) return stored;
   return prettifyEmailName(email);

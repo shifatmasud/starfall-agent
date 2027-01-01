@@ -6744,7 +6744,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 </motion.span>
                               <motion.div layout="position" className="account-profile-meta">
                                 <motion.strong layout="position" className="account-profile-name">{github.user.name || github.user.login}</motion.strong>
-                                <motion.span layout="position" className="account-profile-handle">@{github.user.login}</motion.span>
+                                <motion.span layout="position" className="account-profile-handle">{github.user.login.includes("@") ? github.user.login : `@${github.user.login}`}</motion.span>
                               </motion.div>
                               <motion.span layout="position" className="pill account-status-pill">Signed in</motion.span>
                             </motion.div>
