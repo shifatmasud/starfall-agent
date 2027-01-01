@@ -1027,6 +1027,17 @@ check("connector status leads helper line, helper full width", () => {
     "status must flow inline at the head of the helper line");
   assert.match(settingsCss, /\.connector-row-helper \.connector-row-status \{[^}]*white-space: nowrap/,
     "status phrase must never break across lines");
+  // Optical contrast + hierarchy (2027-01-01): Not connected/Paused
+  // wore the pill's Content 2, identical to the helper after it and
+  // smaller (12px vs 14px) — the action-needed state was the
+  // quietest text in the row while Connected/Connecting read
+  // Content 1. Inline status is Content 1; is-error stays later in
+  // the sheet so Can't reach keeps its red at equal specificity.
+  assert.match(settingsCss, /\.connector-row-helper \.connector-row-status \{[^}]*color: var\(--shade-base-content-1\)/,
+    "connector row status must read Content 1, above the Content 2 helper");
+  assert.ok(settingsCss.indexOf(".connector-row-helper .connector-row-status") <
+    settingsCss.indexOf(".settings-status-pill.is-error"),
+    "is-error must stay after the inline status rule so error red wins");
   assert.ok(app.indexOf("connector-row-status ${statusTone}") <
     app.indexOf('{" · "}{server.note}'),
     "catalog status must precede the helper text");

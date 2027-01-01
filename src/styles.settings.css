@@ -224,11 +224,21 @@
 }
 .connector-row-helper .connector-row-status {
   /* Inline in the helper sentence: no pill padding, helper line
-     height, phrase never breaks across lines. */
+     height, phrase never breaks across lines.
+     Status reads Base Content 1 (visual audit 2027-01-01, optical
+     contrast + hierarchy): Connected/Connecting already did, but
+     Not connected/Paused fell back to the pill's Content 2 — the
+     same colour as the helper after it, at a smaller 12px than the
+     helper's 14px, so the one state that needs action was the
+     quietest text in the row and scanning meant reading every
+     sentence. Content 1 at Label M keeps title (16/600) > status
+     (12/500) > helper (14/400 Content 2); the later is-error rule
+     still wins at equal specificity, so Can't reach stays red. */
   display: inline;
   padding: 0;
   line-height: var(--shade-body-m-lh);
   white-space: nowrap;
+  color: var(--shade-base-content-1);
 }
 
 .connector-app-icon img {
