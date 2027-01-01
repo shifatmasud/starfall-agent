@@ -1409,8 +1409,8 @@ check("schedule More disclosure is flush with the card text edge", () => {
   assert.match(app, /bodyClassName="record-more-actions" flush/,
     "schedule More must use the flush disclosure");
   const primitives = read("src/components/primitives.tsx");
-  assert.match(primitives, /marginInline: -shadeTokens\.Space\.L, marginBottom: -shadeTokens\.Space\.S/,
-    "flush wrapper must cancel one Space.L inset and the Space.S bottom margin");
+  assert.match(primitives, /marginInline: -shadeTokens\.Space\.L, marginTop: -shadeTokens\.Space\.M, marginBottom: -\(shadeTokens\.Space\.S \+ shadeTokens\.Space\.M\)/,
+    "flush wrapper must cancel one Space.L inset, the Space.S bottom margin, and the Space.M vertical double-count (hint->MORE 28->16)");
 });
 
 // Connectors tail rows share the icon column (visual audit 2026-12-31):

@@ -264,7 +264,16 @@ export function MoreDisclosure({ label, ariaLabel, bodyClassName = "more-body", 
      belongs to (schedule card: MORE at x56, title at x40). The wrapper
      cancels exactly that one inset level (and the container's Space.S
      bottom margin, which double-counts against card padding) so header
-     and actions align with the card's text edge. Accordion clone exact. */
+     and actions align with the card's text edge. Accordion clone exact.
+     Vertical (visual audit 2027-01-01): the header's invisible inset
+     also stacked on the card's related gap, so MORE text sat 28px
+     below the Next/last hint and 32px above the card's bottom edge —
+     inside-card voids bigger than the 24px section gap between
+     cards, while title->cadence is related 8 and cadence->hint 12.
+     Space M pull-up top and bottom nets the group step: hint->MORE
+     16, and expanded the last action (Delete) keeps the card's 16px
+     bottom inset instead of floating 28px above the edge. The 48px
+     header hit box is unchanged; only invisible inset is cancelled. */
   flush?: boolean;
   children: ReactNode;
 }) {
@@ -277,7 +286,7 @@ export function MoreDisclosure({ label, ariaLabel, bodyClassName = "more-body", 
   return (
     <motion.div
       layout="position"
-      style={{ marginInline: -shadeTokens.Space.L, marginBottom: -shadeTokens.Space.S }}
+      style={{ marginInline: -shadeTokens.Space.L, marginTop: -shadeTokens.Space.M, marginBottom: -(shadeTokens.Space.S + shadeTokens.Space.M) }}
     >
       {disclosure}
     </motion.div>

@@ -242,5 +242,11 @@ assert.doesNotMatch(rule(styles, ".account-profile"), /padding: var\(--shade-spa
 // the only off-ladder content->action gap; net group 16.
 assert.match(rule(settings, "[data-cloud-confirm] > .settings-card-actions"),
   /margin-top: calc\(var\(--space-related\) - var\(--shade-space-xs\)\);/);
+// Schedule More chunk (2027-01-01): MORE text sat 28px below the
+// hint and 32px above the card edge — inside-card voids past the
+// 24px between-card section gap. Space M pull-up nets group 16
+// hint->MORE and the 16px card inset below expanded Delete.
+assert.match(readFileSync("src/components/primitives.tsx", "utf8"),
+  /marginTop: -shadeTokens\.Space\.M, marginBottom: -\(shadeTokens\.Space\.S \+ shadeTokens\.Space\.M\)/);
 
 console.log("proximity scale ok");
