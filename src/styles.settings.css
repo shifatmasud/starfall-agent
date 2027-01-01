@@ -305,6 +305,35 @@
   white-space: nowrap;
 }
 
+/* Long meta stays on the title line (visual audit 2027-01-01,
+   optical contrast + hierarchy): a long account name (291px at
+   360) could not fit beside the label, so the whole trail wrapped
+   under it — status dropped 28px off the title line, started at
+   the page edge (x24, outside the x60 label column), dragged the
+   chevron down with it and stood the row 94px tall among 70px
+   siblings, reading as a second label instead of quiet status.
+   Let the trail shrink and ellipsize the meta instead: label >
+   status > helper keeps one line each, chevron stays centred on
+   the title, every row hugs the same height. Short meta values
+   (None / 1 saved / Not set) never reach the shrink point. */
+.settings-list-first .settings-row-lead {
+  flex: 0 1 auto;
+}
+.settings-list-first .settings-row-trail {
+  /* Basis 0 so the trail never wraps under the label: flex-wrap
+     decides on base size before shrink, so a shrinkable auto basis
+     still wrapped. It takes the remaining title-line width and
+     right-aligns meta + chevron on the shared right column. */
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: flex-end;
+}
+.settings-list-first .settings-row-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* ---- Detail Cards & Controls ---- */
 
 /* Card sizing law (Shifat 2026-12-30): every card width 100% of its

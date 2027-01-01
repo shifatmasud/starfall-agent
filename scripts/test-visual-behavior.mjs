@@ -1839,4 +1839,16 @@ check("parked 3d70d11: selected rail fill stays Surface 2", () => {
     "active nav pill must stay Surface 2 (parked 3d70d11)");
 });
 
+// Long settings meta stays on the title line (visual audit
+// 2027-01-01, hierarchy lens): a 291px account name at 360 wrapped
+// the whole trail under the label (row 94px among 70px siblings,
+// status at the page edge, chevron dragged down). Trail basis 0 +
+// meta ellipsis keeps label > status > helper, one line each.
+check("long settings meta ellipsizes on the title line", () => {
+  assert.match(settings, /\.settings-list-first \.settings-row-trail \{[^}]*flex: 1 1 0;[^}]*justify-content: flex-end;/s,
+    "list trail must take remaining title-line width, never wrap under the label");
+  assert.match(settings, /\.settings-list-first \.settings-row-meta \{[^}]*overflow: hidden;[^}]*text-overflow: ellipsis;/s,
+    "long meta must ellipsize instead of dropping to its own line");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
