@@ -1749,4 +1749,15 @@ check("memory-save refusal alert wears error tone", () => {
     "helper is-error must read Error Content 1");
 });
 
+// Connector failure note must read error (visual audit
+// 2027-01-01, contrast lens): the expanded body's note carries
+// the connect error when unreachable/needs-https, but wore the
+// helper's Content 2 twin with the calm helper below it.
+check("connector failure note reads error tone", () => {
+  assert.match(app, /settings-card-helper\$\{server\.status === "unreachable" \|\| server\.status === "needs-https" \? " is-error" : ""\}/,
+    "failure note must wear is-error only when unreachable/needs-https");
+  assert.match(settings, /\.settings-card-helper\.is-error \{\s*color: var\(--shade-error-content-1\);/,
+    "is-error helper must read Error Content 1");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

@@ -5415,7 +5415,16 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                     </RowButton>
                     <AccordionBody open={isExpanded} id={`connector-body-${server.id}`} className="settings-disclosure-body connector-body">
                         <MorphPresence open={showNote} collapseGap={shadeTokens.Space.M}>
-                          <p className="settings-card-helper">{server.note}</p>
+                          {/* Failure reason reads error (visual audit
+                              2027-01-01, contrast lens): when a connect
+                              fails this note is the error itself ("Could
+                              not reach this connector…"), but it wore the
+                              helper's Base Content 2 at the same 14/400
+                              as the calm helper under it, so the reason
+                              whispered like an explanation. Same
+                              is-error condition as the row status pill;
+                              calm notes (Ready, Connecting…) stay grey. */}
+                          <p className={`settings-card-helper${server.status === "unreachable" || server.status === "needs-https" ? " is-error" : ""}`}>{server.note}</p>
                         </MorphPresence>
                         <motion.p layout="position" className="settings-card-helper">{cloudLabel(server)}</motion.p>
                         {(() => { const catalog = catalogForServer(server); return catalog ? (

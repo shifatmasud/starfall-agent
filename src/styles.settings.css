@@ -397,12 +397,14 @@
   color: var(--shade-base-content-2);
 }
 
-/* Memory-save refusal reads error (visual audit 2027-01-01,
-   contrast lens): the role=alert refusal ("That looks like a
-   secret, so I will not save it") wore the helper's Base
-   Content 2 at the same 14/400 as calm helper text, so a
-   refused save looked like an explanation. Same Error
-   Content 1 as every other settings error; helpers stay grey. */
+/* Error helper reads error (visual audit 2027-01-01, contrast
+   lens): two lines wore the helper's Base Content 2 at the same
+   14/400 as calm helper text — the memory-save role=alert refusal
+   ("That looks like a secret, so I will not save it") and a
+   connector's expanded-body failure note when unreachable/
+   needs-https — so a refusal and a connect error each whispered
+   like an explanation. Same Error Content 1 as every other
+   settings error; calm helpers stay grey. */
 .settings-card-helper.is-error {
   color: var(--shade-error-content-1);
 }
