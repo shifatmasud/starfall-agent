@@ -1818,4 +1818,15 @@ check("schedule cadence reads helper under its title", () => {
     "standalone record text must keep Body L");
 });
 
+// Add-connector pull-up only nets against the last form (visual
+// audit 2027-01-01, expanded-interior lens): the pull-up fired for
+// any open form, dragging Add 8px over a closed last row and 7px
+// under its status, so it read as that row's action.
+check("add-connector pull-up only when last connector expanded", () => {
+  assert.match(settings, /#custom-connectors-body:has\(li:last-child \.connector-body\) > \[data-custom-connector-add\] \{/,
+    "pull-up must scope to the last connector's form");
+  assert.doesNotMatch(settings, /#custom-connectors-body:has\(\.connector-body\)/,
+    "pull-up must not fire for a non-last expanded form");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

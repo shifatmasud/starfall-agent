@@ -874,11 +874,19 @@
    plus subblock padding S, on no ladder step — while the same
    boundary took the section 24px once a form was expanded, and
    the builders note read as part of the Add chunk it only
-   references. The XS margin is the boundary's, not the form's. */
+   references. The XS margin is the boundary's, not the form's.
+   Pull-up only when the LAST connector is the expanded one
+   (visual audit 2027-01-01, expanded-interior lens): the pull-up
+   nets against the expanded form's bottom inset, but it fired
+   for any open form — with the first connector expanded and a
+   closed row below it, Add was dragged 8px over that row's
+   bottom edge and sat 7px under its status line, reading as
+   that row's own action instead of the list's. A closed last
+   row keeps the same gap Add has with nothing expanded. */
 #custom-connectors-body > [data-custom-connector-add] {
   margin-bottom: var(--shade-space-xs);
 }
-#custom-connectors-body:has(.connector-body) > [data-custom-connector-add] {
+#custom-connectors-body:has(li:last-child .connector-body) > [data-custom-connector-add] {
   margin-top: calc(var(--space-related) - var(--shade-space-m) - var(--shade-space-l));
   margin-bottom: var(--shade-space-xs);
 }
