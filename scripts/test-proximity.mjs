@@ -204,5 +204,12 @@ assert.match(app,
   /settings-card-actions">\s*<Button[\s\S]{0,300}?onClick=\{startConnectVercel\}/);
 assert.match(rule(settings, ".settings-card-actions"),
   /margin-top: var\(--space-related\)/);
+// Custom headers form (2027-01-01): the plain-block more-body
+// stacked helper, textarea and relay input flush (0px/0px), the
+// only field stack in settings with no chunk boundary. Related
+// flex gap separates them like every sibling field stack.
+assert.match(rule(styles, ".more-body"), /display: flex/);
+assert.match(rule(styles, ".more-body"), /flex-direction: column/);
+assert.match(rule(styles, ".more-body"), /gap: var\(--space-related\)/);
 
 console.log("proximity scale ok");

@@ -1697,7 +1697,17 @@ button[data-success] svg { flex: none; display: block; }
 }
 
 .more { margin-top: var(--shade-space-s); }
+/* Custom headers form (visual audit 2027-01-01, proximity lens):
+   the body was a plain block with no gap, so its helper, headers
+   textarea and relay input stacked flush (0px/0px) — the only
+   field stack in settings with no boundary between chunks, while
+   every sibling stack (auth label->input, memory select->textarea)
+   keeps the related gap. Flex column at the related step separates
+   helper, field and field like the rest of the form. */
 .more-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-related);
   padding: var(--shade-space-s) 0 var(--shade-space-xs);
 }
 
