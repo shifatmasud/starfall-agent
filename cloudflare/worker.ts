@@ -22,6 +22,8 @@ import { GET as chatgptGet, POST as chatgptPost, DELETE as chatgptDelete } from 
 import { GET as oauthGet, POST as oauthPost, OPTIONS as oauthOptions } from "../api/oauth.js";
 import { HEARTBEAT_MS, clampWake } from "../api/_run-state.js";
 import { captureCheckIn, captureException, captureHttpError, routeName } from "../api/_sentry.js";
+import { readSession } from "../api/_auth.js";
+import { tenantNameFor } from "../api/_hosted.js";
 
 export interface Env {
   ASSETS: { fetch(req: Request): Promise<Response> };
@@ -44,7 +46,7 @@ const ROUTES:Record<string,Partial<Record<string,Handler>>>={
   upsy:{GET:upsyGet,POST:upsyPost,DELETE:upsyDelete},
   chatgpt:{GET:chatgptGet,POST:chatgptPost,DELETE:chatgptDelete},
 };
-const SECRET_KEYS=["AUTH_SECRET","CRON_SECRET","CLOUDFLARE_OAUTH_CLIENT_ID","CLOUDFLARE_OAUTH_CLIENT_SECRET","CLOUDFLARE_OAUTH_SCOPES","CLOUDFLARE_ACCOUNT_ID","STARFALL_OWNER_CLOUDFLARE_ACCOUNT_ID","STARFALL_OWNER_EMAIL","STARFALL_OWNER_NAME","STARFALL_MODE","STARFALL_ENTRY_URL","STARFALL_RELEASE_VERSION","SENTRY_DSN","SENTRY_RELEASE","HANDOFF_SECRET","VAPID_PUBLIC_KEY","VAPID_PRIVATE_KEY","VAPID_SUBJECT","STARFALL_VAULT_TIMEOUT_MS"];
+const SECRET_KEYS=["AUTH_SECRET","CRON_SECRET","CLOUDFLARE_OAUTH_CLIENT_ID","CLOUDFLARE_OAUTH_CLIENT_SECRET","CLOUDFLARE_OAUTH_SCOPES","CLOUDFLARE_ACCOUNT_ID","STARFALL_OWNER_CLOUDFLARE_ACCOUNT_ID","STARFALL_OWNER_EMAIL","STARFALL_OWNER_NAME","STARFALL_MODE","STARFALL_ENTRY_URL","STARFALL_RELEASE_VERSION","SENTRY_DSN","SENTRY_RELEASE","HANDOFF_SECRET","GOOGLE_OAUTH_CLIENT_ID","GOOGLE_OAUTH_CLIENT_SECRET","STARFALL_HOSTED_ENABLED","STARFALL_HOSTED_ALLOWLIST","VAPID_PUBLIC_KEY","VAPID_PRIVATE_KEY","VAPID_SUBJECT","STARFALL_VAULT_TIMEOUT_MS"];
 function bindEnv(env:Env){
   (globalThis as {__STARFALL_ASSETS?:unknown}).__STARFALL_ASSETS=env.ASSETS;
   (globalThis as {__STARFALL_BROWSER?:unknown}).__STARFALL_BROWSER=env.BROWSER;
@@ -55,6 +57,7 @@ function bindEnv(env:Env){
   if(p) p.env.STARFALL_STORE="cloudflare";
 }
 function ownerStub(env:Env){return env.OWNER.get(env.OWNER.idFromName("owner"))}
+async function tenantStub(req:Request,env:Env){bindEnv(env);const user=env.STARFALL_MODE==="entry"?null:await readSession(req).catch(()=>null);return env.OWNER.get(env.OWNER.idFromName(tenantNameFor(user)))}
 function json(o:unknown,s:number){return new Response(JSON.stringify(o),{status:s,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}})}
 function routed(req:Request):{name:string;req:Request}|null{
   const url=new URL(req.url); const parts=url.pathname.replace(/^\/api\//,"").split("/").filter(Boolean);
@@ -72,7 +75,7 @@ async function api(req:Request,env:Env,vault?:VaultBackend):Promise<Response>{
   // Every handler runs with the owner DO vault bound: through the
   // stub from the Worker, or direct SQLite when already inside the
   // DO (alarm), so the DO never fetches itself.
-  return runWithVault(vault??createDurableObjectVault(ownerStub(env)),async()=>{
+  return runWithVault(vault??createDurableObjectVault(await tenantStub(req,env)),async()=>{
     const r=routed(req); if(!r)return json({error:"not found"},404);
     if(r.name==="auth")return req.method==="POST"?authPost(r.req):authGet(r.req);
     const fn=ROUTES[r.name]?.[req.method];

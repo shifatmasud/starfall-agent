@@ -17,7 +17,9 @@ import {
   rateLimited, clientIp,
 } from "./_cloud.js";
 import { profileFor } from "./_profile.js";
-import { ownerOnlyResponse } from "./_owner.js";
+import { ownerOnlyResponse, isHostedUser } from "./_owner.js";
+import { HOSTED_CAP_MESSAGE } from "./_hosted.js";
+import { readSession } from "./_auth.js";
 import {
   UPSY_CONNECT_URL, UPSY_AUTHORIZE, UPSY_TOKEN,
   UPSY_SERVER_ID, migrateUpsy, upsyConnected, storeUpsyGrant, freshUpsyAccess,
@@ -35,6 +37,7 @@ async function handler(req: Request): Promise<Response> {
   if (url.searchParams.get("action") === "client-metadata") {
     return json(clientMetadata(url.origin));
   }
+  if (isHostedUser(await readSession(req))) return json({ error: HOSTED_CAP_MESSAGE, code: "hosted-cap" }, 403);
   if (!storeConfigured()) {
     return json({ error: "server not configured" }, 503);
   }

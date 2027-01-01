@@ -5,6 +5,7 @@ import { decide, type DecideRequest } from "../server/decide.js";
 import { decryptSecret, rateLimited, clientIp } from "./_cloud.js";
 import { profileFor } from "./_profile.js";
 import { ownerOnlyResponse } from "./_owner.js";
+import { HOSTED_CAP_MESSAGE } from "./_hosted.js";
 import { readAccount } from "./_account.js";
 import { assembleMemoryFirstContext } from "./_context-assembly.js";
 
@@ -26,6 +27,7 @@ async function handler(req: Request): Promise<Response> {
   // only ever with the owner's own stored key — never a deployment key.
   const ctx = await profileFor(req).catch(() => null);
   if (!ctx) return ownerOnlyResponse();
+  if (ctx.hosted) return Response.json({ error: HOSTED_CAP_MESSAGE, code: "hosted-cap" }, { status: 403 });
   const key = ctx.profile.byokEnc ? await decryptSecret(ctx.profile.byokEnc) : "";
   // Memory-first law: Decision reads saved memories, then thread,
   // before classifying. Assembled server-side from the vault; the

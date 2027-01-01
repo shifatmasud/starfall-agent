@@ -419,6 +419,8 @@ export default function App() {
     configured: boolean;
     user: { login: string; name: string; avatar: string; email?: string } | null;
     owner?: boolean;
+    hosted?: boolean;
+    googleConfigured?: boolean;
     deployOwn?: string;
     entryUrl?: string;
     defaults?: { memory: boolean; scheduling24: boolean; quietHours: string };
@@ -6751,8 +6753,18 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               </motion.div>
                               <motion.span layout="position" className="pill account-status-pill">Signed in</motion.span>
                             </motion.div>
-                            <MorphSwap activeKey={github.owner ? "ready" : "setup"}>
-                            {github.owner ? (
+                            <MorphSwap activeKey={github.owner ? "ready" : github.hosted ? "hosted" : "setup"}>
+                            {github.hosted ? (
+                              <motion.section layout="position" className="settings-card" aria-label="Your hosted Starfall">
+                                <motion.div layout="position" className="settings-card-head">
+                                  <motion.h3 layout="position" className="settings-card-title">Your hosted Starfall</motion.h3>
+                                  <motion.span layout="position" className="settings-status-pill" role="status">Ready</motion.span>
+                                </motion.div>
+                                <motion.p layout="position" className="settings-card-helper">
+                                  Hosting, storage and sign-in only — no AI credits included. Add your own free Gemini key for AI; connectors and 24/7 jobs need your own Cloudflare.
+                                </motion.p>
+                              </motion.section>
+                            ) : github.owner ? (
                               <motion.section layout="position" className="settings-card" aria-label="Your Starfall cloud">
                                 <motion.div layout="position" className="settings-card-head">
                                   <motion.h3 layout="position" className="settings-card-title">Your Starfall cloud</motion.h3>

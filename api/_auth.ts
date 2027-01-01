@@ -2,7 +2,7 @@
 // The GitHub access token is used once in the callback to read the user,
 // then discarded. Session payload: GitHub id/login/name/avatar + expiry,
 // HMAC-signed with AUTH_SECRET (or the OAuth client secret as fallback).
-export interface SessionUser { sub: string; login: string; name: string; avatar: string; exp: number; email?: string; accountId?: string }
+export interface SessionUser { sub: string; login: string; name: string; avatar: string; exp: number; email?: string; accountId?: string; provider?: "cloudflare" | "google"; hosted?: boolean }
 
 const b64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");

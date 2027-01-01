@@ -14,6 +14,7 @@ import {
 } from "./_cloud.js";
 import { profileFor } from "./_profile.js";
 import { ownerOnlyResponse } from "./_owner.js";
+import { HOSTED_CAP_MESSAGE } from "./_hosted.js";
 import { migrateUpsy, UPSY_SERVER_ID, freshUpsyAccess, upsyConnected, withUpsyRetry } from "./_upsy.js";
 import { buildMcpHeaders, validateCustomHeaders } from "./_mcp-headers.js";
 import { chooseServerTool, routeAndExecuteServer } from "./_dispatch.js";
@@ -32,6 +33,7 @@ async function handler(req: Request): Promise<Response> {
   if (origin && origin !== url.origin) return json({ error: "same-origin only" }, 403);
   const ctx = await profileFor(req);
   if (!ctx) return ownerOnlyResponse();
+  if (ctx.hosted) return json({ error: HOSTED_CAP_MESSAGE, code: "hosted-cap" }, 403);
   migrateUpsy(ctx.profile);
   const action = url.searchParams.get("action");
 

@@ -9,7 +9,7 @@
 // effort, per instance), no-store responses.
 import { del, get, put, storeConfigured} from "./_store.js";
 import { readSession, sha256Hex } from "./_auth.js";
-import { isDeploymentOwner, ownerOnlyResponse } from "./_owner.js";
+import { isDeploymentOwner, isHostedUser, ownerOnlyResponse } from "./_owner.js";
 
 const MAX_BYTES = 512 * 1024;
 const VAULT_RE = /^[a-f0-9]{32,64}$/;
@@ -71,15 +71,16 @@ async function handler(req: Request): Promise<Response> {
   // project, so only the deployment owner may write. Others may read
   // or delete a vault they already have, never create new storage.
   const sessionUser = await readSession(req);
-  if (!sessionUser || !isDeploymentOwner(sessionUser)) return ownerOnlyResponse();
+  if (!sessionUser || (!isDeploymentOwner(sessionUser) && !isHostedUser(sessionUser))) return ownerOnlyResponse();
   if (url.searchParams.get("mode") === "github") {
     const user = await readSession(req);
     if (!user) return json({ error: "sign in with Cloudflare first" }, 401);
-    if (!isDeploymentOwner(user) && req.method !== "GET" && req.method !== "DELETE") {
+    if (!isDeploymentOwner(user) && !isHostedUser(user) && req.method !== "GET" && req.method !== "DELETE") {
       return ownerOnlyResponse();
     }
-    vault = (await sha256Hex(`starfall-vault:github:${user.sub}`)).slice(0, 40);
-    auth = await sha256Hex(`starfall-auth:github:${user.sub}`);
+    const lane = isHostedUser(user) ? "google" : "github";
+    vault = (await sha256Hex(`starfall-vault:${lane}:${user.sub}`)).slice(0, 40);
+    auth = await sha256Hex(`starfall-auth:${lane}:${user.sub}`);
   }
   if (!VAULT_RE.test(vault) || auth.length < 32 || auth.length > 200) {
     return json({ error: "bad vault or auth" }, 400);

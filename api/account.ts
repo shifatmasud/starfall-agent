@@ -9,7 +9,7 @@
 // can decrypt to sync/run schedules, so this is not end-to-end; the UI
 // says so plainly. Sync code remains the optional end-to-end copy.
 import { readSession } from "./_auth.js";
-import { isDeploymentOwner, ownerOnlyResponse } from "./_owner.js";
+import { isDeploymentOwner, isHostedUser, ownerOnlyResponse } from "./_owner.js";
 import { clientIp, json, rateLimited } from "./_cloud.js";
 import {
   ACCOUNT_DEFAULTS, deleteAccount, ensureAccount, sanitizeAccountInput,
@@ -34,7 +34,7 @@ async function handler(req: Request): Promise<Response> {
     await deleteAccount(user.sub);
     return json({ ok: true, deleted: true });
   }
-  if (!isDeploymentOwner(user)) return ownerOnlyResponse();
+  if (!isDeploymentOwner(user) && !isHostedUser(user)) return ownerOnlyResponse();
 
   // Conditional pull: unchanged since client's stamp = tiny reply,
   // no whole-vault decrypt/serialize (the every-minute sync path).
@@ -70,6 +70,9 @@ async function handler(req: Request): Promise<Response> {
       return json({ error: "bad json" }, 400);
     }
     const next = sanitizeAccountInput(body, account);
+    // Hosted = hosting/storage/session only (Shifat 2027-01-01): no
+    // credit-consuming schedules/connectors on our quota, ever.
+    if (isHostedUser(user)) { next.schedules = []; next.connectors = []; }
     // Unchanged merge = no encrypt, no vault write, no profile rewrite.
     const canonical = (d: typeof next) => JSON.stringify({ ...d, updatedAt: 0 });
     if (canonical(next) === canonical(account)) {
@@ -79,7 +82,7 @@ async function handler(req: Request): Promise<Response> {
     const saved = await writeAccount(user.sub, next);
     // Executor profile follows account settings/schedules immediately,
     // so 24/7 runs even if the PWA closes right after this sync.
-    await syncAutomationFromAccount(user.sub, saved, user.login);
+    if (!isHostedUser(user)) await syncAutomationFromAccount(user.sub, saved, user.login);
     return json({
       ok: true, provisioned: true,
       defaults: { memory: true, scheduling24: true },

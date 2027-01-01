@@ -3,7 +3,7 @@ import { motion, MotionConfig } from "framer-motion";
 import { MorphPresence } from "./primitives";
 import { Button } from "./core/Button";
 
-type AuthState = { configured?: boolean; user?: unknown; owner?: boolean; mode?: string; entryUrl?: string } | null;
+type AuthState = { configured?: boolean; googleConfigured?: boolean; user?: unknown; owner?: boolean; hosted?: boolean; mode?: string; entryUrl?: string } | null;
 
 /** Zero signed-out (Shifat, 2026-12-22): Cloudflare sign-in first. App, key,
  * memory, chats, connectors and settings never mount signed out. */
@@ -28,7 +28,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   // One link for all (2027-01-01): same gate every host. Only the
   // deployment owner is signed in here; anyone else creates/opens
   // their own home, never a broken signed-in shell on this one.
-  const user = auth?.owner ? auth?.user : null;
+  const user = auth?.owner || auth?.hosted ? auth?.user : null;
   const provisionFailed = new URLSearchParams(window.location.search).get("provision") === "failed";
   if (user) return <>{children}</>;
   // One preloader only (Shifat 2026-12-27): while sign-in checks,
@@ -50,13 +50,20 @@ export function AuthGate({ children }: { children: ReactNode }) {
           <motion.p layout="position" className="auth-gate-copy">
             {failed ? "Could not check sign-in."
               : provisionFailed ? "Could not create your Starfall. Tap again and allow Workers access."
+              : auth?.googleConfigured ? "Your quiet Starfall. Sign in with Google for a hosted home; add your own free Gemini key for AI."
               : "Your own quiet Starfall, free on your Cloudflare."}
           </motion.p>
-          <MorphPresence open={Boolean(auth && !failed)}>
+          <MorphPresence open={Boolean(auth && !failed && auth?.googleConfigured)}>
             <Button type="button" variant="primary" size="M" fullWidth
+              onClick={() => window.location.assign("/api/auth/google")}>
+              Continue with Google
+            </Button>
+          </MorphPresence>
+          <MorphPresence open={Boolean(auth && !failed)}>
+            <Button type="button" variant={auth?.googleConfigured ? "secondary" : "primary"} size="M" fullWidth
               onClick={() => window.location.assign(auth?.entryUrl && !auth?.configured ? `${auth.entryUrl}/api/auth/cloudflare?next=provision`
                 : "/api/auth/cloudflare?next=provision")}>
-              Create my Starfall
+              {auth?.googleConfigured ? "Own your Starfall on Cloudflare" : "Create my Starfall"}
             </Button>
           </MorphPresence>
           <MorphPresence open={Boolean(auth && !failed)}>
