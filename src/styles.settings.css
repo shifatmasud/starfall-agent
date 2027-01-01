@@ -619,6 +619,21 @@
   overflow-wrap: anywhere;
 }
 
+/* Schedule cadence is helper, not a second title (visual audit
+   2027-01-01, hierarchy lens): .settings-record-text is Body L
+   Content 1 for standalone record text (memory, needs-yes, cloud
+   history), but under a schedule title (Title M, same 16px, same
+   Content 1) the cadence read as a twin heading — only weight
+   separated "Water the plants" from "Weekdays 9:00 AM", while
+   every other settings row steps label 16/600 Content 1 down to
+   helper 14/400 Content 2. Scoped to the schedule row so the
+   standalone records keep their primary voice. */
+[data-schedule-row] .settings-record-text {
+  font-size: var(--shade-body-m-size);
+  line-height: var(--shade-body-m-lh);
+  color: var(--shade-base-content-2);
+}
+
 /* Record hint chunk (visual audit 2027-01-01, proximity lens): the
    hint's own Space XS top margin stacked on the card's related gap,
    so cadence->next-run sat 12px apart — on no ladder step, looser

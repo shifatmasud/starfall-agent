@@ -1806,4 +1806,16 @@ check("connector Authorization label wraps inside the phone column", () => {
     "phone Authorization label must wrap, not nowrap past the card edge");
 });
 
+// Schedule cadence is helper tier, not a twin title (visual audit
+// 2027-01-01, hierarchy lens): cadence wore Body L Content 1 —
+// same 16px and colour as the Title M schedule name above it.
+// Scoped helper step (Body M Content 2, like every settings row);
+// standalone record text keeps Body L Content 1.
+check("schedule cadence reads helper under its title", () => {
+  assert.match(settings, /\[data-schedule-row\] \.settings-record-text \{\s*font-size: var\(--shade-body-m-size\);\s*line-height: var\(--shade-body-m-lh\);\s*color: var\(--shade-base-content-2\);\s*\}/,
+    "schedule cadence must step down to Body M Content 2");
+  assert.match(settings, /\.settings-record-text \{\s*margin: 0;\s*font-size: var\(--shade-body-l-size\);/,
+    "standalone record text must keep Body L");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
