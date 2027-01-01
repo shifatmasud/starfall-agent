@@ -61,7 +61,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
           </MorphPresence>
           <MorphPresence open={Boolean(auth && !failed)}>
             <Button type="button" variant="secondary" size="M" fullWidth
-              onClick={() => window.location.assign("/api/auth/cloudflare")}>
+              onClick={() => window.location.assign(auth?.entryUrl && !auth?.configured ? `${auth.entryUrl}/api/auth/cloudflare?next=provision`
+                : "/api/auth/cloudflare")}>
               Sign in with Cloudflare
             </Button>
           </MorphPresence>

@@ -59,17 +59,19 @@ provisioning is the route. It also avoids a repo fork per user.
 - Failure paths: bad handoff 400, entry data API 403, owner anon
   connector 403, provision failure returns plain retry page.
 
-## Remaining blocker (exact)
+## Remaining proof (exact)
 
-- Public OAuth client: private client only serves account members,
-  so other people cannot consent yet. Public promotion needs logo,
-  client URL and DNS TXT domain verification — workers.dev cannot
-  hold a TXT record, so a custom domain for the entry is required
-  first, and promotion is one-way. Until then quota split is proven
-  for account members; do not promise public signup.
+- OAuth client is Public + Verified (2026-12-25), so anyone can
+  consent with their own Cloudflare account. A true second-account
+  end-to-end signup is still the owed proof (2027-01-01 test-account
+  creation was stopped by Cloudflare's sign-up human check).
 - Fresh-account workers.dev subdomain creation is implemented
-  (email-derived candidates) but unproven on a truly fresh account;
-  no second account was used without knowing its owner.
+  (email-derived candidates plus an account-derived suffix) but
+  unproven on a truly fresh account.
+- Provisioned homes carry no OAuth client: Sign in there routes to
+  the entry Create/handoff instead of a 503. Cron/subdomain-enable
+  failure after the home exists is a partial setup shown plainly on
+  the handoff page, never a failed provision.
 - Cron limit: 5 triggers/account free; Starfall uses 2.
 
 ## Benefit / cost

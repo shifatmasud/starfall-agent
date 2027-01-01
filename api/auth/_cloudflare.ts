@@ -15,7 +15,6 @@ import { canonicalEntryUrl, isDeploymentOwner } from "../_owner.js";
 import { PROVISION_SCOPES, provisionOwnStarfall, type Release } from "../_provision.js";
 import { createHandoffToken, verifyHandoffToken } from "../_handoff.js";
 const b64url=(b:Uint8Array)=>btoa(String.fromCharCode(...b)).replaceAll("+","-").replaceAll("/","_").replaceAll("=","");
-const json=(o:unknown,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
 // Only resume known local flows after sign-in (MCP OAuth authorize, Upsy
 // connect). Anything else is dropped — never an open redirect.
 export function validAuthReturn(value:string|null|undefined):string{
@@ -39,6 +38,16 @@ function plainRetry(ret:string,reason="",status=400):Response{
   return new Response(`<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>Starfall sign-in</title><body style='font-family:system-ui;padding:2rem;line-height:1.5'><h1>Cloudflare sign-in could not finish</h1><p>Nothing was connected yet. Tap below to try again — your connect request is kept.</p>${detail}<p><a href="${href}">Sign in again</a></p></body>`,
     {status,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}});
 }
+// Multi-account pick: provision must land in the consenting user's
+// own account (email-named), never the pinned entry-owner account;
+// plain sign-in prefers the pinned owner account. Single account is
+// unambiguous; otherwise first is the documented last resort.
+export function pickAccount<T extends {id:string;name?:string}>(accounts:T[],opts:{email:string;pinned:string;provision:boolean}):T|undefined{
+  const email=opts.email.trim().toLowerCase();
+  const byEmail=email?accounts.find(a=>(a.name??"").toLowerCase().includes(email)):undefined;
+  if(opts.provision) return byEmail??(accounts.length===1?accounts[0]:accounts.find(a=>a.id!==opts.pinned)??accounts[0]);
+  return accounts.find(a=>a.id===opts.pinned)??byEmail??accounts[0];
+}
 export async function start(req:Request):Promise<Response>{
   const url=new URL(req.url);
   const ret=validAuthReturn(url.searchParams.get("return"));
@@ -48,7 +57,15 @@ export async function start(req:Request):Promise<Response>{
     const user=await readSession(req);
     if(user&&isDeploymentOwner(user)) return new Response(null,{status:302,headers:{Location:ret,"Cache-Control":"no-store"}});
   }
-  if(!cloudflareConfigured()) return json({error:"Cloudflare sign-in is not set up yet. Create the private OAuth client, then set its id and secret as Worker secrets.",callback:`${url.origin}/api/auth/callback`},503);
+  if(!cloudflareConfigured()){
+    // Provisioned homes have no OAuth client (arbitrary workers.dev
+    // callbacks cannot be registered): Sign in there routes to the
+    // entry Create/handoff, which re-provisions/updates and hands
+    // the session back — never a 503 dead end.
+    const entry=canonicalEntryUrl(process.env.STARFALL_ENTRY_URL??"");
+    if(entry!==url.origin) return new Response(null,{status:302,headers:{Location:`${entry}/api/auth/cloudflare?next=provision`,"Cache-Control":"no-store"}});
+    return plainRetry(ret,"not_configured",503);
+  }
   const verifier=b64url(crypto.getRandomValues(new Uint8Array(32)));
   // The pending flow rides inside the signed+encrypted OAuth state,
   // not only in cookies: sign-in often finishes in a different browser
@@ -66,10 +83,8 @@ export async function start(req:Request):Promise<Response>{
   auth.searchParams.set("state",state);
   auth.searchParams.set("code_challenge",challenge);
   auth.searchParams.set("code_challenge_method","S256");
-  // Prefill the owner email on the rare sign-in (never for provision,
-  // where a different user is creating their own home).
-  const hint=(process.env.STARFALL_OWNER_EMAIL??"").trim();
-  if(hint&&!provision) auth.searchParams.set("login_hint",hint);
+  // No login_hint: one link for all, so pre-filling the deployment
+  // owner's email would greet every other user with the wrong account.
   const opts="HttpOnly; Secure; SameSite=Lax; Path=/api/auth; Max-Age=600";
   const headers:[string,string][]=[["Location",auth.toString()],["Set-Cookie",`starfall_oauth_state=${state}; ${opts}`],["Set-Cookie",`starfall_oauth_verifier=${verifier}; ${opts}`]];
   if(next==="upsy") headers.push(["Set-Cookie",`starfall_auth_next=upsy; ${opts}`]);
@@ -119,7 +134,8 @@ export async function callback(req:Request):Promise<Response>{
   const info=(infoRaw.result&&typeof infoRaw.result==="object"?infoRaw.result:infoRaw) as Record<string,unknown>;
   const accounts=accountsRes?.ok?((await accountsRes.json()) as {result?:{id:string;name?:string}[]}).result??[]:[];
   const pinned=(process.env.STARFALL_OWNER_CLOUDFLARE_ACCOUNT_ID??"").trim();
-  const account=accounts.find(a=>a.id===pinned)??accounts[0];
+  const infoEmail=String(info.email??"").trim().toLowerCase();
+  const account=pickAccount(accounts,{email:infoEmail,pinned,provision:provisionFlow});
   // Account names look like "owner@example.com's Account" — recover the
   // email when userinfo is unavailable without the openid scope.
   const accountEmail=(account?.name??"").match(/[\w.+-]+@[\w-]+\.[\w.-]+/)?.[0]??"";
@@ -153,7 +169,8 @@ export async function callback(req:Request):Promise<Response>{
         await new Promise(r=>setTimeout(r,1500));
       }
       const handoff=await createHandoffToken(out.handoffSecret,user);
-      return new Response(null,{status:302,headers:[["Location",`${out.url}/api/auth/handoff?t=${encodeURIComponent(handoff)}`],...clearCookies] as unknown as HeadersInit});
+      const warn=out.warnings.length?`&warn=${encodeURIComponent(out.warnings.join(","))}`:"";
+      return new Response(null,{status:302,headers:[["Location",`${out.url}/api/auth/handoff?t=${encodeURIComponent(handoff)}${warn}`],...clearCookies] as unknown as HeadersInit});
     }catch(e){
       const detail=String(e).replace(/[^a-zA-Z0-9 _.:()-]/g,"").slice(0,140);
       return new Response(null,{status:302,headers:[["Location",`/?provision=failed&reason=${encodeURIComponent(detail)}`],...clearCookies] as unknown as HeadersInit});
@@ -196,5 +213,12 @@ export async function handoff(req:Request):Promise<Response>{
       await put(`handoff/${user.nonce}`,String(Date.now())); // first-use record only; replay stays idempotent
   }catch{/* record is best-effort; token still expires in 15 min */}
   const session=await sessionCookie({sub:user.sub,login:user.login,name:user.name,avatar:user.avatar,email:user.email,accountId:user.accountId});
+  const warn=(url.searchParams.get("warn")??"").replace(/[^a-z,]/g,"");
+  if(warn){ // partial setup, said plainly — home works, retry Create later
+    const entry=canonicalEntryUrl(process.env.STARFALL_ENTRY_URL??"");
+    const what=warn.includes("cron")?"Background schedules could not be set yet, so reminders may not run on time. ":"";
+    return new Response(`<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>Your Starfall is ready</title><body style='font-family:system-ui;padding:2rem;line-height:1.5'><h1>Your Starfall is ready</h1><p>${what}Tap Create my Starfall again later to finish setup; your home and data stay.</p><p><a href="/">Open my Starfall</a></p><p><a href="${entry}/api/auth/cloudflare?next=provision">Create my Starfall again</a></p></body>`,
+      {status:200,headers:{"Content-Type":"text/html; charset=utf-8","Set-Cookie":session,"Cache-Control":"no-store","Referrer-Policy":"no-referrer"}});
+  }
   return new Response(null,{status:302,headers:[["Location","/?signedin=cloudflare"],["Set-Cookie",session],["Cache-Control","no-store"],["Referrer-Policy","no-referrer"]] as unknown as HeadersInit});
 }

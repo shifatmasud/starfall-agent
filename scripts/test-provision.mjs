@@ -38,3 +38,33 @@ const tok = await createHandoffToken("hs", { sub: "s", login: "u@x", name: "U", 
 assert.equal((await verifyHandoffToken("hs", tok)).sub, "s");
 assert.equal(await verifyHandoffToken("wrong", tok), null);
 console.log("provision update+handoff ok");
+
+// Other-user e2e fix (2027-01-01): cron/enable failure after the home
+// is created must NOT fail the whole provision; it returns a warning
+// the handoff page shows honestly. Subdomain candidates include an
+// account-derived suffix so a taken email-name does not dead-end.
+{
+  const seen = [];
+  const fetchFn2 = async (url, init = {}) => {
+    const u = String(url); seen.push(u);
+    const json = (result) => new Response(JSON.stringify({ success: true, result }), { headers: { "Content-Type": "application/json" } });
+    if (u.endsWith("/settings")) return new Response(JSON.stringify({success:false,errors:[{message:"not found"}]}),{status:404,headers:{"Content-Type":"application/json"}});
+    if (u.endsWith("assets-upload-session")) return json({ jwt: "up-jwt", buckets: [] });
+    if (u.endsWith("/workers/subdomain") && (init.method ?? "GET") === "GET")
+      return new Response(JSON.stringify({success:false,errors:[{message:"none"}]}),{status:404,headers:{"Content-Type":"application/json"}});
+    if (u.endsWith("/workers/subdomain")) {
+      const cand = JSON.parse(init.body).subdomain;
+      if (!cand.includes("acct99")) return new Response(JSON.stringify({success:false,errors:[{message:"taken"}]}),{status:400,headers:{"Content-Type":"application/json"}});
+      return json({ subdomain: cand });
+    }
+    if (u.endsWith("/schedules")) return new Response(JSON.stringify({success:false,errors:[{message:"cron denied"}]}),{status:403,headers:{"Content-Type":"application/json"}});
+    return json({});
+  };
+  const out2 = await provisionOwnStarfall({
+    accountId: "acct99xyz", email: "taken@example.com", accessToken: "tok", fetchFn: fetchFn2, randomSecret: () => "sec",
+    release: { version: "1", workerJs: "export default{}", assets: [] },
+  });
+  assert.match(out2.url, /taken-acct99\.workers\.dev$/);
+  assert.deepEqual(out2.warnings, ["cron"]);
+  console.log("provision cron-warning + subdomain suffix ok");
+}

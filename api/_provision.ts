@@ -58,7 +58,7 @@ function assetBlob(asset: ReleaseAsset): Blob {
   if (asset.base64) return new Blob([Uint8Array.from(atob(asset.base64), c => c.charCodeAt(0))], { type: asset.type });
   throw new Error(`Release asset has no content: ${asset.path}`);
 }
-export async function provisionOwnStarfall(input: ProvisionInput): Promise<{ url: string; scriptName: string; updated: boolean; handoffSecret: string }> {
+export async function provisionOwnStarfall(input: ProvisionInput): Promise<{ url: string; scriptName: string; updated: boolean; handoffSecret: string; warnings: string[] }> {
   const fetchFn = input.fetchFn ?? fetch;
   const scriptName = input.scriptName ?? "starfall";
   const acct = `/accounts/${input.accountId}`;
@@ -106,7 +106,8 @@ export async function provisionOwnStarfall(input: ProvisionInput): Promise<{ url
   let sub = await cf(fetchFn, input.accessToken, `${acct}/workers/subdomain`).catch(() => null);
   if (!sub?.subdomain) {
     const base = (input.email.split("@")[0] || "starfall").toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/^-+|-+$/g, "") || "starfall";
-    for (const candidate of [base, `${base}-starfall`, `starfall-${base}`]) {
+    const suffix = input.accountId.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 6);
+    for (const candidate of [base, `${base}-starfall`, `starfall-${base}`, ...(suffix ? [`${base}-${suffix}`] : [])]) {
       sub = await cf(fetchFn, input.accessToken, `${acct}/workers/subdomain`, {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subdomain: candidate }),
       }).catch(() => null);
@@ -114,12 +115,16 @@ export async function provisionOwnStarfall(input: ProvisionInput): Promise<{ url
     }
     if (!sub?.subdomain) throw new Error("Cloudflare provision failed: could not create a workers.dev subdomain");
   }
+  // Home exists from here: enable/cron failure is a partial setup to
+  // report honestly, never a failed provision that strands the user
+  // (re-running Create retries both on the update path).
+  const warnings: string[] = [];
   await cf(fetchFn, input.accessToken, `${acct}/workers/scripts/${scriptName}/subdomain`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: true }),
-  }).catch(() => undefined);
+  }).catch(() => { warnings.push("subdomain"); });
   await cf(fetchFn, input.accessToken, `${acct}/workers/scripts/${scriptName}/schedules`, {
     method: "PUT", headers: { "Content-Type": "application/json" },
     body: JSON.stringify([{ cron: "*/5 * * * *" }, { cron: "0 3 * * *" }]),
-  });
-  return { url: `https://${scriptName}.${sub.subdomain}.workers.dev`, scriptName, updated, handoffSecret };
+  }).catch(() => { warnings.push("cron"); });
+  return { url: `https://${scriptName}.${sub.subdomain}.workers.dev`, scriptName, updated, handoffSecret, warnings };
 }

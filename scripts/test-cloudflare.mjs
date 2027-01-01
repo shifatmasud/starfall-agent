@@ -274,3 +274,24 @@ delete globalThis.__STARFALL_BROWSER;
   assert.equal(legacyData.status,403,"start data API stays entry-only");
 }
 console.log("cloudflare tests passed");
+// Other-user e2e fix (2027-01-01): no owner login_hint prefill for
+// other users; a provisioned home with no OAuth client routes Sign
+// in to the entry Create/handoff instead of 503 JSON; multi-account
+// pick never provisions into the pinned owner account.
+{
+  const s = await auth.start(new Request("https://starfall.page/api/auth/cloudflare"));
+  assert.equal(new URL(s.headers.get("location")).searchParams.get("login_hint"), null);
+  const savedId = process.env.CLOUDFLARE_OAUTH_CLIENT_ID;
+  delete process.env.CLOUDFLARE_OAUTH_CLIENT_ID;
+  process.env.STARFALL_ENTRY_URL = "https://starfall.page";
+  try {
+    const home = await auth.start(new Request("https://starfall.user1.workers.dev/api/auth/cloudflare"));
+    assert.equal(home.status, 302);
+    assert.equal(home.headers.get("location"), "https://starfall.page/api/auth/cloudflare?next=provision");
+  } finally { process.env.CLOUDFLARE_OAUTH_CLIENT_ID = savedId; delete process.env.STARFALL_ENTRY_URL; }
+  const accts = [{ id: "acct-owner", name: "owner@example.com's Account" }, { id: "acct-other", name: "other@example.com's Account" }];
+  assert.equal(auth.pickAccount(accts, { email: "other@example.com", pinned: "acct-owner", provision: true }).id, "acct-other");
+  assert.equal(auth.pickAccount(accts, { email: "owner@example.com", pinned: "acct-owner", provision: false }).id, "acct-owner");
+  assert.equal(auth.pickAccount([accts[1]], { email: "", pinned: "acct-owner", provision: true }).id, "acct-other");
+  console.log("other-user sign-in routing ok");
+}
