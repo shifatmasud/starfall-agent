@@ -397,6 +397,16 @@
   color: var(--shade-base-content-2);
 }
 
+/* Memory-save refusal reads error (visual audit 2027-01-01,
+   contrast lens): the role=alert refusal ("That looks like a
+   secret, so I will not save it") wore the helper's Base
+   Content 2 at the same 14/400 as calm helper text, so a
+   refused save looked like an explanation. Same Error
+   Content 1 as every other settings error; helpers stay grey. */
+.settings-card-helper.is-error {
+  color: var(--shade-error-content-1);
+}
+
 /* AI key free-key hint (visual audit 2027-01-01, proximity lens):
    the hint's own Space XS margin double-counted on both sides —
    card gap S + XS above it (12px under the selector stack, on no

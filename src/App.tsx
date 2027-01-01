@@ -5956,7 +5956,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     </Button>
                                   </motion.div>
                                   {newMemMsg && (
-                                    <motion.p layout="position" role="alert" className="settings-card-helper" style={{ marginTop: shadeTokens.Space.S }}>{newMemMsg}</motion.p>
+                                    <motion.p layout="position" role="alert" className="settings-card-helper is-error" style={{ marginTop: shadeTokens.Space.S }}>{newMemMsg}</motion.p>
                                   )}
                                   </motion.div>
                               </AccordionBody>
@@ -6067,7 +6067,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                           </Button>
                                         </motion.div>
                                         {editMemMsg && (
-                                          <motion.p layout="position" role="alert" className="settings-card-helper" style={{ marginTop: shadeTokens.Space.S }}>{editMemMsg}</motion.p>
+                                          <motion.p layout="position" role="alert" className="settings-card-helper is-error" style={{ marginTop: shadeTokens.Space.S }}>{editMemMsg}</motion.p>
                                         )}
                                         </motion.div>
                                       ) : (

@@ -137,7 +137,7 @@ check("edit memory refusal stays open with reason, never fake-saves", () => {
     memory.indexOf("export async function deleteMemory"));
   assert.match(upd, /looksSecret\(clean\)[\s\S]*record: null, reason: "That looks like a secret/);
   assert.match(app, /const saveEditMemory[\s\S]*if \(!result\.record\) \{[\s\S]*setEditMemMsg\(result\.reason/);
-  assert.match(app, /role="alert" className="settings-card-helper"[\s\S]*\{editMemMsg\}/);
+  assert.match(app, /role="alert" className="settings-card-helper is-error"[\s\S]*\{editMemMsg\}/);
   assert.match(app, /enableSuccess=\{Boolean\(editMemText\.trim\(\) && editMemText\.trim\(\) !== r\.text\.trim\(\) && !looksSecret\(editMemText\)\)\}/);
   assert.match(app, /if \(!updated\.record\) return \{ error: updated\.reason/);
 });
@@ -147,7 +147,7 @@ check("add memory refusal keeps text with reason, never fake-saves", () => {
   // the field clears only on a real save, and Save does not flash
   // "Saved" for secret-looking text.
   assert.match(app, /const saveNewMemory[\s\S]*if \(msg\.startsWith\("I will remember"\)\) \{[\s\S]*setNewMemText\(""\);[\s\S]*\} else \{[\s\S]*setNewMemMsg\(msg\);/);
-  assert.match(app, /role="alert" className="settings-card-helper"[\s\S]*\{newMemMsg\}/);
+  assert.match(app, /role="alert" className="settings-card-helper is-error"[\s\S]*\{newMemMsg\}/);
   assert.match(app, /enableSuccess=\{Boolean\(newMemText\.trim\(\) && !looksSecret\(newMemText\)\)\}/);
   assert.doesNotMatch(app, /saveFact\(newMemKind, newMemText\)\.then/);
 });
@@ -1733,6 +1733,20 @@ check("no scope controls in connectors UI", () => {
   assert.doesNotMatch(styles, /\.pill\.is-risky/, "is-risky pill style must be gone");
   assert.match(app, /destructiveCall/, "asks-first destructive gate must stay");
   assert.match(app, /needs_confirmation: true/, "asks-first confirmation must stay");
+});
+
+// Memory-save refusal reads error (visual audit 2027-01-01,
+// contrast lens): both role=alert refusals (Add and Edit memory,
+// e.g. "That looks like a secret, so I will not save it") wore
+// the helper's Base Content 2 at the same 14/400 as calm helper
+// text, so a refused save looked like an explanation. They wear
+// is-error (Error Content 1, like every other settings error);
+// calm helpers stay grey.
+check("memory-save refusal alert wears error tone", () => {
+  assert.equal(app.split('role="alert" className="settings-card-helper is-error"').length - 1, 2,
+    "both memory refusal alerts must wear is-error");
+  assert.match(settings, /\.settings-card-helper\.is-error \{\s*color: var\(--shade-error-content-1\);\s*\}/,
+    "helper is-error must read Error Content 1");
 });
 
 console.log(`visual-behavior: ${n} checks passed`);
