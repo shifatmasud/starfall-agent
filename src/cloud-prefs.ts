@@ -23,12 +23,12 @@ export const mergeCloudPrefs = (local:CloudPrefs, remote:unknown):CloudPrefs => 
 const STAMP="starfall.prefsUpdatedAt";
 export function readLocalPrefs(): CloudPrefs {
   try { return sanitizeCloudPrefs({
-    preferredName: localStorage.getItem(STORAGE_KEYS.preferredName) ?? "",
+    preferredName: "",
     themeMode: localStorage.getItem(STORAGE_KEYS.themeMode) ?? "system",
     voice: localStorage.getItem(STORAGE_KEYS.voice) ?? "Nika",
     thinking: localStorage.getItem(STORAGE_KEYS.thinking) ?? "MINIMAL",
     sounds: localStorage.getItem("starfall.sounds") !== "off",
-    avatarUrl: localStorage.getItem("starfall.avatarUrl") ?? "",
+    avatarUrl: "",
     ai: JSON.parse(localStorage.getItem("starfall.aiSettings") ?? "null"),
     updatedAt: Number(localStorage.getItem(STAMP) ?? 0) || 0,
   }); } catch { return {...DEFAULT_CLOUD_PREFS}; }

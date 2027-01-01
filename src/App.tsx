@@ -380,7 +380,7 @@ export default function App() {
     applyShadeTokens(document.documentElement, themeMode),
   );
   const [soundsOn, setSoundsOn] = useState<boolean>(() => isSoundsEnabled());
-  const [cloudAvatar, setCloudAvatar] = useState(() => { try { return localStorage.getItem("starfall.avatarUrl") ?? ""; } catch { return ""; } });
+  const [cloudAvatar, setCloudAvatar] = useState("");
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => isReducedMotion());
   // Native layout-morph item props for every list (add/remove/reorder).
   const morph = useMorphItemProps();
@@ -434,9 +434,7 @@ export default function App() {
   // Preferred greeting name: Cloudflare profile name is often empty (null), and
   // the username must never be shown as a name. The user can set their real
   // first name here; it wins over the Cloudflare profile name.
-  const [preferredName, setPreferredName] = useState(() => {
-    try { return localStorage.getItem(STORAGE_KEYS.preferredName) ?? ""; } catch { return ""; }
-  });
+  const [preferredName, setPreferredName] = useState("");
   // Cloud background awareness: queued confirms + recent cloud runs,
   // fetched only when Schedules opens. Empty = renders nothing (calm).
   const [cloudQueue, setCloudQueue] = useState<{ id: string; scheduleId: string; actionText: string; at: number }[]>([]);
@@ -571,6 +569,7 @@ export default function App() {
     } catch { return null; }
   });
 
+  const identityMatches = (a?: string|null,b?: string|null)=>Boolean(a&&b&&a.trim().toLowerCase()===b.trim().toLowerCase());
   const githubRef = useRef<typeof github>(null);
   useEffect(() => { githubRef.current = github; }, [github]);
   useEffect(() => {
@@ -585,6 +584,7 @@ export default function App() {
       try { localStorage.removeItem(STORAGE_KEYS.greetingName); } catch { /* private mode */ }
       return;
     }
+    if (!identityMatches(cachedGreeting?.login, github.user.login)) { setPreferredName(""); setCloudAvatar(""); try { localStorage.removeItem(STORAGE_KEYS.preferredName); localStorage.removeItem("starfall.avatarUrl"); } catch {} }
     const firstName = deriveFirstName(github.user);
     if (!firstName) {
       // Signed in but no profile name: drop any other account's cache.
@@ -3315,7 +3315,7 @@ export default function App() {
     prefsSigRef.current = sig;
     setPreferredName(prefs.preferredName); setThemeMode(prefs.themeMode);
     setVoice(prefs.voice); setThinking(prefs.thinking as ThinkingLevel);
-    setSoundsOn(prefs.sounds); setSoundsEnabled(prefs.sounds); if (prefs.avatarUrl) setCloudAvatar(prefs.avatarUrl); setAi(prefs.ai);
+    setSoundsOn(prefs.sounds); setSoundsEnabled(prefs.sounds); setCloudAvatar(prefs.avatarUrl); setAi(prefs.ai);
   }, []);
   useEffect(() => {
     const sig = JSON.stringify([preferredName,themeMode,voice,thinking,soundsOn,cloudAvatar,ai]);
@@ -3812,16 +3812,11 @@ export default function App() {
         push(u.toString());
       }
     } catch { /* candidates below */ }
-    const email = (github?.user?.email || github?.user?.login || "").trim().toLowerCase();
-    const clean = (v: string) => v.toLowerCase().replace(/[^a-z0-9-]/g, "");
-    if (email.includes("@")) { const l = clean(email.split("@")[0].replace(/[._+]/g, "")); if (l.length >= 2) push(`https://github.com/${l}.png?size=256`); }
-    const nm = (github?.user?.name || "").trim().toLowerCase();
-    if (nm) { const slug = clean(nm.replace(/[^a-z0-9]/g, "")); if (slug.length >= 2) push(`https://github.com/${slug}.png?size=256`); }
     return out;
   })();
   const avatarUrl = avatarCandidates[Math.min(avatarTry, Math.max(avatarCandidates.length - 1, 0))] ?? "";
   const avatarFailed = avatarTry >= avatarCandidates.length;
-  const avatarInitials = (github?.user?.name || github?.user?.login || "S").trim().split(/\s+/).slice(0,2).map((w) => w[0]?.toUpperCase()).join("") || "✦";
+  const avatarInitials = (github?.user?.name || "✦").trim().split(/\s+/).slice(0,2).map((w) => w[0]?.toUpperCase()).join("") || "✦";
   const showInstallNav = !installed && (Boolean(installEvent) || isIos());
   const isSettings = route.page === "settings";
   const connectedCount = servers.filter((s) => s.status === "connected" && !s.paused).length;
@@ -5019,7 +5014,7 @@ export default function App() {
             <section className={`thread-area ${hasThread ? "has-thread" : "is-empty"}`} aria-label="Conversation">
               <PageSwap activeKey={hasThread ? "thread" : "greeting"}>
               {!hasThread ? (
-                <HomeGreeting key="greeting" user={{ name: preferredName.trim() || github?.user?.name || cachedGreeting?.firstName, login: github?.user?.login }} />
+                <HomeGreeting key="greeting" user={{ name: preferredName.trim() || github?.user?.name || (identityMatches(cachedGreeting?.login, github?.user?.login) ? cachedGreeting?.firstName : ""), login: github?.user?.login }} />
               ) : (
                 <div key="thread" className="thread" role="log" aria-live="polite">
                   <AnimatePresence initial={false} mode="popLayout">
