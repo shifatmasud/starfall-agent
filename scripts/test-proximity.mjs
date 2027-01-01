@@ -178,6 +178,12 @@ assert.doesNotMatch(settings,
 // text takes the same icon-column indent as the row helper.
 assert.match(rule(settings, ".connector-body .settings-card-helper"),
   /padding-left: calc\(var\(--shade-space-xl\) \+ var\(--shade-space-m\)\);/);
+// Connector steps group gap (2027-01-01): subblock Space S top
+// padding assumed a Space S parent gap, but the connector body gap
+// is Space M, so steps sat 20px below their status line. Scoped XS
+// top padding nets group 16 (M + XS = L); For-builders untouched.
+assert.match(rule(settings, ".connector-body .settings-subblock"),
+  /padding-top: var\(--shade-space-xs\);/);
 
 // Add-a-schedule + alignment (2026-12-31): 48px button centred on
 // the 64px two-line field, never top-aligned 8px above centre.

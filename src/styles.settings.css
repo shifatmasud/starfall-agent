@@ -741,6 +741,18 @@
 .connector-body .settings-card-helper {
   padding-left: calc(var(--shade-space-xl) + var(--shade-space-m));
 }
+/* Connector steps keep the group gap from their status line (visual
+   audit 2027-01-01, proximity lens): the subblock's Space S top
+   padding was written for a Space S parent gap (S + S = L), but the
+   connector body's gap is Space M, so the setup steps sat 20px
+   below "Needs that machine on." — off the ladder, looser than the
+   8px between the steps themselves, and the status line read as
+   detached from the instructions it introduces. XS top padding
+   nets the group step (M + XS = L, 16px) inside the connector
+   body only; the For-builders subblock keeps its section gap. */
+.connector-body .settings-subblock {
+  padding-top: var(--shade-space-xs);
+}
 .connector-actions > button { flex: 1 1 0; }
 /* Connector actions keep the group gap from their form (visual audit
    2027-01-01, proximity lens): the actions margin-top related was
