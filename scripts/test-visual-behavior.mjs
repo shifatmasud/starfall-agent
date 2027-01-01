@@ -1266,6 +1266,11 @@ check("AI settings rows share one full-width control column", () => {
     "ai-setting must be one column, label above control at related gap");
   assert.doesNotMatch(settingsCss, /\.ai-setting \{[^}]*1\.4fr/s,
     "no half-width right-hand select column");
+  // Selector labels read Content 1, above helper/unselected
+  // Content 2 (visual audit 2027-01-01, contrast lens).
+  assert.match(settingsCss,
+    /\.ai-setting > span \{[^}]*color: var\(--shade-base-content-1\); \}/,
+    "ai-setting label must read Base Content 1, not helper Content 2");
 });
 
 // Schedule Trusted word must state the truth (visual audit

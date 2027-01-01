@@ -919,7 +919,17 @@
    rhythms, and the label read squeezed onto its field. Related
    inside the chunk, group 16 between chunks. */
 .ai-setting { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-related); }
-.ai-setting > span { font-size: var(--shade-label-l-size); line-height: var(--shade-label-l-lh); font-weight: var(--shade-label-l-weight); color: var(--shade-base-content-2); }
+/* Selector label hierarchy (visual audit 2027-01-01, optical
+   contrast lens): these five labels were the only labels in
+   settings painted Base Content 2 — identical colour to the
+   helper text (7.46:1 light / 8.06:1 dark) and to unselected
+   options, at Label L 14/500, while every other label (Theme,
+   Sound, row labels) reads Content 1 at Title M 16/600. The
+   scan column's names whispered at helper strength, quieter
+   than the values under them. Content 1 (18.88:1 light /
+   14.19:1 dark) puts label above helper and unselected
+   options, still one step below the 16/600 card titles. */
+.ai-setting > span { font-size: var(--shade-label-l-size); line-height: var(--shade-label-l-lh); font-weight: var(--shade-label-l-weight); color: var(--shade-base-content-1); }
 .ai-setting .shade-select, .ai-setting > div { min-width: 0; }
 .ai-setting-segmented { grid-template-columns: minmax(0, 1fr); gap: var(--space-related); }
 
