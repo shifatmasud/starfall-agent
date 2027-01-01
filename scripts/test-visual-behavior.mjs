@@ -1851,4 +1851,13 @@ check("long settings meta ellipsizes on the title line", () => {
     "long meta must ellipsize instead of dropping to its own line");
 });
 
+// Long one-word row titles wrap inside their card (visual audit
+// 2027-01-01, extreme-length lens): a no-space schedule title was
+// 841px of ink in a 216px label at 360, through its toggle and off
+// the card edge. Same overflow-wrap record text already wears.
+check("long one-word row label wraps inside its card", () => {
+  assert.match(settings, /\.settings-row-label \{[^}]*overflow-wrap: anywhere;/s,
+    "row label must wrap a long one-word title, never run off the card");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);

@@ -256,11 +256,20 @@
   min-width: 0;
 }
 
+/* Long one-word row titles wrap inside their card (visual audit
+   2027-01-01, extreme-length lens): a schedule title with no
+   spaces measured 841px of ink in a 216px label at 360 (544px at
+   1280), running through its toggle and off the card edge, clipped
+   by the page — the title broke figure-ground while memory text
+   (.settings-record-text) and sidebar chat names already wrap or
+   ellipsize. Same overflow-wrap as record text; normal titles with
+   spaces are unchanged. */
 .settings-row-label {
   font-size: var(--shade-title-m-size);
   line-height: var(--shade-title-m-lh);
   font-weight: var(--shade-title-m-weight);
   color: var(--shade-base-content-1);
+  overflow-wrap: anywhere;
 }
 
 .settings-row-helper {
