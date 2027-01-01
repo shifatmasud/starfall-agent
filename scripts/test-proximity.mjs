@@ -237,5 +237,10 @@ assert.match(rule(settings, ".settings-input-row:has(> .mcp-guide-url)"),
 // the stack gaps alone set both boundaries.
 assert.match(rule(styles, ".account-profile"), /padding: 0;/);
 assert.doesNotMatch(rule(styles, ".account-profile"), /padding: var\(--shade-space-m\) 0;/);
+// Needs your yes actions (2027-01-01): hint->Allow/Dismiss was
+// 20px (record gap + hint XS margin + actions related margin),
+// the only off-ladder content->action gap; net group 16.
+assert.match(rule(settings, "[data-cloud-confirm] > .settings-card-actions"),
+  /margin-top: calc\(var\(--space-related\) - var\(--shade-space-xs\)\);/);
 
 console.log("proximity scale ok");

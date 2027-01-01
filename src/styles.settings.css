@@ -427,6 +427,16 @@
   margin-left: calc(var(--space-group) - var(--space-related));
 }
 
+/* Needs your yes actions (visual audit 2027-01-01): Allow/Dismiss
+   sat 20px below the waited/risk hint — record gap related +
+   hint margin XS + actions margin related triple-counted — the
+   only off-ladder content->action gap in settings, looser than
+   the group 16 every other card action row keeps from its
+   content. Netting the hint margin out keeps group 16. */
+[data-cloud-confirm] > .settings-card-actions {
+  margin-top: calc(var(--space-related) - var(--shade-space-xs));
+}
+
 /* Connected Disconnect (visual audit 2026-12-31): Disconnect sat
    8px from Pause on every connected connector, and from Manage
    usage on the connected ChatGPT card — the related gap of an
