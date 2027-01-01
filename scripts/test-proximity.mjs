@@ -73,6 +73,11 @@ assert.doesNotMatch(styles, /\.rail-chat-group|\.rail-chats-label/);
 // opposite choices never take the related gap (2026-12-31).
 assert.match(rule(styles, ".account-actions"), /gap: var\(--space-group\)/);
 assert.match(rule(styles, ".account-actions-pair"), /gap: var\(--space-group\)/);
+// Confirm question chunk (2027-01-01): question->pair was 12px, on
+// no ladder step and only 1.33x tighter than the Keep->Yes slip
+// boundary. The question is the pair's label: related 8 above,
+// group 16 between opposite choices (2x contrast).
+assert.match(rule(styles, ".account-confirm-row"), /gap: var\(--space-related\)/);
 // Sidebar +/search pair (Shifat 2026-12-29): 48px touch boxes around
 // 20px glyphs must not double-count invisible padding — negative
 // Space M gap puts glyphs Space L apart (proximity group), while
