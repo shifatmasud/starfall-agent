@@ -342,10 +342,14 @@ button[data-success] svg { flex: none; display: block; }
    32px glyph-to-glyph, wider than group separation). Negative
    Space M overlaps only the invisible padding: centers 36px,
    glyph gap L, hover/selected circles still clear the neighbour
-   glyph, and search keeps its right-edge alignment with dates. */
+   glyph, and search keeps its right-edge alignment with dates.
+   The overlap rule targeted a .rail-icon-btn class the zero-override
+   Button never renders (no className prop), so it never applied:
+   glyphs measured 28px apart, centres 48px (visual audit
+   2027-01-01). Target the buttons themselves; search stays put,
+   the + button moves Space M right into the pair. */
 .rail-chat-actions { display:inline-flex; align-items:center; gap:0; }
-.rail-chat-actions .rail-icon-btn + .rail-icon-btn { margin-left:calc(-1 * var(--shade-space-m)); }
-.rail-icon-btn { flex:none; width:auto; height:auto; min-width:var(--shade-space-5xl); min-height:var(--shade-space-5xl); }
+.rail-chat-actions > button + button { margin-left:calc(-1 * var(--shade-space-m)); }
 .rail-search-clear { flex:none; width:auto; height:auto; min-width:var(--shade-space-5xl); min-height:var(--shade-space-5xl); border:none; border-radius:50%; background:transparent; color:var(--shade-base-content-1); cursor:pointer; }
 .rail-chat-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .rail-chat-date { flex:none; font-size:var(--shade-label-s-size); line-height:var(--shade-label-s-lh); font-weight:var(--shade-label-s-weight); letter-spacing:var(--shade-label-s-ls); color:var(--shade-base-content-2); }

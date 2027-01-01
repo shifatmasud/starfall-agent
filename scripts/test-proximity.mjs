@@ -80,11 +80,14 @@ assert.match(rule(styles, ".account-actions-pair"), /gap: var\(--space-group\)/)
 assert.match(rule(styles, ".account-confirm-row"), /gap: var\(--space-related\)/);
 // Sidebar +/search pair (Shifat 2026-12-29): 48px touch boxes around
 // 20px glyphs must not double-count invisible padding — negative
-// Space M gap puts glyphs Space L apart (proximity group), while
-// each icon button keeps its 48x48 Space 5XL floor.
+// Space M gap puts glyphs Space L apart (proximity group).
+// The rule targeted .rail-icon-btn, a class the zero-override
+// Button never renders, so glyphs measured 28px apart instead of
+// Space L (visual audit 2027-01-01); it now targets the buttons
+// themselves and the dead class rule is gone.
 assert.match(rule(styles, ".rail-chat-actions"), /gap:0/);
-assert.match(styles, /\.rail-chat-actions \.rail-icon-btn \+ \.rail-icon-btn \{ margin-left:calc\(-1 \* var\(--shade-space-m\)\); \}/);
-assert.match(styles, /\n\.rail-icon-btn \{[^}]*min-width:var\(--shade-space-5xl\); min-height:var\(--shade-space-5xl\)/);
+assert.match(styles, /\.rail-chat-actions > button \+ button \{ margin-left:calc\(-1 \* var\(--shade-space-m\)\); \}/);
+assert.doesNotMatch(styles, /\.rail-icon-btn\s*[,{]/);
 
 // Even tighter sidebar (Shifat 2026-12-29): Space S rail gutter, one 20px
 // inset column (S+M) for logo/Chat/chat names/nav icons, icon->label
