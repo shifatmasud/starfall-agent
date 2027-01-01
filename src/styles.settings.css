@@ -752,6 +752,17 @@
 .connector-body .settings-card-helper {
   padding-left: calc(var(--shade-space-xl) + var(--shade-space-m));
 }
+/* Custom headers helper (visual audit 2027-01-01, proximity lens):
+   the reading-column indent above double-counts inside the nested
+   headers card — the card already insets its content Space L, so
+   the helper text sat at x76 while the card title, textarea and
+   relay field share the x40 edge, and the paragraph read as a
+   separate block floating right of the field it explains. Inside
+   the nested disclosure the helper takes the card's own edge;
+   body paragraphs keep the label column. */
+.connector-body .more-body .settings-card-helper {
+  padding-left: 0;
+}
 /* Connector steps keep the group gap from their status line (visual
    audit 2027-01-01, proximity lens): the subblock's Space S top
    padding was written for a Space S parent gap (S + S = L), but the

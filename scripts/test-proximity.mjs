@@ -228,6 +228,13 @@ assert.match(rule(settings, ".settings-card-actions"),
 assert.match(rule(styles, ".more-body"), /display: flex/);
 assert.match(rule(styles, ".more-body"), /flex-direction: column/);
 assert.match(rule(styles, ".more-body"), /gap: var\(--space-related\)/);
+// Custom headers helper (2027-01-01): the connector-body reading
+// column indent (36px) stacked on the nested headers card's own
+// Space L inset, putting helper text at x76 while the card title,
+// textarea and relay field share x40 — the paragraph floated right
+// of the field it explains. Nested disclosure helper: no indent.
+assert.match(rule(settings, ".connector-body .more-body .settings-card-helper"),
+  /padding-left: 0;/);
 // MCP link heading chunk (visual audit 2027-01-01): the generic
 // .mono Space XS margin stacked on the group gap M, putting
 // "Your MCP link" 16px above its link vs 12px for every sibling
