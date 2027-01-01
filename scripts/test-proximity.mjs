@@ -188,5 +188,10 @@ assert.match(rule(settings, ".settings-status-pill"),
   /line-height: var\(--shade-label-m-lh\)/);
 assert.match(rule(settings, ".settings-card-head .settings-status-pill.mono"),
   /margin: 0;/);
+// Theme stacked chunk (2027-01-01): phone column inherited the
+// desktop horizontal Space M gap, floating the segmented control
+// 12px below its helper. Stacked gap is Space S (related 8).
+assert.match(settings,
+  /@media \(max-width:480px\)\{\.settings-theme-row\{[^}]*gap:var\(--shade-space-s\)/);
 
 console.log("proximity scale ok");

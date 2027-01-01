@@ -767,7 +767,14 @@
 /* Account Preferences: Sound + Theme only (bare minimum). */
 .settings-theme-row{display:flex;align-items:center;justify-content:space-between;gap:var(--shade-space-m);min-height:var(--shade-space-6xl);padding:var(--shade-space-m)}
 .settings-theme-segmented{flex:1;min-width:min(var(--layout-segmented-min),100%);max-width:var(--layout-card-max)}
-@media (max-width:480px){.settings-theme-row{align-items:stretch;flex-direction:column}.settings-theme-segmented{max-width:none}}
+/* Stacked Theme chunk (visual audit 2027-01-01, proximity lens):
+   the row's Space M gap is the horizontal label->control step on
+   desktop, but stacked on phone it put the segmented control 12px
+   below its helper — off the related/group ladder and looser than
+   every AI selector's label->control step, so the control floated
+   under the Theme text instead of chunking with it. Space S nets
+   the related 8px helper->control boundary; desktop unchanged. */
+@media (max-width:480px){.settings-theme-row{align-items:stretch;flex-direction:column;gap:var(--shade-space-s)}.settings-theme-segmented{max-width:none}}
 
 /* Essential AI selectors: one scan column — label above a
    full-width control, same pattern for selects and segmented
