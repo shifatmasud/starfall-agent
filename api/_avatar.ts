@@ -68,7 +68,10 @@ export async function resolveAvatarUrl(
   user: { avatar?: string; email?: string; login?: string; name?: string; githubLogin?: string },
   fetchFn: FetchFn = fetch as any,
 ): Promise<string> {
-  if (user.avatar) return user.avatar;
+  // A Gravatar identicon is a placeholder, not a real photo: never let
+  // it shadow the owner's GitHub avatar (hosted-profile regression).
+  const placeholder = /gravatar\.com\/avatar\//.test(user.avatar ?? "") && /[?&]d=identicon/.test(user.avatar ?? "");
+  if (user.avatar && !placeholder) return user.avatar;
   const email = (user.email ?? user.login ?? "").trim().toLowerCase();
   const candidates = avatarLoginCandidates(user);
   if (!candidates.length && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return "";
@@ -87,6 +90,7 @@ export async function resolveAvatarUrl(
       if (r.status === 200) url = g;
     } catch { /* initials fallback */ }
   }
+  if (!url && placeholder) url = user.avatar ?? "";
   cache.set(key, { url, at: Date.now() });
   return url;
 }

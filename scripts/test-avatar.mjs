@@ -26,3 +26,8 @@ assert.equal(await resolveAvatarUrl({avatar:"",email:"shadexiix@gmail.com",name:
 // explicit owner GitHub login wins first
 assert.equal(avatarLoginCandidates({email:"x@y.z",githubLogin:"shifatmasud"})[0],"shifatmasud");
 console.log("test-avatar-resolve: ok");
+// Regression 2027-01-01: hosted identicon stored in owner session must
+// not shadow owner's real GitHub avatar.
+assert.equal(await resolveAvatarUrl({avatar:"https://www.gravatar.com/avatar/abc?s=256&d=identicon",email:"owner2@example.com",name:"Shifat Masud",githubLogin:"shifatmasud"}, slugFetch),
+  "https://avatars.githubusercontent.com/u/127550479?v=4&s=256");
+console.log("test-avatar-owner-identicon: ok");

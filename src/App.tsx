@@ -3806,15 +3806,19 @@ export default function App() {
   const avatarCandidates = (() => {
     const out: string[] = [];
     const push = (v: string) => { if (v && !out.includes(v)) out.push(v); };
-    try {
-      const u = new URL(github?.user?.avatar || cloudAvatar || "");
-      if (u.protocol === "https:" && ["lh3.googleusercontent.com","avatars.githubusercontent.com","www.gravatar.com","secure.gravatar.com"].includes(u.hostname)) {
-        if (u.hostname === "avatars.githubusercontent.com" || u.hostname.includes("gravatar.com")) u.searchParams.set("s", "256");
-        push(u.toString());
-      }
-    } catch { /* candidates below */ }
+    for (const raw of [github?.user?.avatar || "", cloudAvatar || ""]) {
+      try {
+        const u = new URL(raw);
+        if (u.protocol === "https:" && ["lh3.googleusercontent.com","avatars.githubusercontent.com","www.gravatar.com","secure.gravatar.com"].includes(u.hostname)) {
+          if (u.hostname === "avatars.githubusercontent.com" || u.hostname.includes("gravatar.com")) u.searchParams.set("s", "256");
+          push(u.toString());
+        }
+      } catch { /* next candidate */ }
+    }
     return out;
   })();
+  const avatarKey = avatarCandidates.join("|");
+  useEffect(() => { setAvatarTry(0); }, [avatarKey]);
   const avatarUrl = avatarCandidates[Math.min(avatarTry, Math.max(avatarCandidates.length - 1, 0))] ?? "";
   const avatarFailed = avatarTry >= avatarCandidates.length;
   const avatarInitials = (github?.user?.name || "✦").trim().split(/\s+/).slice(0,2).map((w) => w[0]?.toUpperCase()).join("") || "✦";
