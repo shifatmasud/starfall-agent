@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { motion, MotionConfig } from "framer-motion";
 import { MorphPresence } from "./primitives";
 import { Button } from "./core/Button";
+import { fetchWithTimeout } from "../connecting";
 
 type AuthState = { configured?: boolean; hostedConfigured?: boolean; googleConfigured?: boolean; user?: unknown; owner?: boolean; hosted?: boolean; mode?: string; entryUrl?: string } | null;
 
@@ -28,7 +29,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
       return;
     }
     let live = true;
-    void fetch("/api/auth/me", { credentials: "same-origin" })
+    // Deadline (audit 2027-01-02): a hung sign-in check trapped the
+    // loader forever — sign-in never started and Try again never
+    // showed. Fail honest at 15s so the recoverable state appears.
+    void fetchWithTimeout("/api/auth/me", { credentials: "same-origin" }, 15_000)
       .then(async (r) => { if (!r.ok) throw new Error("auth"); return r.json(); })
       .then((d) => { if (live) setAuth(d as AuthState); })
       .catch(() => { if (live) setFailed(true); });

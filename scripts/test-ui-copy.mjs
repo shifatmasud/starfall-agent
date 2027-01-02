@@ -51,6 +51,11 @@ const main=readFileSync(new URL("../src/main.tsx",import.meta.url),"utf8");
 assert.match(main,/AuthGate/,"auth gate mounts before app");
 const gate=readFileSync(new URL("../src/components/AuthGate.tsx",import.meta.url),"utf8");
 assert.match(gate,/\/api\/auth\/me/); assert.match(gate,/Sign in with Cloudflare/);
+// Sign-in check deadline (audit 2027-01-02): hung /api/auth/me must
+// fail honest to Try again, never trap the loader forever.
+assert.match(gate,/fetchWithTimeout\("\/api\/auth\/me"/,"auth gate check has a deadline");
+assert.doesNotMatch(gate,/(?<!WithTimeout\()fetch\("\/api\/auth\/me"/,"no unbounded auth check in gate");
+assert.doesNotMatch(app,/(?<!WithTimeout\()fetch\("\/api\/auth\/me"/,"no unbounded auth check in app");
 assert.match(gate,/if \(user && pageLoaded\) return <>\{children\}<\/>/,"signed-in + page loaded renders app, loader until then");
 assert.doesNotMatch(gate,/guest|Continue as|demo/i);
 // Button hierarchy (Shifat 2026-12-22): Primary one main, Secondary

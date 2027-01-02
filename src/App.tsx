@@ -580,7 +580,7 @@ export default function App() {
   const githubRef = useRef<typeof github>(null);
   useEffect(() => { githubRef.current = github; }, [github]);
   useEffect(() => {
-    void fetch("/api/auth/me").then((r) => r.json()).then(setGithub).catch(() => setGithub(null));
+    void fetchWithTimeout("/api/auth/me", {}, 15_000).then((r) => r.json()).then(setGithub).catch(() => setGithub(null));
   }, []);
   // Background refresh of the greeting cache once auth resolves. While auth
   // is still loading (github === null) the cache is left untouched.
