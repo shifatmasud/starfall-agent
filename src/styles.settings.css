@@ -95,8 +95,18 @@
   color: var(--shade-base-content-1);
 }
 
+/* Group helper chunks with its heading (visual audit 2027-01-02,
+   proximity lens): heading->helper and helper->first card both sat
+   at the group gap M (12px), so the helper floated midway instead
+   of reading as the heading's subline. The extra Space S below a
+   group helper was already the intent, but the adjacency rule only
+   matched a row list/card directly after it — on Memory (and MCP
+   API key) a Morph wrapper sits between helper and content, so the
+   rule never fired. Any next sibling in the group takes the step:
+   heading->helper M, helper->content M + S. */
 .settings-card-helper + .settings-row-list,
-.settings-card-helper + .settings-card {
+.settings-card-helper + .settings-card,
+.settings-group > .settings-card-helper + * {
   margin-top: var(--shade-space-s);
 }
 
@@ -180,6 +190,19 @@
   flex-wrap: wrap;
   row-gap: var(--shade-space-2xs);
 }
+/* Chevron stays on the title line (visual audit 2027-01-02, extreme
+   width): the list-first lead is flex 0 1 auto, so a long connector
+   name's base size (243px) exceeded the 232px row at 280px and
+   flex-wrap dropped the chevron onto its own orphan line between
+   title and helper, growing the row 91px to 155px. Basis 0 on the
+   lead lets the label wrap inside the remaining width instead;
+   the trail holds only the chevron, so it never grows. */
+.settings-list-first .connector-row-btn .settings-row-lead {
+  flex: 1 1 0;
+}
+.settings-list-first .connector-row-btn .settings-row-trail {
+  flex: none;
+}
 .connector-row-helper {
   flex: 1 1 100%;
   min-width: 0;
@@ -202,6 +225,19 @@
 .connector-tail-helper {
   padding-left: calc(var(--shade-space-xl) + var(--shade-space-m));
 }
+/* Computer status inline in its helper sentence, same treatment as
+   .connector-row-status above (visual audit 2027-01-02): no pill
+   padding, helper line height, phrase never breaks, and Content 1
+   for both states so "Not set up" does not sink to the helper's
+   own colour at a smaller size. Title (16/600) > status (12/500
+   Content 1) > helper (14/400 Content 2), one scanning column. */
+.connector-tail-helper .connector-tail-status {
+  display: inline;
+  padding: 0;
+  line-height: var(--shade-body-m-lh);
+  white-space: nowrap;
+  color: var(--shade-base-content-1);
+}
 /* Connectors tail chunk (visual audit 2027-01-01, proximity lens):
    Computer, Custom connectors and the closing note look like the
    connector rows above (icon + label + helper), but the detail
@@ -218,6 +254,26 @@
 .connector-tail-custom,
 .settings-card-helper.connector-tail-note {
   margin-top: calc(-1 * var(--shade-space-m));
+}
+/* Custom connectors helper wraps under the title line (visual audit
+   2027-01-02): the trigger is the one disclosure whose helper now
+   takes the full-width settings-list-helper line, so it wraps like
+   the connector rows above instead of squeezing the helper into
+   the 168px lead column at 280px. Same 2XS row gap as those rows. */
+.connector-tail-custom .settings-disclosure-trigger {
+  flex-wrap: wrap;
+  row-gap: var(--shade-space-2xs);
+}
+/* For builders sits inside the Custom accordion, so its text takes
+   the accordion body's label edge (visual audit 2027-01-02): flush
+   at the page edge (x24) its 16/600 heading matched the Custom
+   parent and every child row in strength while sitting in the
+   tail note's column, so heading + helper + closing note read as
+   one new top-level section that closing Custom would hide. Same
+   icon-column indent as .connector-tail-helper above; the closing
+   note stays flush as the page-level reference. */
+.connector-tail-custom .settings-subblock {
+  padding-left: calc(var(--shade-space-xl) + var(--shade-space-m));
 }
 .connector-row-helper-text {
   min-width: 0;
@@ -314,6 +370,17 @@
   white-space: nowrap;
 }
 
+/* Positive root status (visual audit 2027-01-02, optical contrast +
+   hierarchy): "Saved" and the signed-in name wore the same Content 2
+   as "None" / "No keys" / "0 saved" and as every helper under them,
+   so the root list could not be scanned for what is set up — the
+   detail pages already step positive status to Content 1
+   (.settings-status-pill.is-connected). Same step here; empty/off
+   meta stays Content 2, label 16/600 still outranks meta 14/500. */
+.settings-row-meta.is-positive {
+  color: var(--shade-base-content-1);
+}
+
 /* Long meta stays on the title line (visual audit 2027-01-01,
    optical contrast + hierarchy): a long account name (291px at
    360) could not fit beside the label, so the whole trail wrapped
@@ -341,6 +408,17 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* Chevron never shrinks (visual audit 2027-01-02, optical contrast +
+   hierarchy): the meta ellipsizes, but the chevron svg was also a
+   shrinkable flex item, so flex stole width from both in proportion
+   to base size — with a long account name the Account chevron
+   measured 5px wide at 280, 7px at 320 and 9px at 360 against the
+   16px chevron on every sibling row, a faint sliver where the row's
+   one affordance mark should be. The icon holds its size and the
+   meta gives up the rest. */
+.settings-row-trail svg {
+  flex: none;
 }
 
 /* ---- Detail Cards & Controls ---- */
@@ -507,6 +585,18 @@
   margin-left: calc(var(--space-group) - var(--space-related));
 }
 
+/* MCP shown-once at 280 (visual audit 2027-01-02): Copy config
+   143 + group 16 + Done 80 = 239 in a 232 column, so Done wrapped
+   alone under the primary, indented 8px off the column edge, and
+   read as stray text between the primary and the code. Where the
+   group boundary physically cannot fit, it yields to the related
+   gap (231 total) and the pair stays one chunk on one line. */
+@media (max-width: 286px) {
+  .settings-card-actions > [data-mcp-key-action="dismiss-once"] {
+    margin-left: 0;
+  }
+}
+
 /* Needs your yes (visual audit 2026-12-31): Dismiss sat 8px from
    Allow — the related gap of an ordinary action pair — so the safe
    refusal chunked with the tap that runs the risky step, directly
@@ -552,6 +642,34 @@
 .settings-card-actions > [data-connector-action="disconnect"],
 .settings-card-actions > [data-chatgpt-action="disconnect"] {
   margin-left: calc(var(--space-group) - var(--space-related));
+}
+
+/* Paused/connected connector pair at 280 (visual audit 2027-01-02):
+   Resume/Pause 120 + group 16 + Disconnect 114 = 250 in a 232
+   column, so Disconnect wraps under the primary still carrying its
+   group margin — indented 8px off the column edge, reading as a
+   stray rather than the pair's destructive half. Below the width
+   where the pair can share a line (250 + 48 page inset = 298) the
+   margin yields; the related row gap keeps the separation and the
+   wrapped Disconnect aligns with the column. */
+@media (max-width: 297px) {
+  .settings-card-actions > [data-connector-action="disconnect"] {
+    margin-left: 0;
+  }
+}
+
+/* ChatGPT connected pair at 280 (visual audit 2027-01-02): Manage
+   usage 135 + group 16 + Disconnect 114 = 265 in a 232 column, so
+   Disconnect wraps under the secondary still carrying its group
+   margin — indented 8px off the column edge, the one action on the
+   page off the shared left edge every other control keeps. Below
+   the width where the pair can share a line (265 + 48 page inset =
+   313) the margin yields, same as the connector pair above; the
+   related row gap keeps the separation. */
+@media (max-width: 312px) {
+  .settings-card-actions > [data-chatgpt-action="disconnect"] {
+    margin-left: 0;
+  }
 }
 
 /* ChatGPT paste chunk (visual audit 2027-01-01): the paste field
@@ -721,6 +839,14 @@
   margin: 0;
 }
 
+/* Positive status reads Content 1 everywhere (visual audit
+   2027-01-02, optical contrast + hierarchy): the saved-key pill
+   already did, but "Ready" (hosted/cloud/Computer) and "Using
+   ChatGPT plan" wore the neutral Content 2 — identical strength
+   to "Not set up"/"Optional" (7.46:1 light / 8.06:1 dark), so a
+   working setup scanned as undecided as a missing one and only
+   the word separated them. is-connected is the one positive
+   strength; neutral stays grey. */
 .settings-status-pill.is-connected {
   color: var(--shade-base-content-1);
 }
@@ -792,19 +918,22 @@
    title / cadence-status / pause across the card — on desktop the status
    floated mid-card far from its title, and on phone a long title pushed
    status + pause/resume a whole row down, so the same control sat in a
-   different place on every card. Title + status now read as one left
-   chunk (status under title at Space S) and pause/resume holds the
-   top-right corner at every title length and width. */
-[data-schedule-row] .settings-record-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: var(--space-group);
-  row-gap: var(--space-related);
-  align-items: start;
-}
-[data-schedule-row] .settings-record-head .settings-row-label { grid-column: 1; grid-row: 1; min-width: 0; }
-[data-schedule-row] .settings-record-head .pill { grid-column: 1; grid-row: 2; justify-self: start; }
-[data-schedule-row] .settings-record-head > button { grid-column: 2; grid-row: 1 / span 2; }
+   different place on every card. Title + status read as one left chunk
+   (status under title at the related gap) and pause/resume holds the
+   top-right corner at every title length and width.
+   Title wraps around pause (visual audit 2027-01-02, hierarchy lens):
+   the grid reserved the 48px pause column for EVERY title line, so at
+   280px a long title read in a 136px column (5 lines) beside empty
+   space under the icon, while its own cadence below took the full
+   200px — the primary text got the narrowest measure on the card.
+   The button now floats (first in DOM so the title can wrap it): the
+   first lines clear the icon at the related gap, later lines take the
+   full card measure like the cadence, and the same long title reads
+   in 4 lines. Short titles and the button's corner are unchanged. */
+[data-schedule-row] .settings-record-head { display: block; }
+[data-schedule-row] .settings-record-head .settings-row-label { display: block; min-width: 0; }
+[data-schedule-row] .settings-record-head .pill { display: flex; margin-top: var(--space-related); }
+[data-schedule-row] .settings-record-head > button { float: right; }
 /* Paused/automatic status row (2026-12-31 visual audit): the head's
    negative Space M bottom margin (sized for the one-row memory head)
    pulled the cadence line 4px INTO the status row below a two-line
@@ -823,17 +952,13 @@
    sits at the related gap, and the button keeps its full target
    inside the card padding. */
 [data-schedule-row] .settings-record-head { margin-block: 0; }
-[data-schedule-row] .settings-record-head:not(:has(.pill)) { row-gap: 0; }
 [data-schedule-row] .settings-record-head > button {
-  margin-block: calc(-1 * var(--shade-space-m));
-  /* Pause/resume alignment (visual audit 2026-12-31): align-self
-     center spanned title + status rows, so a two-line paused title
-     pushed the button 28px below the title's first line while a
-     one-line active title kept it centred on that line — the same
-     action sat in a different place on every card, decided by title
-     length. Start alignment holds it on the first title line (the
-     top-right corner) at every title length and status. */
-  align-self: start;
+  /* Negative Space M block pull-back (above) plus the related gap on
+     the title side: the floated 48px target keeps its corner and full
+     size without inflating the head, and title lines clear it by the
+     related step. The float itself holds the button on the first
+     title line at every title length and status (2026-12-31). */
+  margin: calc(-1 * var(--shade-space-m)) 0 calc(-1 * var(--shade-space-m)) var(--space-related);
 }
 
 /* Connector accordion body: list is negative-margin, so inline Space M
@@ -1042,6 +1167,23 @@
    identity chunk zigzagged beside Revoke (visual audit 2026-12-31). */
 .settings-input-row .mcp-key-name { flex: none; align-self: flex-start; color: var(--shade-base-content-1); font-size: var(--shade-body-m-size); line-height: var(--shade-body-m-lh); white-space: normal; overflow-wrap: anywhere; }
 .mcp-key-created { font-size: var(--shade-body-s-size); line-height: var(--shade-body-m-lh); color: var(--shade-base-content-2); }
+/* MCP key identity at narrow phone (visual audit 2027-01-02): Revoke
+   kept its 91px seat beside the identity at 280, squeezing even the
+   plain "API key · prefix…" name (204px) into a 133px column where it
+   wrapped to two lines and Created wrapped under it — the key being
+   revoked was the hardest thing in its row to read, while the
+   destructive pill stayed whole. Below the width where identity +
+   related gap + Revoke share a line (204 + 8 + 91 + 48 page inset =
+   351) the identity takes the full row and Revoke wraps under it at
+   the column edge, same yield as the connector Disconnect pairs. */
+@media (max-width: 350px) {
+  .mcp-key-identity { flex: 1 1 100%; }
+  /* Every key row wraps the same way here, so Revoke still sits in
+     one consistent place in the list — under the identity at the
+     column edge — instead of the mixed beside/below split the
+     nowrap rule below guards against at wider widths. */
+  .settings-input-row[data-mcp-key-row] { flex-wrap: wrap; }
+}
 /* MCP Create chunk (visual audit 2026-12-31): the group gap M plus
    the actions margin related stacked to 20px between the helper and
    Create, while Create sat only 12px above the first saved key — so

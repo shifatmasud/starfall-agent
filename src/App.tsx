@@ -3845,6 +3845,50 @@ export default function App() {
       ?? document.querySelector<HTMLElement>('button[aria-label="New chat"]');
     target?.focus({ preventScroll: true });
   }, [visibleChatSessions]);
+  /* Selected chat must be findable (visual audit 2027-01-02): with
+     many chats the active row sat deep below the list fold
+     (row 18 of 24, list scrollTop 0), so the rail showed no
+     selected row at all — every title read equal. Reveal it once
+     per drawer open / desktop active-chat change, centred with
+     neighbours as context; a row already fully visible (the one
+     just tapped) never moves, and browsing the list is never
+     yanked back because the reveal key is spent. */
+  const railRevealRef = useRef<{ key: string; list: HTMLElement | null }>(
+    { key: "", list: null });
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 881px)").matches;
+    if (!panelOpen && !desktop) {
+      railRevealRef.current = { key: "", list: null }; return;
+    }
+    const key = `${panelOpen ? "open" : "desk"}:${activeChatId}`;
+    // Wait out the enter morph (Subtle-2): read mid-enter, the list
+    // height and row offsets are still settling and a deep row can
+    // measure inside the fold, spending the reveal (measured on
+    // desktop first paint; the drawer path settled by tap time).
+    const timer = window.setTimeout(() => {
+      const list = sidePanelRef.current?.querySelector<HTMLElement>(".rail-chat-list");
+      const row = list?.querySelector<HTMLElement>(".rail-chat-row.is-active");
+      if (!list || !row) return;
+      // Same key on the same list node = already revealed, never
+      // yank browsing. A remounted list (sessions arriving after
+      // first paint) starts at scrollTop 0, so it earns a reveal.
+      if (railRevealRef.current.key === key &&
+        railRevealRef.current.list === list) return;
+      railRevealRef.current = { key, list };
+      const layoutTop = (el: HTMLElement) => {
+        let top = 0; let node: HTMLElement | null = el;
+        while (node) { top += node.offsetTop; node = node.offsetParent as HTMLElement | null; }
+        return top;
+      };
+      const rowTop = layoutTop(row) - layoutTop(list);
+      if (rowTop >= list.scrollTop &&
+        rowTop + row.offsetHeight <= list.scrollTop + list.clientHeight) return;
+      const max = list.scrollHeight - list.clientHeight;
+      list.scrollTop = Math.max(0, Math.min(max,
+        rowTop - (list.clientHeight - row.offsetHeight) / 2));
+    }, shadeTokens.Time.Subtle[2]);
+    return () => window.clearTimeout(timer);
+  }, [panelOpen, activeChatId, visibleChatSessions]);
   useEffect(() => {
     const intent = scheduleFocusReturnRef.current;
     if (!intent || !memory) return;
@@ -4727,7 +4771,11 @@ export default function App() {
             </svg>
             <motion.span layout="position" className="brand-name">Starfall</motion.span>
           </motion.div>
-          <Button 
+          {/* Wrapper carries .panel-close: Button takes no className
+              (zero overrides), and desktop CSS hides .panel-close —
+              without it the dead close button showed on desktop. */}
+          <span className="panel-close">
+          <Button
             ref={panelCloseRef}
             type="button"
             variant="tertiary"
@@ -4741,6 +4789,7 @@ export default function App() {
                 the drawer slide and read as jitter. */}
             <SidebarSimple size={20} weight="fill" aria-hidden="true" />
           </Button>
+          </span>
         </motion.div>
 
         <motion.div layout="position" className="rail-chats">
@@ -5265,29 +5314,47 @@ export default function App() {
             upsyConnected={upsyConnected}
             upsyServerStatus={servers.find((x) => x.id === "upsy-mcp")?.status}
             summaries={{
-              connectors: connectedCount ? `${connectedCount} connected` : "None",
+              // Positive = set up and live (Content 1 meta, like the
+              // detail pages' is-connected status); empty/off/paused
+              // stays Content 2 so the root list scans by strength.
+              connectors: {
+                text: connectedCount ? `${connectedCount} connected` : "None",
+                positive: connectedCount > 0,
+              },
               // MCP meta is live state like every sibling row (visual
               // audit 2026-12-31): it hard-coded "Guide", the only
               // non-state in the status column, on the page that holds
               // the link, OAuth and revocable keys. Key count parallels
               // Memory's "n saved"; empty until loaded, never a guess.
-              mcp: mcpKeysLoaded
-                ? mcpKeys.length
-                  ? `${mcpKeys.length} key${mcpKeys.length === 1 ? "" : "s"}`
-                  : "No keys"
-                : "",
-              memory: memory?.settings.enabled ? `${savedMemoryCount} saved` : "Off",
-              schedules: !memory
-                ? "0 active"
-                : memory.settings.schedulesPaused
-                  ? "Paused"
-                  : `${activeScheduleCount} active`,
-              key: keyReady ? "Saved" : "Not set",
-              account: github?.user
-                ? (github.user.name || github.user.login)
-                : github?.configured
-                  ? "Signed out"
-                  : "This device",
+              mcp: {
+                text: mcpKeysLoaded
+                  ? mcpKeys.length
+                    ? `${mcpKeys.length} key${mcpKeys.length === 1 ? "" : "s"}`
+                    : "No keys"
+                  : "",
+                positive: mcpKeysLoaded && mcpKeys.length > 0,
+              },
+              memory: {
+                text: memory?.settings.enabled ? `${savedMemoryCount} saved` : "Off",
+                positive: Boolean(memory?.settings.enabled && savedMemoryCount > 0),
+              },
+              schedules: {
+                text: !memory
+                  ? "0 active"
+                  : memory.settings.schedulesPaused
+                    ? "Paused"
+                    : `${activeScheduleCount} active`,
+                positive: Boolean(memory && !memory.settings.schedulesPaused && activeScheduleCount > 0),
+              },
+              key: { text: keyReady ? "Saved" : "Not set", positive: keyReady },
+              account: {
+                text: github?.user
+                  ? (github.user.name || github.user.login)
+                  : github?.configured
+                    ? "Signed out"
+                    : "This device",
+                positive: Boolean(github?.user),
+              },
               showInstall: showInstallNav,
             }}
             renderSectionContent={(section) => {
@@ -5493,8 +5560,17 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             : " Sign in with Cloudflare to save it encrypted on your server."}
                         </motion.p>
                         <motion.div layout="position" className="settings-card-actions connector-actions" style={{ position: "relative" }}>
-                          <MorphSwap activeKey={isConnected ? "connected" : "connect"}>
-                          {!isConnected ? (
+                          {/* Paused takes the Resume/Disconnect pair, never
+                              Connect (visual audit 2027-01-02, hierarchy
+                              lens): a paused connector reloaded as
+                              not-tested showed Connect as the one primary
+                              plus OAuth, and tapping it only toasted
+                              "Resume to connect" — with no Resume button
+                              anywhere on the card, and no Disconnect
+                              either. Resume is the primary that works;
+                              Connect returns once it is unpaused. */}
+                          <MorphSwap activeKey={isConnected || server.paused ? "connected" : "connect"}>
+                          {!isConnected && !server.paused ? (
                             <motion.div layout="position" className="settings-card-actions" style={{ position: "relative", marginTop: 0 }}>
                               <AnimatePresence initial={false} mode="popLayout">
                               {Boolean(server.url) && (
@@ -5534,12 +5610,16 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                             </motion.div>
                           ) : (
                             <motion.div layout="position" className="settings-card-actions" style={{ marginTop: 0 }}>
-                              <Button 
+                              <Button
                                 type="button"
-                                variant="secondary"
+                                variant={server.paused ? "primary" : "secondary"}
                                 size="M"
                                 aria-label={server.paused ? `Resume ${server.name}` : `Pause ${server.name}`}
-                                onClick={() => updateServer(server.id, { paused: !server.paused })}
+                                onClick={() => {
+                                  if (!server.paused) { updateServer(server.id, { paused: true }); return; }
+                                  updateServer(server.id, { paused: false });
+                                  void testMcp({ ...server, paused: false });
+                                }}
                               >
                                 <MorphIcon iconKey={server.paused ? "play" : "pause"} size={16}>
                                   {server.paused
@@ -5689,11 +5769,19 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 <motion.h3 layout="position" className="settings-card-title">Computer</motion.h3>
                               </motion.span>
                             </motion.span>
-                            <motion.span layout="position" className="settings-status-pill" role="status">
-                              {github?.owner ? "Ready" : "Not set up"}
-                            </motion.span>
                           </motion.div>
+                          {/* Status leads the helper line at the label edge,
+                              like every connector row above (visual audit
+                              2027-01-02): in the head's right slot it was
+                              the one state outside the left scanning
+                              column, sitting where the rows above put
+                              their chevron, so it read as an affordance
+                              and a state scan down the list missed it. */}
                           <motion.p layout="position" className="settings-card-helper connector-tail-helper">
+                            <span className={`settings-status-pill connector-tail-status${github?.owner ? " is-connected" : ""}`} role="status">
+                              {github?.owner ? "Ready" : "Not set up"}
+                            </span>
+                            {" · "}
                             {github?.owner
                               ? `Your cloud computer and browser. ${computerStatus ? `${computerStatus.files} files, ${computerStatus.snapshots.length} snapshots.` : "Files stay between sessions."} Just ask.`
                               : connectStarted
@@ -5717,7 +5805,6 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               <ConnectorAppIcon />
                               <motion.span layout="position" className="settings-row-text">
                                 <motion.span layout="position" className="settings-row-label">Custom connectors</motion.span>
-                                <span className="settings-row-helper">Add any remote MCP server by its https link — Bearer key, custom headers, or OAuth.</span>
                               </motion.span>
                             </motion.span>
                             <CaretDown
@@ -5725,6 +5812,15 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               aria-hidden="true"
                               className={`settings-chevron ${moreConnectorsOpen ? "is-open" : ""}`}
                             />
+                            {/* Helper on its own full-width line, indented
+                                to the label edge (visual audit 2027-01-02):
+                                inside the lead column it measured 168px of
+                                the 232px row at 280px and wrapped to 4 lines
+                                beside an empty chevron column, while every
+                                connector row above and the Computer helper
+                                run full width. Same settings-list-helper
+                                pattern as the settings list rows. */}
+                            <motion.span layout="position" className="settings-row-helper settings-list-helper">Add any remote MCP server by its https link — Bearer key, custom headers, or OAuth.</motion.span>
                           </RowButton>
                           <AccordionBody open={moreConnectorsOpen} id="custom-connectors-body" collapseGap={shadeTokens.Space.S}>
                               <MorphPresence open={builderServers.length > 0} collapseGap={shadeTokens.Space.M}>
@@ -6338,6 +6434,29 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   {memory.schedules.filter((x) => !x.deleted).map((schedule) => (
                                     <motion.li {...morph} className="settings-row-item settings-record-item" key={schedule.id} data-schedule-row={schedule.id}>
                                       <motion.div layout="position" className="settings-record-head">
+                                        {/* Pause first in DOM so it can float and the
+                                            title wraps around it (visual audit
+                                            2027-01-02): a long title then takes the
+                                            full card measure below the icon instead
+                                            of a narrow column beside empty space.
+                                            Title/status are not focusable, so tab
+                                            order is unchanged. */}
+                                        <Button
+                                          type="button"
+                                          variant="tertiary"
+                                          size="M"
+                                          aria-label={`${schedule.enabled ? "Pause" : "Resume"} schedule: ${schedule.title}`} title={schedule.enabled ? "Pause" : "Resume"}
+                                          onClick={() => void upsertSchedule({
+                                            ...schedule, enabled: !schedule.enabled, updatedAt: Date.now(),
+                                            nextRunAt: !schedule.enabled ? computeNextRun({ ...schedule, enabled: true }) : schedule.nextRunAt,
+                                          })}
+                                        >
+                                          <MorphIcon iconKey={schedule.enabled ? "pause" : "play"} size={18}>
+                                            {schedule.enabled
+                                              ? <Pause size={18} weight="regular" aria-hidden="true" />
+                                              : <Play size={18} weight="regular" aria-hidden="true" />}
+                                          </MorphIcon>
+                                        </Button>
                                         <motion.strong layout="position" className="settings-row-label">{schedule.title}</motion.strong>
                                         {/* Cadence once: describeSchedule below already
                                             opens with it ("Weekdays 9:00 AM — …"), so a
@@ -6357,32 +6476,31 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                         {(schedule.kind === "event" || !schedule.enabled || memory.settings.schedulesPaused) && (
                                           <motion.span layout="position" className={`pill${schedule.enabled && !memory.settings.schedulesPaused ? "" : " is-paused"}`}>{schedule.kind === "event" ? "automatic" : ""}{schedule.kind === "event" && (!schedule.enabled || memory.settings.schedulesPaused) ? " · " : ""}{schedule.enabled && !memory.settings.schedulesPaused ? "" : "paused"}</motion.span>
                                         )}
-                                        <Button
-                                          type="button"
-                                          variant="tertiary"
-                                          size="M"
-                                          aria-label={`${schedule.enabled ? "Pause" : "Resume"} schedule: ${schedule.title}`} title={schedule.enabled ? "Pause" : "Resume"}
-                                          onClick={() => void upsertSchedule({
-                                            ...schedule, enabled: !schedule.enabled, updatedAt: Date.now(),
-                                            nextRunAt: !schedule.enabled ? computeNextRun({ ...schedule, enabled: true }) : schedule.nextRunAt,
-                                          })}
-                                        >
-                                          <MorphIcon iconKey={schedule.enabled ? "pause" : "play"} size={18}>
-                                            {schedule.enabled
-                                              ? <Pause size={18} weight="regular" aria-hidden="true" />
-                                              : <Play size={18} weight="regular" aria-hidden="true" />}
-                                          </MorphIcon>
-                                        </Button>
                                       </motion.div>
                                       <motion.p layout="position" className="settings-record-text">{scheduleCardLine(schedule)}</motion.p>
-                                      <motion.p layout="position" className="hint">
-                                        {schedule.kind === "time" && schedule.nextRunAt
-                                          ? `Next: ${formatScheduleMoment(schedule.nextRunAt, schedule.timezone)} (${schedule.timezone})`
-                                          : schedule.kind === "event"
-                                            ? `Checks every ${schedule.pollMinutes} min`
-                                            : "No next run"}
-                                        {schedule.lastRunAt ? ` · last ${formatScheduleMoment(schedule.lastRunAt, schedule.timezone)}` : ""}
-                                      </motion.p>
+                                      {/* Paused means no next run (visual audit
+                                          2027-01-02): the pill said "paused" in
+                                          Content 1 while this line still promised
+                                          "Next: <time>" / "Checks every N min"
+                                          under it — one card, two states, and the
+                                          promise was the longer text. A paused
+                                          card (its own pause or pause-all) shows
+                                          only its last run; the cadence sentence
+                                          above already says when it would run. */}
+                                      {(schedule.enabled && !memory.settings.schedulesPaused) || schedule.lastRunAt ? (
+                                        <motion.p layout="position" className="hint">
+                                          {schedule.enabled && !memory.settings.schedulesPaused
+                                            ? <>
+                                                {schedule.kind === "time" && schedule.nextRunAt
+                                                  ? `Next: ${formatScheduleMoment(schedule.nextRunAt, schedule.timezone)} (${schedule.timezone})`
+                                                  : schedule.kind === "event"
+                                                    ? `Checks every ${schedule.pollMinutes} min`
+                                                    : "No next run"}
+                                                {schedule.lastRunAt ? ` · last ${formatScheduleMoment(schedule.lastRunAt, schedule.timezone)}` : ""}
+                                              </>
+                                            : `Last: ${formatScheduleMoment(schedule.lastRunAt as number, schedule.timezone)}`}
+                                        </motion.p>
+                                      ) : null}
                                       <MoreDisclosure label="More" ariaLabel={`More actions for schedule: ${schedule.title}`} bodyClassName="record-more-actions" flush>
                                         <Button 
                                           type="button"
@@ -6605,29 +6723,17 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 Get free key
                               </Button>
                             </motion.div>
-
-                            <motion.div layout="position" className="ai-settings">
-                              <motion.div layout="position" className="ai-setting"><motion.span layout="position">Gemini model</motion.span>
-                                <ShadeSelect className="shade-select" ariaLabel="Gemini model" value={ai.geminiModel} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
-                                  options={GEMINI_MODELS.map((m) => ({ value: m.id, label: m.label }))}
-                                  onChange={(e) => setAi({ ...ai, geminiModel: e.target.value })} /></motion.div>
-                              <motion.div layout="position" className="ai-setting"><motion.span layout="position">Voice</motion.span>
-                                <ShadeSelect className="shade-select" ariaLabel="Gemini voice" value={voice} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
-                                  options={LIVE_VOICES.map((v) => ({ value: v, label: v }))}
-                                  onChange={(e) => { setVoice(e.target.value); try { localStorage.setItem(STORAGE_KEYS.voice, e.target.value); } catch { /* private mode */ } }} /></motion.div>
-                              <motion.div layout="position" className="ai-setting ai-setting-segmented"><motion.span layout="position">Thinking</motion.span>
-                                <SegmentedTab ariaLabel="Thinking" layoutId="gemini-thinking-alt" activeTab={thinking}
-                                  tabs={[{ id: "MINIMAL", title: "Fast" }, { id: "LOW", title: "Balanced" }, { id: "MEDIUM", title: "Deep" }, { id: "HIGH", title: "Deepest" }]}
-                                  onTabClick={(id) => { setThinking(id as ThinkingLevel); try { localStorage.setItem(STORAGE_KEYS.thinking, id); } catch { /* private mode */ } }} /></motion.div>
-                              <motion.div layout="position" className="ai-setting ai-setting-segmented"><motion.span layout="position">Creativity</motion.span>
-                                <SegmentedTab ariaLabel="Creativity" layoutId="gemini-creativity-alt" activeTab={ai.geminiCreativity}
-                                  tabs={[{ id: "calm", title: "Calm" }, { id: "balanced", title: "Balanced" }, { id: "creative", title: "Creative" }]}
-                                  onTabClick={(id) => setAi({ ...ai, geminiCreativity: id as AiSettings["geminiCreativity"] })} /></motion.div>
-                              <motion.div layout="position" className="ai-setting ai-setting-segmented"><motion.span layout="position">Gemini reply length</motion.span>
-                                <SegmentedTab ariaLabel="Gemini reply length" layoutId="gemini-length-alt" activeTab={ai.geminiLength}
-                                  tabs={[{ id: "short", title: "Short" }, { id: "normal", title: "Normal" }, { id: "long", title: "Long" }]}
-                                  onTabClick={(id) => setAi({ ...ai, geminiLength: id as AiSettings["geminiLength"] })} /></motion.div>
-                            </motion.div>
+                            {/* No Gemini tuning selectors until a key is
+                                saved (visual audit 2027-01-02): model,
+                                voice, thinking, creativity and reply
+                                length cannot act yet, so five full-
+                                strength labels and controls buried the
+                                one next step and pushed the ChatGPT
+                                card off the first phone screen — the
+                                same rule the ChatGPT card below already
+                                follows. They appear in the saved-key
+                                card above; the free-key privacy hint
+                                stays here, beside the get-key button. */}
                             <motion.p layout="position" className="hint">
                               Free keys ($0) may be used by Google to improve its services; paid keys are not.
                             </motion.p>
@@ -6637,7 +6743,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                         <motion.section layout="position" className="settings-card">
                           <motion.div layout="position" className="settings-card-head">
                             <motion.h3 layout="position" className="settings-card-title">ChatGPT plan</motion.h3>
-                            <motion.span layout="position" className="settings-status-pill">{chatgpt?.connected ? "Using ChatGPT plan" : "Optional"}</motion.span>
+                            <motion.span layout="position" className={`settings-status-pill${chatgpt?.connected ? " is-connected" : ""}`}>{chatgpt?.connected ? "Using ChatGPT plan" : "Optional"}</motion.span>
                           </motion.div>
                           <motion.p layout="position" className="settings-card-helper">
                             {chatgpt?.connected
@@ -6654,7 +6760,13 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           <motion.div layout="position" className="ai-settings">
                             <motion.div layout="position" className="ai-setting"><motion.span layout="position">ChatGPT model</motion.span>
                               <ShadeSelect className="shade-select" ariaLabel="ChatGPT model" value={ai.chatgptModel} disabled={!chatgpt?.connected} triggerStyle={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
-                                options={[{ value: "", label: chatgpt?.connected ? `Plan default${chatgpt.modelName ? ` · ${chatgpt.modelName}` : ""}` : "Plan default" }, ...(chatgpt?.models ?? []).map((m) => ({ value: m.slug, label: m.name }))]}
+                                /* Plan-default label stays short (visual audit
+                                   2027-01-02): appending the model name made
+                                   the trigger ellipsize at 280px (209px label
+                                   in 196px, "GPT-5.2 Thin...") while the card
+                                   helper directly above already names the
+                                   model in full — one place, no truncation. */
+                                options={[{ value: "", label: "Plan default" }, ...(chatgpt?.models ?? []).map((m) => ({ value: m.slug, label: m.name }))]}
                                 onChange={(e) => setAi({ ...ai, chatgptModel: e.target.value })} /></motion.div>
                             {/* No Voice control in this card (visual audit
                                 2026-12-31): it duplicated the Gemini Voice
@@ -6760,7 +6872,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               <motion.section layout="position" className="settings-card" aria-label="Your hosted Starfall">
                                 <motion.div layout="position" className="settings-card-head">
                                   <motion.h3 layout="position" className="settings-card-title">Your hosted Starfall</motion.h3>
-                                  <motion.span layout="position" className="settings-status-pill" role="status">Ready</motion.span>
+                                  <motion.span layout="position" className="settings-status-pill is-connected" role="status">Ready</motion.span>
                                 </motion.div>
                                 <motion.p layout="position" className="settings-card-helper">
                                   Hosting, storage and sign-in only — no AI credits included. Add your own free Gemini key for AI; connectors and 24/7 jobs need your own Cloudflare.
@@ -6770,7 +6882,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               <motion.section layout="position" className="settings-card" aria-label="Your Starfall cloud">
                                 <motion.div layout="position" className="settings-card-head">
                                   <motion.h3 layout="position" className="settings-card-title">Your Starfall cloud</motion.h3>
-                                  <motion.span layout="position" className="settings-status-pill" role="status">Ready</motion.span>
+                                  <motion.span layout="position" className="settings-status-pill is-connected" role="status">Ready</motion.span>
                                 </motion.div>
                                 <motion.p layout="position" className="settings-card-helper">
                                   Computer, memory and 24/7 jobs are on.

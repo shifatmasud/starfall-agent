@@ -488,7 +488,19 @@ button[data-success] svg { flex: none; display: block; }
 .rail-chat-row:focus-within .rail-chat-date { visibility: hidden; }
 @media (hover: none) {
   .rail-chat-delete { opacity: 1; }
-  .rail-chat-date { visibility: hidden; }
+  /* The hidden date must not shape the row (visual audit 2027-01-02):
+     visibility:hidden kept the date in flow, so on touch — where the
+     date never shows and the trash always does — a longer invisible
+     date ("Yesterday" 53px vs "Today" 32px) ellipsised its title
+     21px earlier than its neighbour. Search results read as a ragged
+     column of near-identical titles cut at different points by text
+     nobody can see. Remove the date from flow and reserve the
+     delete button's own Space 5XL box instead: every title gets one
+     uniform width and one ellipsis edge, clear of the trash glyph.
+     Desktop hover keeps visibility:hidden above, so titles never
+     jump when the date yields to the trash there. */
+  .rail-chat-date { display: none; }
+  .rail-chat-open { padding-right: var(--shade-space-5xl); }
 }
 .rail-nav {
   display: flex;
@@ -584,6 +596,29 @@ button[data-success] svg { flex: none; display: block; }
   display: flex;
   flex-direction: column;
   gap: 0;
+}
+/* Short-height rail (visual audit 2027-01-02, optical contrast +
+   hierarchy lens): the fixed rows alone need ~404px (head 48 +
+   Chat head 48 + six 48px control/account rows + padding), so at
+   landscape-phone height (360) .rail-chats shrank to 0 and its
+   Chat heading spilled over the Connectors row — two labels in
+   one line, neither readable, chat history gone. Below that
+   height the whole rail scrolls instead: every row keeps its
+   honest 48px, the chat list keeps two rows and its own scroll,
+   and controls/account stay reachable by scrolling the rail.
+   Normal heights are untouched (rail still never scrolls). */
+@media (max-height: 440px) {
+  .rail {
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+  }
+  .rail-chats { flex: none; }
+  .rail-chat-list {
+    flex: none;
+    height: calc(var(--shade-space-5xl) * 2);
+  }
+  .rail-controls { margin-top: 0; }
 }
 .rail-bottom {
   border: none;
@@ -1472,6 +1507,11 @@ button[data-success] svg { flex: none; display: block; }
   overscroll-behavior: contain;
   /* No scrollbar-gutter reserve: equal left/right gaps (2026-12-30). */
   -webkit-overflow-scrolling: touch;
+  /* Toast space at scroll end. Only counts because the page content
+     is a flex:none child sized by its content (SettingsView PageSwap
+     without fill, visual audit 2027-01-02): with a flex:1 wrapper the
+     content overflowed a shrunken stage and this reserve measured 0,
+     last action flush with the screen edge under any toast. */
   padding-bottom: calc(var(--shade-space-9xl) + env(safe-area-inset-bottom));
 }
 .settings-page > :not(.settings-header) {
@@ -1574,7 +1614,16 @@ button[data-success] svg { flex: none; display: block; }
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--shade-space-xl);
+  /* Label->toggle at the related step, like every label->control
+     pair in settings (visual audit 2027-01-02, proximity lens):
+     XL put the toggle a section step (24px) from its own label —
+     as far as the next row below — and at 280px that stolen width
+     squeezed Sound's description into a 160px column where "Tones
+     for talk and actions." (172px natural) wrapped to two lines
+     while Theme's helper below read on one. Related S chunks the
+     toggle with its label and the description fits its one line;
+     the toggle's own hit-box padding keeps the optical gap wider. */
+  gap: var(--shade-space-s);
   width: 100%;
   min-height: var(--shade-height-xl);
   padding: var(--shade-space-m);
@@ -1633,8 +1682,17 @@ button[data-success] svg { flex: none; display: block; }
 /* ---- Account focal profile card & action groups ---- */
 .account-profile {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--shade-space-l);
+  /* Identity outranks status (visual audit 2027-01-02): at 280px the
+     "Signed in" pill kept its full 55px while the name was cut to
+     89px and even the handle (94px) ellipsized — the helper was
+     fully readable, the identity was not. The row now wraps: the
+     status drops to its own line (related 8px row gap) before the
+     name/handle column is squeezed below two-and-a-half avatar widths, and
+     stays on the name line wherever it fits without squeezing. */
+  column-gap: var(--shade-space-l);
+  row-gap: var(--space-related);
   margin: 0;
   /* No vertical padding (visual audit 2027-01-01): the profile is
      transparent with no border, so its Space M inset was invisible
@@ -1668,28 +1726,40 @@ button[data-success] svg { flex: none; display: block; }
   flex-direction: column;
   gap: var(--shade-space-2xs);
   min-width: 0;
-  flex: 1;
+  flex: 1 1 calc(var(--shade-height-l) * 2.5);
 }
 .account-profile-name {
   font-size: var(--shade-title-m-size);
   line-height: var(--shade-title-m-lh);
   font-weight: var(--shade-title-m-weight);
   color: var(--shade-base-content-1);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* Identity reads in full on its own page (visual audit 2027-01-02):
+     the ellipsis cut a long name to 169px at 360px while the status
+     pill beside it stayed whole — the primary text was the only
+     unreadable thing in the row. The name wraps instead; short names
+     are unchanged, long ones take a second line and the pill keeps
+     its line. overflow-wrap anywhere covers one-word names. */
+  overflow-wrap: anywhere;
 }
 .account-profile-handle {
   font-size: var(--shade-body-m-size);
   line-height: var(--shade-body-m-lh);
   color: var(--shade-base-content-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* The handle is the account proof (visual audit 2027-01-02): the
+     name above wraps in full, but the email under it ellipsized to
+     "alexandria.montgome…" at 280px — 160px shown of 501px, the
+     whole domain hidden, so this page could not say which account
+     is signed in. Same rule as the name: wrap, never cut. Short
+     handles stay one line. */
+  overflow-wrap: anywhere;
 }
-.account-status-pill {
+/* Signed-in is a positive status, same Content 1 strength as
+   is-connected card pills (visual audit 2027-01-02); the base
+   .pill grey is for calm/neutral marks like "automatic". */
+.pill.account-status-pill {
   flex: none;
   margin-left: auto;
+  color: var(--shade-base-content-1);
 }
 .account-actions {
   display: flex;
@@ -1902,10 +1972,18 @@ select {
 .tool-row {
   display: flex;
   gap: var(--shade-space-m);
-  align-items: center;
+  /* Checkbox rides the first line (visual audit 2027-01-02): centred
+     on the whole label, a three-line tool name at 280px put the box
+     on the second line, 20px below the line it toggles, and wrapped
+     rows kept only Space XS inset while single-line rows sat 14px
+     from the edge. Top-aligned with the single-line optical inset
+     ((5XL row - body line) / 2) every row shares one inset and the
+     box aligns with the first line at any wrap; single-line rows
+     are pixel-identical. */
+  align-items: flex-start;
   width: 100%;
   min-height: var(--shade-space-5xl);
-  padding: var(--shade-space-xs) var(--shade-space-s);
+  padding: calc((var(--shade-space-5xl) - var(--shade-body-m-lh)) / 2) var(--shade-space-s);
   font-size: var(--shade-body-m-size);
   line-height: var(--shade-body-m-lh);
   cursor: pointer;
@@ -1924,6 +2002,14 @@ select {
   min-width: 0;
   margin: 0;
   color: var(--shade-base-content-1);
+  /* Action name is the row's label, not data (visual audit
+     2027-01-02, hierarchy lens): .mono's Data size measured 12px —
+     smaller than the 14px helper explaining the card above it, so
+     the one text the person scans and toggles whispered below its
+     own explanation. The row already declares Body M; the name now
+     matches it, mono face and Content 1 kept. */
+  font-size: var(--shade-body-m-size);
+  line-height: var(--shade-body-m-lh);
 }
 
 @media (prefers-reduced-motion: reduce) {

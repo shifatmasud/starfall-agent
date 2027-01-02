@@ -222,7 +222,9 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
   const styles = {
     overlay: (() => {
       const gap = parseInt(theme.space['Space.XS']);
-      const menuHeight = Math.min(240, options.length * parseInt(theme.height['Height.M']));
+      // Same cap the listbox scrolls at, rows at their Space.5XL
+      // minimum, so flip/position math matches the painted menu.
+      const menuHeight = Math.min(ComponentSize.Select.MaxHeight, options.length * parseInt(theme.space['Space.5XL']));
       const spaceBelow = rect ? window.innerHeight - rect.bottom - gap : 0;
       const spaceAbove = rect ? rect.top - gap : 0;
       const flipAbove = Boolean(rect) && spaceBelow < menuHeight && spaceAbove > spaceBelow;
@@ -240,7 +242,10 @@ const SelectOverlay: React.FC<SelectOverlayProps> = ({
       // from the Surface-1 page instead of merging with its text.
       backgroundColor: theme.Color.Base.Surface[2],
       border: 'none',
-      boxShadow: `${theme.border.getBorder1px(theme.Color.Base.Content[3]).boxShadow}, ${theme.effects['Effect.Shadow.Drop.2']}`,
+      // Drop.2 token is 'none': appending it made the whole shadow
+      // list invalid, so the ring never painted (visual audit
+      // 2027-01-02). Ring alone, shadowless as designed.
+      boxShadow: theme.border.getBorder1px(theme.Color.Base.Content[3]).boxShadow,
       borderRadius: theme.radius['Radius.S'],
       zIndex: 1000,
       // Overflow visible (2026-12-30 clipping hunt): listbox below

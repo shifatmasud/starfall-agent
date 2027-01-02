@@ -82,7 +82,11 @@ check("accordion body unclips after opening (focus/success not cut)", () => {
 check("settings scroller reserves toast space at scroll end", () => {
   // One page scroll (Shifat 2026-12-30): .settings-page itself scrolls
   // (header included) and reserves toast space; inner content never scrolls.
+  // The reserve only counts with a content-sized stage: a flex:1
+  // PageSwap wrapper shrank under long pages, content overflowed it,
+  // and the padding measured 0 at scroll end (visual audit 2027-01-02).
   assert.match(styles, /\.settings-page \{[^}]*overflow-y:\s*auto[^}]*padding-bottom:\s*calc\(var\(--shade-space-9xl\)/s);
+  assert.doesNotMatch(settingsView, /<PageSwap fill activeKey=\{detail/);
   assert.match(styles, /\.settings-page > :not\(\.settings-header\) \{[^}]*overflow:\s*visible/s);
 });
 check("toast stack caps width to gutter, action toast left-aligned", () => {
@@ -799,8 +803,10 @@ check("AI key controls name their card (Gemini vs ChatGPT)", () => {
   assert.ok(!app.includes('ariaLabel="Reply length"'), "bare Reply length name must not return");
 });
 check("AI key visible Reply length labels name their provider", () => {
-  assert.equal((app.match(/>Gemini reply length<\/motion\.span>/g) || []).length, 2,
-    "both Gemini states label their reply length");
+  // Tuning selectors live only in the saved-key card (2027-01-02):
+  // the paste state no longer duplicates them before a key exists.
+  assert.equal((app.match(/>Gemini reply length<\/motion\.span>/g) || []).length, 1,
+    "saved Gemini card labels its reply length");
   assert.equal((app.match(/>ChatGPT reply length<\/motion\.span>/g) || []).length, 1,
     "ChatGPT card labels its reply length");
   assert.ok(!app.includes('>Reply length</motion.span>'),
@@ -1206,8 +1212,10 @@ check("ChatGPT plan controls hidden until connected", () => {
 check("AI key page has one Voice picker, not a ChatGPT duplicate", () => {
   assert.ok(!app.includes('ariaLabel="ChatGPT voice"'),
     "ChatGPT card must not duplicate the Gemini Voice select");
-  assert.equal(app.split('ariaLabel="Gemini voice"').length - 1, 2,
-    "Gemini voice select exists once per key state (paste + saved)");
+  // Since 2027-01-02 the paste state shows no tuning selectors at
+  // all, so the one Voice picker lives in the saved-key card.
+  assert.equal(app.split('ariaLabel="Gemini voice"').length - 1, 1,
+    "Gemini voice select exists once, in the saved-key card");
 });
 
 // Add-a-memory sentence scrolled out of sight (visual audit
@@ -1591,9 +1599,9 @@ check("install card has no second Back", () => {
 check("MCP settings row meta shows key count, not Guide", () => {
   assert.ok(!settingsView.includes('settings-row-meta">Guide'),
     "MCP meta must not hard-code Guide");
-  assert.match(settingsView, /settings-row-meta">\{summaries\.mcp\}/,
+  assert.match(settingsView, /summaries\.mcp\.positive \? " is-positive" : ""\}`\}>\{summaries\.mcp\.text\}/,
     "MCP meta must render the live summary");
-  assert.match(app, /mcp: mcpKeysLoaded/,
+  assert.match(app, /text: mcpKeysLoaded/,
     "MCP summary must wait for loaded keys, never guess No keys");
   assert.match(app, /section==null\|\|route\.section==="mcp"/,
     "keys must load on the settings list, not only inside MCP");
@@ -1733,9 +1741,9 @@ check("Needs your yes Dismiss keeps its group gap from Allow", () => {
 check("active schedule cadence keeps related gap from title", () => {
   assert.match(settings, /\[data-schedule-row\] \.settings-record-head \{ margin-block: 0; \}/,
     "schedule head must not pull cadence away from title");
-  assert.match(settings, /\[data-schedule-row\] \.settings-record-head:not\(:has\(\.pill\)\) \{ row-gap: 0; \}/,
-    "empty status row must not add a second gap above cadence");
-  assert.match(settings, /\[data-schedule-row\] \.settings-record-head > button \{\s*margin-block: calc\(-1 \* var\(--shade-space-m\)\);/,
+  assert.match(settings, /\[data-schedule-row\] \.settings-record-head > button \{[^}]*float: right/,
+    "pause must float so a long title wraps around it (2027-01-02)");
+  assert.match(settings, /\[data-schedule-row\] \.settings-record-head > button \{\s*\/\*[\s\S]*?\*\/\s*margin: calc\(-1 \* var\(--shade-space-m\)\) 0 calc\(-1 \* var\(--shade-space-m\)\) var\(--space-related\);/,
     "48px pause target pull-back must live on the button itself");
 });
 

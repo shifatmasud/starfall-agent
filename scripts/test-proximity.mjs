@@ -32,11 +32,21 @@ assert.match(rule(settings, ".settings-card-actions"), /margin-top: var\(--space
 // StateLayer covers trigger padding; body content stays on page edge).
 // Bottom M (2026-12-30): last control keeps Space M inset, never flush/clipped.
 assert.match(rule(settings, ".settings-disclosure-body"), /padding: var\(--shade-space-xs\) var\(--shade-space-m\) var\(--shade-space-m\);/);
-assert.match(rule(settings, ".settings-subblock"), /padding-top: var\(--shade-space-s\)/);
+// Base subblock rule anchored to line start: scoped subblock rules
+// (connector body, Custom tail) sit earlier/later in the file and
+// the unanchored rule() match would read those instead.
+const baseSubblock = settings.match(/\n\.settings-subblock \{([^}]*)\}/)[1];
+assert.match(baseSubblock, /padding-top: var\(--shade-space-s\)/);
 // Subblock lines (connector setup steps, For builders title/helper)
 // separate at S, never XS: 4px between steps read as one paragraph
 // wall against the 20px line pitch inside a step (2026-12-31).
-assert.match(rule(settings, ".settings-subblock"), /gap: var\(--shade-space-s\);/);
+assert.match(baseSubblock, /gap: var\(--shade-space-s\);/);
+// For builders is inside the Custom accordion: its text takes the
+// body label edge (icon column), never the page edge where the
+// closing note sits, so the two never chunk as one section
+// (visual audit 2027-01-02).
+assert.match(rule(settings, ".connector-tail-custom .settings-subblock"),
+  /padding-left: calc\(var\(--shade-space-xl\) \+ var\(--shade-space-m\)\);/);
 // Record cards: XL between cards, never tighter than card padding.
 assert.match(settings, /\.settings-record-item \+ \.settings-record-item \{ margin-top: var\(--space-section\); \}/);
 // Record head: the 48px edit hit box must not inflate the label row
@@ -44,14 +54,16 @@ assert.match(settings, /\.settings-record-item \+ \.settings-record-item \{ marg
 // cards). Negative Space M keeps the target, label hugs its text.
 assert.match(rule(settings, ".settings-record-head:has(> button)"),
   /margin-block: calc\(-1 \* var\(--shade-space-m\)\)/);
-// Schedule head chunk (2026-12-31): title + cadence/status one left
-// chunk, pause/resume fixed top-right — never space-between scatter
-// (status floated 188px from its title on desktop; long titles pushed
-// pause 56px down on phone).
-assert.match(rule(settings, "[data-schedule-row] .settings-record-head"), /display: grid/);
-assert.match(rule(settings, "[data-schedule-row] .settings-record-head"), /grid-template-columns: minmax\(0, 1fr\) auto/);
-assert.match(rule(settings, "[data-schedule-row] .settings-record-head .pill"), /grid-row: 2/);
-assert.match(rule(settings, "[data-schedule-row] .settings-record-head > button"), /grid-column: 2/);
+// Schedule head chunk (2026-12-31, wrap 2027-01-02): title +
+// cadence/status one left chunk, pause/resume fixed top-right —
+// never space-between scatter (status floated 188px from its title
+// on desktop; long titles pushed pause 56px down on phone). The
+// pause button floats so a long title wraps around it and takes
+// the full card measure below the icon, instead of a 136px column
+// beside empty space at 280px (5 lines -> 4).
+assert.match(rule(settings, "[data-schedule-row] .settings-record-head"), /display: block/);
+assert.match(rule(settings, "[data-schedule-row] .settings-record-head .pill"), /margin-top: var\(--space-related\)/);
+assert.match(rule(settings, "[data-schedule-row] .settings-record-head > button"), /float: right/);
 // AI selector rows separate at L, label->control stays XS.
 assert.match(settings, /\.ai-settings \{[^}]*gap: var\(--shade-space-l\)/);
 // First AI selector group (visual audit 2027-01-01): Gemini model
@@ -147,7 +159,7 @@ assert.match(rule(settings, ".settings-card-actions:has(> [data-mcp-key-create])
 // while code below and normal-state Create both sit at related 8.
 assert.match(rule(settings, '.settings-card-actions:has(> [data-mcp-key-action="copy-config"])'),
   /margin-top: calc\(var\(--space-related\) - var\(--shade-space-m\)\)/);
-assert.match(rule(settings, "[data-mcp-key-row]"),
+assert.match(rule(settings, "\n[data-mcp-key-row]"),
   /margin-top: calc\(var\(--space-group\) - var\(--shade-space-m\)\)/);
 // Forget everything (2026-12-31): page stack gap + Space S padding
 // left it 40px below the last memory card, beyond the 32px section
@@ -160,17 +172,24 @@ assert.doesNotMatch(rule(settings, ".settings-danger-row"), /padding-top/);
 // long-named key's Revoke below-left while a short-named key kept
 // it right of the identity — one list, destructive action in two
 // places. Key rows never wrap; Revoke stays right and centred,
-// the identity name wraps instead.
-assert.match(rule(settings, "[data-mcp-key-row]"), /flex-wrap: nowrap;/);
+// the identity name wraps instead. Narrow-phone exception
+// (2027-01-02): below 351px even the plain "API key · prefix…"
+// identity (204px) squeezed into 133px beside Revoke and wrapped,
+// so every row wraps the same way there — identity full row,
+// Revoke under it at the column edge, still one place in the list.
+assert.match(rule(settings, "\n[data-mcp-key-row]"), /flex-wrap: nowrap;/);
+assert.match(settings, /@media \(max-width: 350px\) \{\s*\.mcp-key-identity \{ flex: 1 1 100%; \}/);
+assert.match(rule(settings, ".settings-input-row[data-mcp-key-row]"), /flex-wrap: wrap;/);
 assert.match(rule(settings, '[data-mcp-key-row] > [data-mcp-key-action="revoke"]'),
   /flex: none;\s*align-self: center;/);
 
-// Schedule pause/resume alignment (visual audit 2026-12-31): the
-// button spanned title + status rows centred, drifting 28px below
-// a two-line paused title's first line vs centred on a one-line
-// active title. It holds the first title line at every length.
+// Schedule pause/resume alignment (visual audit 2026-12-31, float
+// 2027-01-02): the button once spanned title + status rows centred,
+// drifting 28px below a two-line paused title's first line vs
+// centred on a one-line active title. The float holds it on the
+// first title line at every length, with the related gap to title.
 assert.match(settings,
-  /\[data-schedule-row\] \.settings-record-head > button \{[^}]*align-self: start/s);
+  /\[data-schedule-row\] \.settings-record-head > button \{[^}]*float: right/s);
 assert.doesNotMatch(settings,
   /\[data-schedule-row\] \.settings-record-head > button \{[^}]*align-self: center/s);
 // Connector body reading column (2026-12-31): expanded body
@@ -251,6 +270,12 @@ assert.match(rule(settings, ".settings-input-row:has(> .mcp-guide-url)"),
 // the stack gaps alone set both boundaries.
 assert.match(rule(styles, ".account-profile"), /padding: 0;/);
 assert.doesNotMatch(rule(styles, ".account-profile"), /padding: var\(--shade-space-m\) 0;/);
+// Account handle (visual audit 2027-01-02): the name wraps in full
+// but the email under it ellipsized to 160px of 501px at 280px,
+// hiding the whole domain — the page could not say which account
+// is signed in. Handle wraps like the name, never ellipsizes.
+assert.match(rule(styles, ".account-profile-handle"), /overflow-wrap: anywhere;/);
+assert.doesNotMatch(rule(styles, ".account-profile-handle"), /text-overflow: ellipsis;/);
 // Needs your yes actions (2027-01-01): hint->Allow/Dismiss was
 // 20px (record gap + hint XS margin + actions related margin),
 // the only off-ladder content->action gap; net group 16.
@@ -311,6 +336,12 @@ assert.match(rule(settings, '.confirm-bar [data-schedule-action="cancel-run"]'),
 // 226px inside the actions row vs the 312px card column (desktop:
 // squeezed between Continue and Finish). Full row below Continue.
 assert.match(readFileSync("src/App.tsx", "utf8"), /data-chatgpt-paste="true"/);
+// Gemini tuning only once a key is saved (2027-01-02): the paste
+// state duplicated all five selectors at full strength before any
+// key existed, burying Get free key and pushing ChatGPT off the
+// first phone screen. Exactly two selector stacks remain: saved
+// Gemini and connected ChatGPT.
+assert.equal(readFileSync("src/App.tsx", "utf8").split('className="ai-settings"').length - 1, 2);
 assert.match(rule(settings, ".settings-card-actions > div:has([data-chatgpt-paste])"),
   /flex: 1 1 100%;/);
 
@@ -329,5 +360,46 @@ assert.match(rule(styles, ".rail-chats:has(.rail-search) .rail-chats-empty"),
 // Both selector rules take the related token inside the chunk.
 assert.match(rule(settings, ".ai-setting"), /gap: var\(--space-related\);/);
 assert.match(rule(settings, ".ai-setting-segmented"), /gap: var\(--space-related\);/);
+
+// Paused schedule state (2027-01-02): the pill said "paused" while
+// the hint still promised "Next: <time>" / "Checks every N min" —
+// one card, two states. The Next/Checks clause is gated on the
+// schedule actually running (enabled and not pause-all); a paused
+// card shows only its last run.
+assert.match(readFileSync("src/App.tsx", "utf8"),
+  /schedule\.enabled && !memory\.settings\.schedulesPaused[\s\S]{0,400}Next: /);
+assert.match(readFileSync("src/App.tsx", "utf8"),
+  /Last: \$\{formatScheduleMoment\(schedule\.lastRunAt as number/);
+
+// Group helper chunk (2027-01-02): heading->helper and
+// helper->first card both measured the group gap M (12px) on
+// Memory, so the helper floated midway; the extra Space S rule
+// never fired because a Morph wrapper sits between helper and
+// content. Any next sibling after a group helper takes the step.
+assert.match(settings,
+  /\.settings-group > \.settings-card-helper \+ \* \{[^}]*margin-top: var\(--shade-space-s\);/s);
+
+// Selected chat findable (2027-01-02): with many chats the active
+// row sat deep below the list fold (row 18 of 24, scrollTop 0), so
+// the rail showed no selected row. The reveal effect centres the
+// active row once per drawer open / desktop active change and
+// never moves a row already fully visible.
+assert.match(readFileSync("src/App.tsx", "utf8"),
+  /railRevealRef[\s\S]{0,900}\.rail-chat-row\.is-active[\s\S]{0,900}list\.scrollTop = Math\.max\(0, Math\.min\(max,/);
+
+// Positive root status (2027-01-02): "Saved" and the signed-in name
+// wore the same Content 2 as "None"/"0 saved" and every helper, so
+// the settings root could not be scanned for what is set up. Positive
+// meta steps to Content 1 like is-connected status on detail pages;
+// empty/off meta keeps the base Content 2 rule.
+assert.match(rule(settings, ".settings-row-meta.is-positive"),
+  /color: var\(--shade-base-content-1\);/);
+assert.match(readFileSync("src/App.tsx", "utf8"),
+  /positive: connectedCount > 0[\s\S]{0,2500}positive: keyReady/);
+
+// Switch label->toggle chunk (2027-01-02): XL gap put the toggle a
+// section step from its label and squeezed Sound's description at
+// 280px into two lines; related S like every label->control pair.
+assert.match(styles.match(/\n\.switch-row \{([^}]*)\}/)[1], /gap: var\(--shade-space-s\);/);
 
 console.log("proximity scale ok");

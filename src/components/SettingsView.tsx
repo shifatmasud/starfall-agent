@@ -28,6 +28,14 @@ export type SettingsDetailId =
 
 type UpsyStatus = "not_connected" | "connecting" | "connected" | "error" | "disconnecting";
 
+/** Root-row status: positive = something is set up and live, so it
+ *  takes Content 1 like .settings-status-pill.is-connected on the
+ *  detail pages; empty/off stays Content 2 with the helper. */
+export interface RowSummary {
+  text: string;
+  positive?: boolean;
+}
+
 
 import { UPSY_CONNECT_PATH, UPSY_DISCONNECT_PATH, UPSY_STATUS_PATH, upsyState } from "../connectors";
 import type { ToastNotice, ToastTone } from "../toasts";
@@ -46,12 +54,12 @@ export interface SettingsViewProps {
   /** Live connector status from App; wins over credential-presence guesses. */
   upsyServerStatus?: "not-tested" | "connecting" | "connected" | "unreachable" | "needs-https";
   summaries: {
-    connectors: string;
-    mcp: string;
-    memory: string;
-    schedules: string;
-    key: string;
-    account: string;
+    connectors: RowSummary;
+    mcp: RowSummary;
+    memory: RowSummary;
+    schedules: RowSummary;
+    key: RowSummary;
+    account: RowSummary;
     showInstall: boolean;
   };
   renderSectionContent: (
@@ -267,7 +275,13 @@ export function SettingsView({
 
       {/* One settings page at a time (list <-> detail): instant
           jump cut, no page transition morph (Shifat 2026-12-30). */}
-      <PageSwap fill activeKey={detail ?? "list"}>
+      {/* No fill (visual audit 2027-01-02): a flex:1 stage shrank
+          under long pages, content overflowed it, and the scroller's
+          Space 9XL bottom reserve never entered the scroll area —
+          last action flush with the screen edge. Content-sized
+          stage (flex:none via .settings-page > :not(.settings-header))
+          makes the reserve real; short pages look the same. */}
+      <PageSwap activeKey={detail ?? "list"}>
       {detail === null ? (
         <HoverLayerGroup className="settings-groups">
           <motion.section layout="position" className="settings-group" aria-labelledby="sg-connections">
@@ -287,7 +301,7 @@ export function SettingsView({
                     </motion.span>
                   </motion.span>
                   <motion.span layout="position" className="settings-row-trail">
-                    <motion.span layout="position" className="settings-row-meta">{summaries.connectors}</motion.span>
+                    <motion.span layout="position" className={`settings-row-meta${summaries.connectors.positive ? " is-positive" : ""}`}>{summaries.connectors.text}</motion.span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </motion.span>
                   <span className="settings-row-helper settings-list-helper">Upsy, pods and links.</span>
@@ -307,7 +321,7 @@ export function SettingsView({
                     </motion.span>
                   </motion.span>
                   <motion.span layout="position" className="settings-row-trail">
-                    <motion.span layout="position" className="settings-row-meta">{summaries.mcp}</motion.span>
+                    <motion.span layout="position" className={`settings-row-meta${summaries.mcp.positive ? " is-positive" : ""}`}>{summaries.mcp.text}</motion.span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </motion.span>
                   <span className="settings-row-helper settings-list-helper">Let other agents use Starfall.</span>
@@ -333,7 +347,7 @@ export function SettingsView({
                     </motion.span>
                   </motion.span>
                   <motion.span layout="position" className="settings-row-trail">
-                    <motion.span layout="position" className="settings-row-meta">{summaries.memory}</motion.span>
+                    <motion.span layout="position" className={`settings-row-meta${summaries.memory.positive ? " is-positive" : ""}`}>{summaries.memory.text}</motion.span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </motion.span>
                   <span className="settings-row-helper settings-list-helper">Facts Starfall remembers.</span>
@@ -353,7 +367,7 @@ export function SettingsView({
                     </motion.span>
                   </motion.span>
                   <motion.span layout="position" className="settings-row-trail">
-                    <motion.span layout="position" className="settings-row-meta">{summaries.schedules}</motion.span>
+                    <motion.span layout="position" className={`settings-row-meta${summaries.schedules.positive ? " is-positive" : ""}`}>{summaries.schedules.text}</motion.span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </motion.span>
                   <span className="settings-row-helper settings-list-helper">Tasks Starfall runs later.</span>
@@ -379,7 +393,7 @@ export function SettingsView({
                     </motion.span>
                   </motion.span>
                   <motion.span layout="position" className="settings-row-trail">
-                    <motion.span layout="position" className="settings-row-meta">{summaries.key}</motion.span>
+                    <motion.span layout="position" className={`settings-row-meta${summaries.key.positive ? " is-positive" : ""}`}>{summaries.key.text}</motion.span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </motion.span>
                   <span className="settings-row-helper settings-list-helper">Gemini voice key.</span>
@@ -399,7 +413,7 @@ export function SettingsView({
                     </motion.span>
                   </motion.span>
                   <motion.span layout="position" className="settings-row-trail">
-                    <motion.span layout="position" className="settings-row-meta">{summaries.account}</motion.span>
+                    <motion.span layout="position" className={`settings-row-meta${summaries.account.positive ? " is-positive" : ""}`}>{summaries.account.text}</motion.span>
                     <CaretRight size={16} weight="bold" aria-hidden="true" />
                   </motion.span>
                   <span className="settings-row-helper settings-list-helper">Profile, theme, sound.</span>

@@ -35,6 +35,22 @@ interface TextAreaProps {
 
 const TextArea: React.FC<TextAreaProps> = ({ value, onChange, onFocus, onBlur, style, placeholder, ariaLabel, autoComplete, rows, className, onKeyDown, onPaste, onDrop, onDragOver }) => {
   const { theme } = useTheme();
+  const ref = React.useRef<HTMLTextAreaElement | null>(null);
+  // Hug the text (visual audit 2027-01-02): fixed rows clipped the
+  // last line half-visible on phone (64px box, 84px of text) with a
+  // hidden inner scroll, so the end of a memory could not be read
+  // before Save. Grow to fit; minHeight token still floors it.
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // minHeight, not height: callers pass flex:1 for row width, which
+    // on phone (column field-row) makes the height basis 0 and would
+    // shrink a set height back to the floor. Nothing shrinks below
+    // minHeight, and the token floor is kept for short text.
+    if (!el.dataset.minFloor) el.dataset.minFloor = String(parseFloat(getComputedStyle(el).minHeight) || 0);
+    el.style.minHeight = '0px';
+    el.style.minHeight = `${Math.max(el.scrollHeight, Number(el.dataset.minFloor))}px`;
+  }, [value]);
 
   const baseStyle: React.CSSProperties = {
     ...theme.Type.Expressive.Data,
@@ -59,6 +75,7 @@ const TextArea: React.FC<TextAreaProps> = ({ value, onChange, onFocus, onBlur, s
   return (
     <motion.textarea
       layout
+      ref={ref}
       value={value}
       placeholder={placeholder}
       aria-label={ariaLabel}

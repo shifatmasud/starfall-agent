@@ -603,7 +603,11 @@ export const Spring = {
 export const ComponentSize = {
   Toggle: { Width: 40, Height: 24, Knob: 16, Padding: shadeTokens.Space.XS },
   Select: {
-    MinWidth: 160, MinWidthGrid: 240, MaxHeight: 240, Gap: 1,
+    MinWidth: 160, MinWidthGrid: 240, Gap: 1,
+    // Five full option rows (Space.5XL each) plus a half-row peek:
+    // an exact multiple hid overflow with no scroll cue, so a
+    // 7-model menu looked complete at 5 (visual audit 2027-01-02).
+    MaxHeight: shadeTokens.Space["5XL"] * 5 + shadeTokens.Space.XL,
     IconL: 20, IconM: 18, Label: shadeTokens.Type.Readable.Label.L.fontSize, Caption: 10,
     Dot: shadeTokens.Space.XS, DotOffset: shadeTokens.Space.XS,
   },
