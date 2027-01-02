@@ -27,6 +27,8 @@ export interface AccountSettings {
   memoryEnabled: boolean;
   scheduling24Enabled: boolean;
   schedulesPaused: boolean;
+  /** Last pause-all change time; client merges it last-write-wins. */
+  schedulesPausedAt: number;
   timezone: string;
   quietStart: string; // "21:30"
   quietEnd: string; // "06:30"
@@ -74,6 +76,7 @@ export const ACCOUNT_DEFAULTS: AccountSettings = {
   memoryEnabled: true,
   scheduling24Enabled: true,
   schedulesPaused: false,
+  schedulesPausedAt: 0,
   timezone: "Asia/Dhaka",
   quietStart: "21:30",
   quietEnd: "06:30",
@@ -359,6 +362,7 @@ export function sanitizeAccountInput(
       ? settingsIn.scheduling24Enabled : base.settings.scheduling24Enabled,
     schedulesPaused: typeof settingsIn.schedulesPaused === "boolean"
       ? settingsIn.schedulesPaused : base.settings.schedulesPaused,
+    schedulesPausedAt: Math.max(0, Number(settingsIn.schedulesPausedAt ?? base.settings.schedulesPausedAt ?? 0) || 0),
     timezone: String(settingsIn.timezone ?? base.settings.timezone).slice(0, 60) || "Asia/Dhaka",
     quietStart: /^\d{2}:\d{2}$/.test(String(settingsIn.quietStart ?? ""))
       ? String(settingsIn.quietStart) : base.settings.quietStart,

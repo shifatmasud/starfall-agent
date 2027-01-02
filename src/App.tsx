@@ -4668,7 +4668,7 @@ export default function App() {
           return { result: `AI key overnight ${next ? "on" : "off"}.` };
         }
         const paused = /pause/.test(setting) ? (enabled ?? true) : !(enabled ?? !mem.settings.schedulesPaused);
-        touchMemory(await saveMemorySettings({ ...mem.settings, schedulesPaused: paused }));
+        touchMemory(await saveMemorySettings({ ...mem.settings, schedulesPaused: paused, schedulesPausedAt: Date.now() }));
         return { result: paused ? "All schedules paused." : "Schedules resumed." };
       }
       case "internal_schedule_update": {
@@ -6977,7 +6977,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   label="Pause all schedules"
                                   description="Temporarily stop all scheduled runs."
                                   checked={memory.settings.schedulesPaused}
-                                  onToggle={() => void saveMemorySettings({ ...memory.settings, schedulesPaused: !memory.settings.schedulesPaused }).then(touchMemory).catch(() => announceSettings("Starfall could not change that just now. Schedules are unchanged; try again in a moment.", "schedules"))}
+                                  onToggle={() => void saveMemorySettings({ ...memory.settings, schedulesPaused: !memory.settings.schedulesPaused, schedulesPausedAt: Date.now() }).then(touchMemory).catch(() => announceSettings("Starfall could not change that just now. Schedules are unchanged; try again in a moment.", "schedules"))}
                                 />
                                 <SwitchRow
                                   label="Notifications"

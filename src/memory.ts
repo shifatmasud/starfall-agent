@@ -72,6 +72,10 @@ export interface MemorySettings {
   defaultsV2: boolean;
   pendingSync: boolean;
   schedulesPaused: boolean;
+  /** When pause-all last changed, so sync merges it last-write-wins:
+      an OR merge made Resume impossible once the server held true
+      (audit 2027-01-02). 0 = never changed under this scheme. */
+  schedulesPausedAt: number;
   /** Optional MCP memory server sync (separate from Cloudflare cloud). */
   syncServerId: string; // "" = no sync server chosen
   syncRead: boolean;
@@ -92,6 +96,7 @@ export const DEFAULT_MEMORY_SETTINGS: MemorySettings = {
   defaultsV2: true,
   pendingSync: false,
   schedulesPaused: false,
+  schedulesPausedAt: 0,
   syncServerId: "",
   syncRead: false,
   syncWrite: false,
@@ -782,7 +787,8 @@ export async function syncAccountMemory(
   const localHash = hashOf({ r: stampOf(state.records), s: stampOf(state.schedules),
     m: stampOf(state.messages), c: stampOf(localConnectors), t: stampOf(localThread),
     a: localActiveChat, p: readLocalPrefs(), ti: toolIndex?.cards ?? null,
-    e: state.settings.enabled, c24: state.settings.cloud24, paused: state.settings.schedulesPaused });
+    e: state.settings.enabled, c24: state.settings.cloud24, paused: state.settings.schedulesPaused,
+    pausedAt: state.settings.schedulesPausedAt ?? 0 });
   let stamp: { hash: string; updatedAt: number } | null = null;
   try { stamp = JSON.parse(localStorage.getItem(STORAGE_KEYS.accountSyncStamp) ?? "null"); } catch { stamp = null; }
   const lastAccountSync = stamp && stamp.hash === localHash && stamp.updatedAt > 0 ? stamp : null;
@@ -798,7 +804,7 @@ export async function syncAccountMemory(
   if (getRes.status === 401) throw new Error("Sign in to sync your memory.");
   if (!getRes.ok) throw new Error(`Could not load your synced memory (${getRes.status}). Everything on this device is safe.`);
   const data = (await getRes.json()) as {
-    settings: { memoryEnabled: boolean; scheduling24Enabled: boolean; schedulesPaused: boolean; timezone: string; prefs?: unknown };
+    settings: { memoryEnabled: boolean; scheduling24Enabled: boolean; schedulesPaused: boolean; schedulesPausedAt?: number; timezone: string; prefs?: unknown };
     records: unknown[]; schedules: unknown[]; messages: PendingMessage[];
     connectors?: SyncedConnector[]; thread?: unknown;
     activeChat?: { id: string; updatedAt: number };
@@ -825,13 +831,26 @@ export async function syncAccountMemory(
   // Explicit opt-out anywhere wins; otherwise defaults stay ON.
   const memoryEnabled = state.settings.enabled && data.settings.memoryEnabled !== false;
   const scheduling24 = state.settings.cloud24 && data.settings.scheduling24Enabled !== false;
+  // Pause-all is a two-way switch, not an opt-out: merge it
+  // last-write-wins by change time, or Resume can never beat a
+  // server-side true (the old OR merge flipped it straight back).
+  // Legacy copies carry no stamp (0 both sides): pause still wins,
+  // and the first stamped change after that decides.
+  const localPausedAt = Number(state.settings.schedulesPausedAt ?? 0) || 0;
+  const remotePausedAt = Number(data.settings.schedulesPausedAt ?? 0) || 0;
+  const pausedWinner = localPausedAt > remotePausedAt
+    ? { schedulesPaused: state.settings.schedulesPaused, schedulesPausedAt: localPausedAt }
+    : remotePausedAt > localPausedAt
+      ? { schedulesPaused: Boolean(data.settings.schedulesPaused), schedulesPausedAt: remotePausedAt }
+      : { schedulesPaused: state.settings.schedulesPaused || Boolean(data.settings.schedulesPaused),
+          schedulesPausedAt: localPausedAt };
   const settings: MemorySettings = {
     ...state.settings,
     enabled: memoryEnabled,
     cloudEnabled: state.settings.cloudEnabled && !state.settings.cloudMemoryExplicitOff,
     cloud24: scheduling24,
     scheduling24ExplicitOff: !scheduling24,
-    schedulesPaused: state.settings.schedulesPaused || Boolean(data.settings.schedulesPaused),
+    ...pausedWinner,
     pendingSync: false, lastSyncAt: Date.now(), defaultsV2: true,
   };
   const prefs = mergeCloudPrefs(readLocalPrefs(), data.settings.prefs);
@@ -844,6 +863,7 @@ export async function syncAccountMemory(
         memoryEnabled: settings.enabled,
         scheduling24Enabled: settings.cloud24,
         schedulesPaused: settings.schedulesPaused,
+        schedulesPausedAt: settings.schedulesPausedAt,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Dhaka",
         quietStart: "21:30", quietEnd: "06:30", prefs,
       },
@@ -859,12 +879,20 @@ export async function syncAccountMemory(
       m: stampOf(mergedMessages), c: stampOf(mergedConnectors), t: stampOf(mergedThread),
       a: activeChat, p: prefs,
       ti: toolIndex?.cards ?? null, e: settings.enabled, c24: settings.cloud24,
-      paused: settings.schedulesPaused });
+      paused: settings.schedulesPaused, pausedAt: settings.schedulesPausedAt });
     if (saved?.updatedAt) localStorage.setItem(STORAGE_KEYS.accountSyncStamp,
       JSON.stringify({ hash: mergedHash, updatedAt: saved.updatedAt }));
   } catch { /* stamp is an optimization only */ }
+  const latest = await loadMemory();
   ({ records: merged, schedules: mergedSchedules } =
-    remergeLatest({ records: merged, schedules: mergedSchedules }, await loadMemory()));
+    remergeLatest({ records: merged, schedules: mergedSchedules }, latest));
+  // A pause/resume tapped during this round is newer than the
+  // snapshot above; keep it instead of persisting the stale flag
+  // over it (the next round pushes it to the server).
+  if ((Number(latest.settings.schedulesPausedAt ?? 0) || 0) > settings.schedulesPausedAt) {
+    settings.schedulesPaused = latest.settings.schedulesPaused;
+    settings.schedulesPausedAt = latest.settings.schedulesPausedAt;
+  }
   const next: MemoryState = {
     records: merged, schedules: mergedSchedules, messages: mergedMessages, settings,
   };

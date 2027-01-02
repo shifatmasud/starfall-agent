@@ -119,4 +119,22 @@ const replyBody = (t) => ({ candidates: [{ finishReason: "STOP", content: { part
   assert.equal(bodies.length, before + 1, "second call single attempt");
   assert.deepEqual(bodies.at(-1).generationConfig.thinkingConfig, { thinkingBudget: 0 }, "cached accepted variant");
 }
+// Pause-all resume must survive sync (audit 2027-01-02): the merge is
+// last-write-wins by schedulesPausedAt, never an OR that flips Resume
+// back to paused; server keeps the stamp through sanitize.
+{
+  const memory = readFileSync(new URL("../src/memory.ts", import.meta.url), "utf8");
+  assert.ok(!/scheduling24ExplicitOff: !scheduling24,\n\s+schedulesPaused:/.test(memory),
+    "settings take the LWW winner, not a direct OR merge");
+  assert.match(memory, /localPausedAt > remotePausedAt/, "pause-all merge is last-write-wins");
+  assert.match(memory, /schedulesPausedAt: settings\.schedulesPausedAt/, "stamp pushed to server");
+  const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+  assert.equal((app.match(/schedulesPausedAt: Date\.now\(\)/g) || []).length, 2,
+    "both pause-all writers stamp the change");
+  const base = { settings: { memoryEnabled: true, scheduling24Enabled: true, schedulesPaused: true, schedulesPausedAt: 100, timezone: "Asia/Dhaka", quietStart: "21:30", quietEnd: "06:30", prefs: {} },
+    records: [], schedules: [], messages: [], thread: [], connectors: [], activeChat: { id: "", updatedAt: 0 }, toolIndex: { updatedAt: 0, cards: [] } };
+  const out = sanitizeAccountInput({ settings: { schedulesPaused: false, schedulesPausedAt: 200 } }, base);
+  assert.equal(out.settings.schedulesPaused, false, "resume stored");
+  assert.equal(out.settings.schedulesPausedAt, 200, "resume stamp stored");
+}
 console.log("stress fixes ok");
