@@ -1811,10 +1811,12 @@ check("memory-save refusal alert wears error tone", () => {
 // Connector failure note must read error (visual audit
 // 2027-01-01, contrast lens): the expanded body's note carries
 // the connect error when unreachable/needs-https, but wore the
-// helper's Content 2 twin with the calm helper below it.
+// helper's Content 2 twin with the calm helper below it. A failed
+// OAuth start (2027-01-02) leaves status untouched, so its exact
+// note joins the same is-error condition while it is on screen.
 check("connector failure note reads error tone", () => {
-  assert.match(app, /settings-card-helper\$\{server\.status === "unreachable" \|\| server\.status === "needs-https" \? " is-error" : ""\}/,
-    "failure note must wear is-error only when unreachable/needs-https");
+  assert.match(app, /settings-card-helper\$\{server\.status === "unreachable" \|\| server\.status === "needs-https" \|\| \(oauthFailedNote\?\.id === server\.id && oauthFailedNote\.note === server\.note\) \? " is-error" : ""\}/,
+    "failure note must wear is-error when unreachable/needs-https or a failed OAuth start");
   assert.match(settings, /\.settings-card-helper\.is-error \{\s*color: var\(--shade-error-content-1\);/,
     "is-error helper must read Error Content 1");
 });

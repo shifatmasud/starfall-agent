@@ -194,6 +194,22 @@ for (const file of ["../src/App.tsx", "../src/components/SettingsView.tsx", "../
     "failed connector save says so plainly");
   assert.match(app, /serversSaveFailedRef/,
     "connector save failure is said once until a save lands");
+  // OAuth sign-in start (2027-01-02): no busy word or guard meant a
+  // second tap on a slow phone started a second sign-in — burning
+  // dynamic-registration quota and overwriting the single pending
+  // state/verifier, so the first return landed as a state mismatch.
+  // One start at a time, ref-guarded, busy word shown; the failed
+  // start's note reads error, not calm helper grey.
+  assert.match(app, /oauthStartingRef/,
+    "OAuth start is ref-guarded against double dispatch");
+  assert.match(app, /if \(oauthStartingRef\.current\) return;/,
+    "second OAuth tap is refused while one start runs");
+  assert.match(app, /oauthStartingId === server\.id \? "Starting…"/,
+    "OAuth button shows its busy word while starting");
+  assert.match(app, /setOauthFailedNote\(\{ id: server\.id, note: msg \}\)/,
+    "failed OAuth start marks its note as the error");
+  assert.match(app, /oauthFailedNote\?\.id === server\.id && oauthFailedNote\.note === server\.note/,
+    "failed OAuth note reads error only while it is on screen");
 }
 
 console.log("test-connectors: ok");

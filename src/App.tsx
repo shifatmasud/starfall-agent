@@ -653,6 +653,20 @@ export default function App() {
   const [pendingSchedRun, setPendingSchedRun] = useState<ScheduleRecord | null>(null);
   const [cloud24Msg, setCloud24MsgState] = useState("");
   const [oauthReadyIds, setOauthReadyIds] = useState<string[]>([]);
+  // One OAuth sign-in start at a time (functional audit 2027-01-02):
+  // the button had no busy word or guard, so a second tap on a slow
+  // phone started a second sign-in — burning dynamic-registration
+  // quota and overwriting the single pending state/verifier, so the
+  // first return landed as a state mismatch. Ref mirrors keyBusyRef:
+  // state alone lets a same-tick double dispatch through.
+  const [oauthStartingId, setOauthStartingIdState] = useState("");
+  const oauthStartingRef = useRef("");
+  const setOauthStartingId = (id: string) => { oauthStartingRef.current = id; setOauthStartingIdState(id); };
+  // A failed OAuth start leaves status untouched (it is not "Can't
+  // reach"), so its note missed the is-error rule and whispered like
+  // a calm helper. Remember the exact failed note; it reads error
+  // only while that note is still the one on screen.
+  const [oauthFailedNote, setOauthFailedNote] = useState<{ id: string; note: string } | null>(null);
   const [notifPerm, setNotifPerm] = useState<NotificationPermission | "unsupported">(() => readNotifPermission());
   const [notifMsg, setNotifMsgState] = useState("");
   // The Notifications switch is only tappable while the browser can
@@ -5817,7 +5831,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               whispered like an explanation. Same
                               is-error condition as the row status pill;
                               calm notes (Ready, Connecting…) stay grey. */}
-                          <p className={`settings-card-helper${server.status === "unreachable" || server.status === "needs-https" ? " is-error" : ""}`}>{server.note}</p>
+                          <p className={`settings-card-helper${server.status === "unreachable" || server.status === "needs-https" || (oauthFailedNote?.id === server.id && oauthFailedNote.note === server.note) ? " is-error" : ""}`}>{server.note}</p>
                         </MorphPresence>
                         <motion.p layout="position" className="settings-card-helper">{cloudLabel(server)}</motion.p>
                         {(() => { const catalog = catalogForServer(server); return catalog ? (
@@ -5910,21 +5924,27 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               )}
                               {showOAuth && (
                                 <motion.span key="oauth" {...morph} style={{ display: "inline-flex" }}>
-                                <Button 
+                                <Button
                                   type="button"
                                   variant="secondary"
                                   size="M"
+                                  disabled={Boolean(oauthStartingId)}
                                   aria-label={`Sign in to ${server.name} with OAuth`}
                                   onClick={() => {
+                                    if (oauthStartingRef.current) return;
+                                    setOauthStartingId(server.id);
                                     savePendingIntent(window.localStorage, { serverId: server.id, text: typedRef.current, now: Date.now() });
                                     void startOAuth(server.id, server.url).catch((err) => {
                                       const msg = err instanceof Error ? err.message : "Sign-in unavailable.";
+                                      setOauthFailedNote({ id: server.id, note: msg });
                                       updateServer(server.id, { note: msg });
                                       log(msg, "mcp");
+                                    }).finally(() => {
+                                      if (oauthStartingRef.current === server.id) setOauthStartingId("");
                                     });
                                   }}
                                 >
-                                  Sign in with OAuth
+                                  <LabelSlot active={oauthStartingId === server.id ? "Starting…" : "Sign in with OAuth"} candidates={["Sign in with OAuth", "Starting…"]} />
                                 </Button>
                                 </motion.span>
                               )}
