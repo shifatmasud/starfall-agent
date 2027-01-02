@@ -116,7 +116,7 @@ check("settings lists/panels/swaps morph at every section", () => {
     ["chatgpt swap", /activeKey=\{chatgpt\?\.connected \? "connected" : "connect"\}/],
     ["account swap", /activeKey=\{github\?\.user \? "user"/],
     ["install swap", /activeKey=\{!installed && installEvent \? "install"/],
-    ["upsy swap", /activeKey=\{upsyStatus === "connected" \? "connected"/],
+    ["upsy swap", /activeKey=\{connectedLike \? "connected"/],
   ]) assert.match(app + settingsView, re, `${name} morph missing`);
   assert.ok((app.match(/AnimatePresence initial=\{false\} mode="popLayout"/g) ?? []).length >= 10,
     "lists must use popLayout presence so siblings glide");

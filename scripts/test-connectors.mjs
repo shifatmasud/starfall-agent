@@ -150,7 +150,15 @@ for (const file of ["../src/App.tsx", "../src/components/SettingsView.tsx", "../
   const settings = readFileSync(new URL("../src/components/SettingsView.tsx", import.meta.url), "utf8");
   assert.ok(!/fetch\(UPSY_/.test(app), "App Upsy fetches use fetchWithTimeout");
   assert.ok(!/fetch\(UPSY_/.test(settings), "Settings Upsy fetches use fetchWithTimeout");
-  assert.match(settings, /Could not disconnect Upsy\. Try again in a moment\./);
+  assert.match(settings, /Could not disconnect Upsy\. It is still connected; try again in a moment\./);
+  // Failed disconnect stays connected (2027-01-02): the generic error
+  // state flipped the card to Connect Upsy only, losing Disconnect
+  // after the toast faded while the grant was still live server-side.
+  const disconnectFn = settings.slice(settings.indexOf("handleDisconnectUpsy"));
+  assert.match(disconnectFn, /catch \{[\s\S]*?setUpsyStatus\("connected"\)/,
+    "failed disconnect returns to the connected card");
+  assert.match(settings, /connectedLike = upsyStatus === "connected" \|\| upsyStatus === "disconnecting"/,
+    "disconnecting keeps connected actions, no Connect flash");
   // Signed-in dispatch/sandbox/computer same hang class (2027-01-02):
   // no raw fetch( may remain in App.tsx at all — every request carries
   // a deadline, and a stall/reject answers honestly without claiming

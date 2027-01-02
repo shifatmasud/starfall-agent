@@ -215,8 +215,12 @@ export function SettingsView({
       notifyUpsy("Disconnected from Upsy.", "neutral");
       onUpsyConnectionChange?.(false);
     } catch {
-      setUpsyStatus("error");
-      notifyUpsy("Could not disconnect Upsy. Try again in a moment.", "error",
+      // Still connected server-side: return to the connected card so
+      // Disconnect stays reachable after the toast fades. The generic
+      // "error" state flipped the card to Connect Upsy only — the one
+      // action that contradicts a failed disconnect (audit 2027-01-02).
+      setUpsyStatus("connected");
+      notifyUpsy("Could not disconnect Upsy. It is still connected; try again in a moment.", "error",
         { actionLabel: "Retry", onAction: () => void handleDisconnectUpsy() });
     }
   };
@@ -452,7 +456,11 @@ export function SettingsView({
               one Connect. No client token, no second step. */}
           <motion.section layout="position" className="settings-card">
             {(() => {
-              const state = upsyState(upsyStatus === "connected");
+              // Disconnecting is still connected until the server says
+              // otherwise: keep the connected actions (disabled), never
+              // flash a disabled Connect Upsy mid-disconnect.
+              const connectedLike = upsyStatus === "connected" || upsyStatus === "disconnecting";
+              const state = upsyState(connectedLike);
               const busy = upsyStatus === "connecting" || upsyStatus === "disconnecting";
               // Saved credential but unreachable server (visual audit
               // 2026-12-31): the Connectors list already reads "Can't
@@ -485,7 +493,7 @@ export function SettingsView({
                       ? "Runs in the cloud, even when your machine is off."
                       : "Connect once. Runs in the cloud, even when your machine is off."}
                   </motion.p>
-                  <MorphSwap activeKey={upsyStatus === "connected" ? "connected" : state.action === "connect" ? "connect" : "none"}>
+                  <MorphSwap activeKey={connectedLike ? "connected" : state.action === "connect" ? "connect" : "none"}>
                   {state.action === "connect" && (
                     /* Same actions wrapper as the connected branch below
                        (visual audit 2027-01-01, proximity lens): as a bare
@@ -513,12 +521,13 @@ export function SettingsView({
                       </Button>
                     </motion.div>
                   )}
-                  {upsyStatus === "connected" && (
+                  {connectedLike && (
                     <motion.div layout="position" className="settings-card-actions">
                       <Button
                         type="button"
                         variant="secondary"
                         size="M"
+                        disabled={busy}
                         onClick={() => void handleTestConnection()}
                       >
                         Test connection
@@ -527,10 +536,11 @@ export function SettingsView({
                         type="button"
                         variant="destructive"
                         size="M"
+                        disabled={busy}
                         data-connector-action="disconnect"
                         onClick={() => void handleDisconnectUpsy()}
                       >
-                        Disconnect
+                        {upsyStatus === "disconnecting" ? "Disconnecting…" : "Disconnect"}
                       </Button>
                     </motion.div>
                   )}
