@@ -357,7 +357,7 @@ export default function App() {
     const result = params.get("upsy");
     if (result === "connected") setStatus("Upsy connected.");
     else if (result === "failed") setStatus("Upsy sign-in did not finish. Tap Connect Upsy to try again.");
-    void fetch(UPSY_STATUS_PATH, { credentials: "same-origin" })
+    void fetchWithTimeout(UPSY_STATUS_PATH, { credentials: "same-origin" }, 10_000)
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { connected?: boolean; needsReconnect?: boolean } | null) => {
         if (d) setUpsyConnected(Boolean(d.connected));
@@ -1363,7 +1363,7 @@ export default function App() {
     const cached = upsyStatusCacheRef.current;
     let connected = cached && Date.now() - cached.at < 60_000 ? cached.connected : null;
     if (connected === null) {
-      const data = await fetch(UPSY_STATUS_PATH, { credentials: "same-origin" })
+      const data = await fetchWithTimeout(UPSY_STATUS_PATH, { credentials: "same-origin" }, 10_000)
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null) as { connected?: boolean } | null;
       // Transient status failure must never read as disconnected:
@@ -1569,7 +1569,7 @@ export default function App() {
       void removeSecret("upsy-oauth-token").catch(() => undefined);
       void clearOAuthTokens("upsy").catch(() => undefined);
       let list = mergeLoadedServers(serversRef.current, loaded);
-      const upsyStatus = await fetch(UPSY_STATUS_PATH, { credentials: "same-origin" })
+      const upsyStatus = await fetchWithTimeout(UPSY_STATUS_PATH, { credentials: "same-origin" }, 10_000)
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null) as { connected?: boolean } | null;
       if (upsyStatus?.connected) {
@@ -4497,8 +4497,10 @@ export default function App() {
         updateServers((list) => list.filter((x) => x.id !== server.id));
         if (server.id !== "upsy-mcp") removeConnectorFromServer(server.id);
         if (server.id === "upsy-mcp") {
-          await fetch(UPSY_DISCONNECT_PATH, { method: "POST", credentials: "same-origin" })
-            .catch(() => undefined);
+          const gone = await fetchWithTimeout(UPSY_DISCONNECT_PATH,
+            { method: "POST", credentials: "same-origin" }, 15_000)
+            .then((res) => res.ok).catch(() => false);
+          if (!gone) return { error: "Could not disconnect Upsy. It is still connected; try again in a moment." };
           upsyStatusCacheRef.current = { at: Date.now(), connected: false };
           setUpsyConnected(false);
         }
@@ -4541,7 +4543,10 @@ export default function App() {
       }
       case "internal_upsy_disconnect": {
         if (!confirmed) return park("disconnect Upsy");
-        await fetch(UPSY_DISCONNECT_PATH, { method: "POST", credentials: "same-origin" }).catch(() => undefined);
+        const gone = await fetchWithTimeout(UPSY_DISCONNECT_PATH,
+          { method: "POST", credentials: "same-origin" }, 15_000)
+          .then((res) => res.ok).catch(() => false);
+        if (!gone) return { error: "Could not disconnect Upsy. It is still connected; try again in a moment." };
         upsyStatusCacheRef.current = { at: Date.now(), connected: false };
         invalidateConnectionAttempt("upsy-mcp");
         void disconnectMcp("upsy-mcp");
@@ -5694,13 +5699,19 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   updateServers((list) => list.filter((x) => x.id !== server.id));
                                   if (server.id !== "upsy-mcp") removeConnectorFromServer(server.id);
                                   if (server.id === "upsy-mcp") {
-                                    void fetch(UPSY_DISCONNECT_PATH,
-                                      { method: "POST", credentials: "same-origin" }).catch(() => undefined);
-                                    upsyStatusCacheRef.current = { at: Date.now(), connected: false };
-                                    setUpsyConnected(false);
+                                    void fetchWithTimeout(UPSY_DISCONNECT_PATH,
+                                      { method: "POST", credentials: "same-origin" }, 15_000)
+                                      .then((res) => {
+                                        if (!res.ok) throw new Error("disconnect failed");
+                                        upsyStatusCacheRef.current = { at: Date.now(), connected: false };
+                                        setUpsyConnected(false);
+                                        log(`${server.name} disconnected.`, "mcp");
+                                      })
+                                      .catch(() => log("Could not disconnect Upsy. It is still connected; try again in a moment.", "mcp"));
+                                  } else {
+                                    log(`${server.name} disconnected.`, "mcp");
                                   }
                                   setExpandedServerId((cur) => (cur === server.id ? null : cur));
-                                  log(`${server.name} disconnected.`, "mcp");
                                 }}
                               >
                                 Disconnect

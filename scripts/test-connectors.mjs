@@ -145,6 +145,12 @@ for (const file of ["../src/App.tsx", "../src/components/SettingsView.tsx", "../
   assert.ok(!/fetch\("\/api\/auth\/logout"/.test(app), "sign-out uses fetchWithTimeout");
   assert.match(app, /Could not remove the saved key/);
   assert.match(app, /Could not sign out\. Check your connection and try again\./);
+  // Upsy status/disconnect same hang class (2027-01-02): every Upsy
+  // fetch carries a deadline, never bare fetch(UPSY_...).
+  const settings = readFileSync(new URL("../src/components/SettingsView.tsx", import.meta.url), "utf8");
+  assert.ok(!/fetch\(UPSY_/.test(app), "App Upsy fetches use fetchWithTimeout");
+  assert.ok(!/fetch\(UPSY_/.test(settings), "Settings Upsy fetches use fetchWithTimeout");
+  assert.match(settings, /Could not disconnect Upsy\. Try again in a moment\./);
 }
 
 console.log("test-connectors: ok");

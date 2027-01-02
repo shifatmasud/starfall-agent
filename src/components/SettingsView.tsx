@@ -38,6 +38,7 @@ export interface RowSummary {
 
 
 import { UPSY_CONNECT_PATH, UPSY_DISCONNECT_PATH, UPSY_STATUS_PATH, upsyState } from "../connectors";
+import { fetchWithTimeout } from "../connecting";
 import type { ToastNotice, ToastTone } from "../toasts";
 export interface SettingsViewProps {
   /** Initial detail section when navigated via deep link; null = list-first. */
@@ -124,7 +125,7 @@ export function SettingsView({
   const [lastAction, setLastAction] = useState<"connect" | "test" | "disconnect" | null>(null);
   useEffect(() => {
     if (detail !== "upsy") return;
-    void fetch(UPSY_STATUS_PATH, { credentials: "same-origin" })
+    void fetchWithTimeout(UPSY_STATUS_PATH, { credentials: "same-origin" }, 10_000)
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { connected?: boolean } | null) => {
         if (!d) return;
@@ -207,8 +208,8 @@ export function SettingsView({
     setUpsyStatus("disconnecting");
     setLastAction("disconnect");
     try {
-      const res = await fetch(UPSY_DISCONNECT_PATH,
-        { method: "POST", credentials: "same-origin" });
+      const res = await fetchWithTimeout(UPSY_DISCONNECT_PATH,
+        { method: "POST", credentials: "same-origin" }, 15_000);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setUpsyStatus("not_connected");
       notifyUpsy("Disconnected from Upsy.", "neutral");
