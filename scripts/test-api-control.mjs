@@ -18,4 +18,9 @@ for (const t of ["internal_api_catalog", "internal_api_call", "internal_ai_setti
 assert.equal(apiCallUrl("/api/automation"),"/api/automation?mode=github");
 assert.equal(apiCallUrl("/api/memory?vault=abc"),"/api/memory?mode=github");
 assert.equal(apiCallUrl("/api/account"),"/api/account");
+// Voice ChatGPT disconnect/status + api_call honesty (audit 2027-01-02):
+// no unbounded fetch, no success claim when the server call failed.
+assert.ok(!app.includes('await fetch("/api/chatgpt", { method: "DELETE" })'), "voice disconnect unbounded");
+assert.ok(app.includes("ChatGPT could not disconnect just now. It is still connected"), "voice disconnect honest failure");
+assert.ok(!app.includes('await fetch(apiCallUrl(route)'), "api_call unbounded");
 console.log("api control ok");

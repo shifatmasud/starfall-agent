@@ -4177,14 +4177,19 @@ export default function App() {
         const change = argString(args, "change", "action").toLowerCase() || t;
         if (/disconnect|remove/.test(change)) {
           if (!confirmed) return park("disconnect ChatGPT");
-          await fetch("/api/chatgpt", { method: "DELETE" }).catch(() => undefined);
+          // Deadline + honest failure, same as the settings button: a
+          // hung/failed DELETE must not claim disconnected (audit
+          // 2027-01-02) — the plan would still answer typed replies.
+          const del = await fetchWithTimeout("/api/chatgpt", { method: "DELETE" }, 20_000).catch(() => null);
+          if (!del?.ok) return { error: "ChatGPT could not disconnect just now. It is still connected; try again in a moment." };
           setChatgpt({ connected: false });
           return { result: "ChatGPT disconnected. Gemini is your lane again." };
         }
         if (/connect|sign/.test(change)) { navigate({ page: "settings", section: "key" }); return { result: "Open AI key, then Continue with ChatGPT. Plus or Pro can share usage." }; }
-        const d = await fetch("/api/chatgpt").then((r) => r.ok ? r.json() : null).catch(() => null);
-        if (d) setChatgpt(d);
-        return { result: d?.connected ? `ChatGPT connected, ${d.modelName ?? "GPT"} answering typed replies.` : "ChatGPT not connected. Plus or Pro can connect; Free cannot share usage yet." };
+        const d = await fetchWithTimeout("/api/chatgpt", {}, 10_000).then((r) => r.ok ? r.json() : null).catch(() => null);
+        if (!d) return { error: "Could not check ChatGPT just now. Nothing changed; try again in a moment." };
+        setChatgpt(d);
+        return { result: d.connected ? `ChatGPT connected, ${d.modelName ?? "GPT"} answering typed replies.` : "ChatGPT not connected. Plus or Pro can connect; Free cannot share usage yet." };
       }
       case "internal_chats": {
         const change = argString(args, "change", "action").toLowerCase() || t;
@@ -4216,11 +4221,11 @@ export default function App() {
         const gate = apiCallGate(route, method, body);
         if (gate.risk === "refuse") return { error: `Refused: ${gate.why}.` };
         if (gate.risk === "confirm" && !confirmed) return park(`${method} ${route} (${gate.why})`);
-        const res = await fetch(apiCallUrl(route), {
+        const res = await fetchWithTimeout(apiCallUrl(route), {
           method, credentials: "same-origin",
           headers: body ? { "Content-Type": "application/json" } : undefined,
           body: body ? JSON.stringify(body) : undefined,
-        }).catch(() => null);
+        }, 30_000).catch(() => null);
         if (!res) return { error: "Could not reach that API." };
         const textOut = (await res.text().catch(() => "")).slice(0, 4000);
         return res.ok ? { result: textOut || "Done." } : { error: `API answered ${res.status}: ${textOut.slice(0, 300)}` };
