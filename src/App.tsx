@@ -2431,8 +2431,11 @@ export default function App() {
       } catch {
         return { error: "Starfall could not forget everything just now. Your memories are still saved; try again in a moment." };
       }
-      log("Forgot everything across your devices.", "memory");
-      return { result: "All memories forgotten." };
+      // Local tombstones only at this point; sync is queued async and
+      // can fail, so never claim other devices are done yet (audit
+      // 2027-01-02: PUT 500 left server records live under that claim).
+      log("Forgot everything on this device. Your synced devices forget it when sync finishes.", "memory");
+      return { result: "All memories forgotten on this device. Your synced devices forget them when sync finishes." };
     }
     if (action === "internal_schedule") {
       return { result: await createScheduleFromWords(text) };
@@ -6628,11 +6631,15 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     onClick={() => {
                                       // Say "forgot" only after the write lands;
                                       // on failure the confirm stays open for
-                                      // one-tap retry (audit 2027-01-02).
+                                      // one-tap retry (audit 2027-01-02). The
+                                      // write is local tombstones; sync to
+                                      // other devices is queued and can fail,
+                                      // so claim synced devices only as
+                                      // pending, never done (same audit).
                                       void forgetEverything().then((state) => {
                                         touchMemory(state);
                                         setConfirmForgetAll(false);
-                                        log("Forgot everything on this device and your synced devices.", "memory");
+                                        log("Forgot everything on this device. Your synced devices forget it when sync finishes.", "memory");
                                       }).catch(() => {
                                         announceSettings("Starfall could not forget everything just now. Your memories are still saved; try again in a moment.", "memory");
                                         playUiSound("error");

@@ -120,3 +120,13 @@ assert.ok(!settings.includes(">Preferences</h3>"), "Memory/Schedules are not Pre
 assert.ok(app.indexOf('className="rail-bottom"') < app.indexOf("</HoverPillRows>", app.indexOf('className="rail-nav"')), "account inside rail StateLayer rows");
 assert.match(css, /-webkit-tap-highlight-color:\s*transparent/, "no tap color");
 console.log("test-ia-taxonomy: ok");
+
+// Forget-all honesty (audit 2027-01-02): forgetEverything only writes
+// local tombstones; sync to other devices is queued async and can fail
+// (proved: PUT 500, server records still live while toast claimed
+// synced devices forgotten). Claim only this device as done; synced
+// devices forget when sync finishes.
+assert.doesNotMatch(app, /Forgot everything on this device and your synced devices/, "no synced-done claim before sync lands");
+assert.doesNotMatch(app, /Forgot everything across your devices/, "voice path makes no across-devices claim before sync lands");
+assert.match(app, /Forgot everything on this device\. Your synced devices forget it when sync finishes\./, "forget-all claim is honest about pending sync");
+console.log("test-forget-all-honesty: ok");
