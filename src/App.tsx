@@ -90,7 +90,7 @@ import {
   findMemoryTools, memoryToolArgs, parseSyncedMemory,
   loadSyncSecret,
   syncCloudMemory, automationIdentity, syncAccountMemory,
-  deleteAccountData, MEMORY_KINDS, deviceId,
+  deleteAccountData, saveCloudOffAfterAccountDelete, MEMORY_KINDS, deviceId,
   type MemoryState, type MemoryKind, type ScheduleRecord, type SyncedConnector,
 } from "./memory";
 import { looksSecret } from "../api/_secret.ts";
@@ -1935,6 +1935,33 @@ export default function App() {
     setMemory(state);
     memoryRef.current = state;
   }, []);
+
+  // One honest account-delete path for Settings + voice (audit
+  // 2027-01-02): the cloud DELETE lands first; if the local cloud-off
+  // save then fails, the old code showed the raw storage error (reads
+  // as "delete failed") and left cloud ON, so the next sync
+  // re-uploaded and resurrected the deleted data. Now cloud goes off
+  // in-session before the thread clears (no resurrection upload), and
+  // a failed local save is spoken as the partial it is. A failed
+  // DELETE throws before anything local changes.
+  const deleteAccountHonest = useCallback(async (): Promise<string> => {
+    await deleteAccountData();
+    const cur = memoryRef.current;
+    let saved = true;
+    if (cur) {
+      const off = await saveCloudOffAfterAccountDelete({
+        ...cur.settings, cloudEnabled: false, cloudMemoryExplicitOff: true,
+        cloud24: false, scheduling24ExplicitOff: true,
+      });
+      saved = off.saved;
+      applyMemory(off.state);
+    }
+    clearLocalThread();
+    log("Account cloud data deleted by you.", "account");
+    return saved
+      ? "Cloud data deleted. Local memory stays."
+      : "Cloud data deleted. Local memory stays. Starfall could not save the cloud-off setting on this device just now, so cloud is off for now; reopening may sync again, so delete once more then if needed.";
+  }, [applyMemory, clearLocalThread, log]);
 
   /**
    * Auto sync 24/7 — nobody taps Sync. Every change enqueues a job in
@@ -4695,15 +4722,11 @@ export default function App() {
       }
       case "internal_account_delete": {
         if (!confirmed) return park("delete your account cloud data");
-        await deleteAccountData();
-        clearLocalThread();
-        const cur = memoryRef.current;
-        if (cur) applyMemory(await saveMemorySettings({
-          ...cur.settings, cloudEnabled: false, cloudMemoryExplicitOff: true,
-          cloud24: false, scheduling24ExplicitOff: true,
-        }));
-        log("Account cloud data deleted by you.", "account");
-        return { result: "Cloud data deleted. Local memory stays." };
+        try {
+          return { result: await deleteAccountHonest() };
+        } catch {
+          return { error: "Starfall could not confirm deleting your cloud data just now. Try again in a moment." };
+        }
       }
       case "internal_key_status":
         return { result: keyReady
@@ -7269,19 +7292,12 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   variant="destructive"
                                   size="M"
                                   onClick={() => {
-                                    void deleteAccountData()
-                                      .then(async () => {
-                                        clearLocalThread();
+                                    void deleteAccountHonest()
+                                      .then((msg) => {
                                         setConfirmDeleteAccount(false);
-                                        const cur = memoryRef.current;
-                                        if (cur) applyMemory(await saveMemorySettings({
-                                          ...cur.settings, cloudEnabled: false, cloudMemoryExplicitOff: true,
-                                          cloud24: false, scheduling24ExplicitOff: true,
-                                        }));
-                                        setSyncMsg("Cloud data deleted. Local memory stays.");
-                                        log("Account cloud data deleted by you.", "account");
+                                        setSyncMsg(msg);
                                       })
-                                      .catch((err) => setSyncMsg(err instanceof Error ? err.message : "Delete failed."));
+                                      .catch(() => setSyncMsg("Starfall could not confirm deleting your cloud data just now. Try again in a moment."));
                                   }}
                                 >
                                   Yes, delete

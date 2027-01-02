@@ -876,6 +876,29 @@ export async function syncAccountMemory(
   };
 }
 
+/**
+ * Cloud-off settings after account delete (audit 2027-01-02): unlike
+ * persist(), a failed write must NOT restore the old cache here. The
+ * cloud copy is already deleted; if this session kept cloud on, the
+ * next sync would re-upload local memory and resurrect what the user
+ * just deleted. So the in-session state stays cloud-off either way,
+ * and `saved` tells the caller whether it also landed on disk (if
+ * not, a reopen may sync again and the words must say so plainly).
+ */
+export async function saveCloudOffAfterAccountDelete(
+  settings: MemorySettings,
+): Promise<{ state: MemoryState; saved: boolean }> {
+  const state = await loadMemory();
+  const next = { ...state, settings };
+  cache = next;
+  try {
+    await saveSecret(STORE_NAME, JSON.stringify(next));
+    return { state: next, saved: true };
+  } catch {
+    return { state: next, saved: false };
+  }
+}
+
 /** Delete all cloud account data (memory vault + automation profile). */
 export async function deleteAccountData(): Promise<void> {
   const res = await fetchWithTimeout("/api/account", { method: "DELETE", credentials: "same-origin" }, 15_000);

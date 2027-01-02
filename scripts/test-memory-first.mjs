@@ -198,5 +198,18 @@ console.log("memory-first: all passed");
     "settings delete not claim-first fire-and-forget");
   assert.ok(!app.includes("onClick={() => void upsertSchedule({ ...schedule, trusted:"),
     "trusted toggle not fire-and-forget");
+  // Account-delete local-save honesty (audit 2027-01-02): cloud DELETE
+  // lands, then the local cloud-off save can fail. The old code showed
+  // the raw storage error and left cloud ON, so sync resurrected the
+  // deleted data. Both doors (Settings + voice) share one helper;
+  // cloud-off cache is kept even when the write fails.
+  assert.ok(app.includes("could not save the cloud-off setting on this device just now"),
+    "account delete partial failure spoken honestly");
+  assert.ok(app.split("deleteAccountHonest()").length - 1 >= 2,
+    "settings and voice delete share the honest helper");
+  assert.ok(!app.includes('void deleteAccountData()\n                                      .then(async () => {'),
+    "settings delete not raw-error catch");
+  assert.match(mem, /export async function saveCloudOffAfterAccountDelete/,
+    "cloud-off save keeps in-session cache on write failure");
 }
 console.log("memoh-pattern context: all passed");
