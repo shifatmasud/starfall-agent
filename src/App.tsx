@@ -855,8 +855,14 @@ export default function App() {
   // One ChatGPT action at a time, each with a hard deadline: a hung
   // request must never leave Continue/Finish/Disconnect looking dead
   // (functional audit 2027-01-02: start hung 20s+ with no word, and a
-  // failed disconnect still claimed "disconnected").
-  const [chatgptBusy, setChatgptBusy] = useState(false);
+  // failed disconnect still claimed "disconnected"). The busy value
+  // names the running action so only its button shows the busy word,
+  // and a ref guard mirrors keyBusyRef: state alone let a same-tick
+  // double dispatch send two DELETEs (audit 2027-01-02 20:05), and
+  // a doubled start would overwrite the pending sign-in server-side.
+  const [chatgptBusy, setChatgptBusyState] = useState<"" | "start" | "complete" | "disconnect">("");
+  const chatgptBusyRef = useRef("");
+  const setChatgptBusy = (v: "" | "start" | "complete" | "disconnect") => { chatgptBusyRef.current = v; setChatgptBusyState(v); };
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(()=>{ if(route.page==="settings"&&((route as {section?:string|null}).section==null||route.section==="mcp")) loadMcpKeys(); },[route.page,(route as {section?:string}).section]);
   useEffect(() => () => {
@@ -7121,10 +7127,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 </Button>
                                 <Button type="button" variant="destructive" size="M"
                                   data-chatgpt-action="disconnect"
-                                  disabled={chatgptBusy}
+                                  disabled={Boolean(chatgptBusy)}
                                   onClick={() => {
-                                    if (chatgptBusy) return;
-                                    setChatgptBusy(true);
+                                    if (chatgptBusyRef.current) return;
+                                    setChatgptBusy("disconnect");
                                     void fetchWithTimeout("/api/chatgpt", { method: "DELETE" }, 20_000)
                                       .then((r) => {
                                         if (!r.ok) throw new Error("disconnect failed");
@@ -7132,18 +7138,18 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                         setKeyMsg("ChatGPT disconnected. Gemini is your lane again.");
                                       })
                                       .catch(() => setKeyMsg("ChatGPT could not disconnect just now. It is still connected; try again in a moment."))
-                                      .finally(() => setChatgptBusy(false));
+                                      .finally(() => setChatgptBusy(""));
                                   }}>
-                                  Disconnect
+                                  <LabelSlot active={chatgptBusy === "disconnect" ? "Disconnecting…" : "Disconnect"} candidates={["Disconnect", "Disconnecting…"]} />
                                 </Button>
                               </motion.div>
                             ) : (
                               <motion.div layout="position" className="settings-card-actions" style={{ marginTop: 0 }}>
                               <Button type="button" variant="secondary" size="M"
-                                disabled={chatgptBusy}
+                                disabled={Boolean(chatgptBusy)}
                                 onClick={() => {
-                                  if (chatgptBusy) return;
-                                  setChatgptBusy(true);
+                                  if (chatgptBusyRef.current) return;
+                                  setChatgptBusy("start");
                                   void fetchWithTimeout("/api/chatgpt/start", { method: "POST" }, 15_000)
                                     .then((r) => r.json()).then((d) => {
                                       if (d?.authorizeUrl) {
@@ -7161,9 +7167,9 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                         }
                                       } else setKeyMsg(d?.error ? `ChatGPT sign-in could not start: ${d.error}` : "ChatGPT sign-in could not start. Nothing changed; Gemini stays your lane.");
                                     }).catch(() => setKeyMsg("ChatGPT sign-in could not start. Nothing changed; Gemini stays your lane."))
-                                    .finally(() => setChatgptBusy(false));
+                                    .finally(() => setChatgptBusy(""));
                                 }}>
-                                Continue with ChatGPT
+                                <LabelSlot active={chatgptBusy === "start" ? "Starting…" : "Continue with ChatGPT"} candidates={["Continue with ChatGPT", "Starting…"]} />
                               </Button>
                               <MorphPresence open={chatgptStarted} collapseGap={shadeTokens.Space.S}>
                                 {chatgptAuthorizeUrl ? (
@@ -7179,17 +7185,17 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                       AI key field above: lock while
                                       connecting. */}
                                   <ShadeInput type="text" value={chatgptPaste}
-                                    disabled={chatgptBusy}
+                                    disabled={Boolean(chatgptBusy)}
                                     placeholder="Paste the 127.0.0.1 address here…"
                                     ariaLabel="ChatGPT callback address"
                                     wrapperStyle={{ flex: 1, minWidth: 0 }}
                                     style={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
                                     onChange={(e) => setChatgptPaste(e.target.value)} />
                                   <Button type="button" variant="primary" size="M" align="start"
-                                    disabled={!chatgptPaste.trim() || chatgptBusy}
+                                    disabled={!chatgptPaste.trim() || Boolean(chatgptBusy)}
                                     onClick={() => {
-                                      if (chatgptBusy) return;
-                                      setChatgptBusy(true);
+                                      if (chatgptBusyRef.current) return;
+                                      setChatgptBusy("complete");
                                       // Server exchange + model list can take
                                       // ~30s worst case; deadline sits above it.
                                       void fetchWithTimeout("/api/chatgpt/complete", {
@@ -7202,9 +7208,9 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                           void fetchWithTimeout("/api/chatgpt", {}, 10_000).then((r) => r.ok ? r.json() : null).then(setChatgpt).catch(() => undefined);
                                         }
                                       }).catch(() => setKeyMsg("ChatGPT was not connected. Nothing changed; Gemini stays your lane."))
-                                        .finally(() => setChatgptBusy(false));
+                                        .finally(() => setChatgptBusy(""));
                                     }}>
-                                    Finish connecting
+                                    <LabelSlot active={chatgptBusy === "complete" ? "Connecting…" : "Finish connecting"} candidates={["Finish connecting", "Connecting…"]} />
                                   </Button>
                                 </motion.div>
                               </MorphPresence>

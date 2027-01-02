@@ -100,4 +100,24 @@ assert.match(appSrc, /data-chatgpt-action="open-signin"/,
   "blocked popup must offer a direct-tap Open ChatGPT sign-in button");
 assert.match(appSrc, /window\.open\(chatgptAuthorizeUrl/,
   "the direct-tap button must open the kept sign-in address");
+// Functional audit 2027-01-02 20:05 (headless seeded): disconnect
+// fail/hang/retry were honest, but the busy guard was state-only —
+// a same-tick double dispatch sent two DELETEs (the keyBusyRef class
+// already fixed for key save) — and no ChatGPT button ever said it
+// was working: Disconnect sat dimmed with a static label for the
+// whole 20s deadline, Finish for up to 45s. One action at a time
+// needs a ref guard, and the working button needs its busy word
+// (Checking…/Removing…/Upsy Disconnecting… pattern), naming only
+// the action actually running.
+assert.match(appSrc, /chatgptBusyRef/,
+  "ChatGPT busy guard must be a ref, not state alone");
+assert.match(appSrc, /if \(chatgptBusyRef\.current\) return;/,
+  "ChatGPT actions must check the ref guard before firing");
+for (const word of ["Disconnecting…", "Starting…", "Connecting…"]) {
+  assert.ok(appSrc.includes(word), `busy word ${word} must exist`);
+}
+assert.match(appSrc, /chatgptBusy === "disconnect" \? "Disconnecting…"/,
+  "Disconnect must say Disconnecting… while its DELETE runs");
+assert.match(appSrc, /chatgptBusy === "complete" \? "Connecting…"/,
+  "Finish must say Connecting… while the exchange runs");
 console.log("test-chatgpt: ok");
