@@ -2129,11 +2129,40 @@ export default function App() {
       tone: "neutral",
       actionLabel: "Undo",
       onAction: () => {
-        void upsertSchedule({ ...schedule, deleted: false, updatedAt: Date.now() });
-        log(`Restored schedule: ${schedule.title}.`, "schedule");
+        // Restored only once the write lands; a failed write says so
+        // plainly instead of claiming a restore that never happened.
+        void upsertSchedule({ ...schedule, deleted: false, updatedAt: Date.now() })
+          .then(() => log(`Restored schedule: ${schedule.title}.`, "schedule"))
+          .catch(() => announceSettings(
+            "Starfall could not restore that schedule just now. It is still deleted; try again in a moment.",
+            "schedules"));
       },
     });
-  }, [log, upsertSchedule]);
+  }, [log, upsertSchedule, announceSettings]);
+
+  /* Settings schedule row actions (pause, snooze, trusted, always-on):
+     the on-device write can fail (storage full/busy on a weak phone),
+     and persist() restores the cache, so without words the tap looks
+     dead and a safety toggle like Trusted silently never changes. */
+  const updateScheduleFromSettings = useCallback((schedule: ScheduleRecord) => {
+    void upsertSchedule(schedule).catch(() => announceSettings(
+      "Starfall could not change that schedule just now. It is unchanged; try again in a moment.",
+      "schedules"));
+  }, [upsertSchedule, announceSettings]);
+
+  /* Delete claims nothing until the write lands (settings + voice). */
+  const deleteScheduleHonest = useCallback(async (schedule: ScheduleRecord): Promise<boolean> => {
+    try {
+      await upsertSchedule({ ...schedule, deleted: true, enabled: false, updatedAt: Date.now() });
+    } catch {
+      announceSettings(
+        "Starfall could not delete that schedule just now. It is still scheduled; try again in a moment.",
+        "schedules");
+      return false;
+    }
+    announceDeletedSchedule(schedule);
+    return true;
+  }, [upsertSchedule, announceDeletedSchedule, announceSettings]);
 
   const createScheduleFromWords = useCallback(async (words: string): Promise<string> => {
     const parsed = parseScheduleWords(words);
@@ -3247,7 +3276,8 @@ export default function App() {
         if (schedule.kind === "time" && schedule.nextRunAt && schedule.nextRunAt <= nowMs) {
           if (inQuietHours()) {
             log(`Quiet hours — holding “${schedule.title}” until morning.`, "schedule");
-            void upsertSchedule({ ...schedule, nextRunAt: nowMs + 30 * 60_000, updatedAt: nowMs });
+            void upsertSchedule({ ...schedule, nextRunAt: nowMs + 30 * 60_000, updatedAt: nowMs })
+              .catch(() => undefined); // next tick retries the hold
           } else {
             void runScheduleRef.current(schedule);
           }
@@ -4470,8 +4500,9 @@ export default function App() {
         if (!schedule) return { error: "No schedule matched that. Say list my schedules." };
         if (/delete|remove|cancel/.test(change)) {
           if (!confirmed) return park(`delete schedule “${schedule.title}”`);
-          announceDeletedSchedule(schedule);
-          await upsertSchedule({ ...schedule, deleted: true, enabled: false, updatedAt: Date.now() });
+          if (!await deleteScheduleHonest(schedule)) {
+            return { error: "Starfall could not delete that schedule just now. It is still scheduled; try again in a moment." };
+          }
           return { result: `Deleted schedule: ${schedule.title}.` };
         }
         if (/run|now/.test(change)) {
@@ -6617,7 +6648,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                           variant="tertiary"
                                           size="M"
                                           aria-label={`${schedule.enabled ? "Pause" : "Resume"} schedule: ${schedule.title}`} title={schedule.enabled ? "Pause" : "Resume"}
-                                          onClick={() => void upsertSchedule({
+                                          onClick={() => updateScheduleFromSettings({
                                             ...schedule, enabled: !schedule.enabled, updatedAt: Date.now(),
                                             nextRunAt: !schedule.enabled ? computeNextRun({ ...schedule, enabled: true }) : schedule.nextRunAt,
                                           })}
@@ -6678,7 +6709,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                           variant="tertiary"
                                           size="M"
                                           aria-label={`Snooze 30m schedule: ${schedule.title}`}
-                                          onClick={() => void upsertSchedule({
+                                          onClick={() => updateScheduleFromSettings({
                                             ...schedule, nextRunAt: Date.now() + 30 * 60_000, updatedAt: Date.now(),
                                           })}
                                         >
@@ -6699,7 +6730,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                           size="M"
                                           aria-pressed={schedule.trusted}
                                           aria-label={`${schedule.trusted ? "Trusted" : "Ask first"} schedule: ${schedule.title}`}
-                                          onClick={() => void upsertSchedule({ ...schedule, trusted: !schedule.trusted, updatedAt: Date.now() })}
+                                          onClick={() => updateScheduleFromSettings({ ...schedule, trusted: !schedule.trusted, updatedAt: Date.now() })}
                                         >
                                           <LabelSlot active={schedule.trusted ? "Trusted" : "Ask first"} candidates={["Trusted", "Ask first"]} />
                                         </Button>
@@ -6709,7 +6740,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                           size="M"
                                           aria-pressed={schedule.cloud !== false}
                                           aria-label={`${schedule.cloud !== false ? "Always-on" : "This device"} schedule: ${schedule.title}`}
-                                          onClick={() => void upsertSchedule({ ...schedule, cloud: schedule.cloud === false, updatedAt: Date.now() })}
+                                          onClick={() => updateScheduleFromSettings({ ...schedule, cloud: schedule.cloud === false, updatedAt: Date.now() })}
                                         >
                                           <LabelSlot active={schedule.cloud !== false ? "Always-on" : "This device"} candidates={["Always-on", "This device"]} />
                                         </Button>
@@ -6740,8 +6771,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                                 scheduleFocusReturnRef.current = { index: rows.indexOf(row) };
                                               }
                                             }
-                                            announceDeletedSchedule(schedule);
-                                            void upsertSchedule({ ...schedule, deleted: true, enabled: false, updatedAt: Date.now() });
+                                            void deleteScheduleHonest(schedule);
                                           }}
                                         >
                                           <Trash size={16} weight="regular" aria-hidden="true" />
@@ -6764,7 +6794,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   label="Pause all schedules"
                                   description="Temporarily stop all scheduled runs."
                                   checked={memory.settings.schedulesPaused}
-                                  onToggle={() => void saveMemorySettings({ ...memory.settings, schedulesPaused: !memory.settings.schedulesPaused }).then(touchMemory)}
+                                  onToggle={() => void saveMemorySettings({ ...memory.settings, schedulesPaused: !memory.settings.schedulesPaused }).then(touchMemory).catch(() => announceSettings("Starfall could not change that just now. Schedules are unchanged; try again in a moment.", "schedules"))}
                                 />
                                 <SwitchRow
                                   label="Notifications"

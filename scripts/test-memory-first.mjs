@@ -182,5 +182,21 @@ console.log("memory-first: all passed");
     "voice forget-everything failure honest too");
   assert.ok(!app.includes("if (!lastSavedId) return { error: \"Nothing just remembered to undo.\" };\n        touchMemory(await deleteMemory(lastSavedId));"),
     "memory undo not uncaught");
+  // Schedule row failure honesty (audit 17:57): Delete announced
+  // "Deleted" before the write landed and pause/snooze/trusted/
+  // always-on/pause-all swallowed the rejection, so a safety toggle
+  // could silently never change on a full/busy device.
+  assert.ok(app.includes("could not delete that schedule just now. It is still scheduled"),
+    "schedule delete failure honest, no claim before write");
+  assert.ok(app.includes("could not change that schedule just now. It is unchanged"),
+    "schedule row action failure honest");
+  assert.ok(app.includes("could not restore that schedule just now"),
+    "schedule undo failure honest");
+  assert.ok(app.includes("Schedules are unchanged; try again in a moment"),
+    "pause-all failure honest");
+  assert.ok(!app.includes("announceDeletedSchedule(schedule);\n                                            void upsertSchedule"),
+    "settings delete not claim-first fire-and-forget");
+  assert.ok(!app.includes("onClick={() => void upsertSchedule({ ...schedule, trusted:"),
+    "trusted toggle not fire-and-forget");
 }
 console.log("memoh-pattern context: all passed");
