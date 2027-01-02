@@ -449,7 +449,7 @@ export default function App() {
   useEffect(() => {
     if (route.page !== "settings" || route.section !== "schedules" || !github?.owner) return;
     let live = true;
-    void fetch("/api/automation?mode=github", { credentials: "same-origin" })
+    void fetchWithTimeout("/api/automation?mode=github", { credentials: "same-origin" }, 15_000)
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { confirmQueue?: typeof cloudQueue; history?: typeof cloudHistory } | null) => {
         if (!live || !d) return;
@@ -532,7 +532,7 @@ export default function App() {
       ?? document.querySelector<HTMLElement>('input[aria-label="New schedule in plain words"]');
     target?.focus({ preventScroll: true });
   }, [cloudQueue]);
-  const clearCloudConfirm = useCallback((id: string) => {
+  const clearCloudConfirm = useCallback((id: string, restoreOnFail = true) => {
     const ae = document.activeElement;
     if (ae instanceof HTMLElement) {
       const rows = [...document.querySelectorAll<HTMLElement>("[data-cloud-confirm]")];
@@ -544,17 +544,35 @@ export default function App() {
         };
       }
     }
+    const removedIndex = cloudQueue.findIndex((x) => x.id === id);
+    const removed = removedIndex >= 0 ? cloudQueue[removedIndex] : undefined;
     setCloudQueue((q) => q.filter((x) => x.id !== id));
-    void fetch("/api/automation?mode=github", {
+    // Honest clear (audit 2027-01-02): the row used to vanish even when
+    // this POST failed or hung, while the cloud still held the confirm
+    // and would ask again. Deadline + restore on Dismiss failure; on
+    // Allow the schedule already ran, so never restore (a second Allow
+    // would run it twice) — say plainly it may ask again instead.
+    void fetchWithTimeout("/api/automation?mode=github", {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ confirmDone: id }),
-    }).catch(() => undefined);
-  }, []);
+    }, 15_000).then((r) => { if (!r.ok) throw new Error("confirm clear failed"); })
+      .catch(() => {
+        if (restoreOnFail && removed) {
+          setCloudQueue((q) => q.some((x) => x.id === id)
+            ? q
+            : [...q.slice(0, removedIndex), removed, ...q.slice(removedIndex)]);
+          announceSettings("Starfall could not dismiss that just now. It is still waiting for your yes; try again in a moment.", "schedules");
+        } else {
+          announceSettings("That ran, but the cloud copy could not clear just now. If it asks again, dismiss it — do not allow it twice.", "schedules");
+        }
+        playUiSound("error");
+      });
+  }, [cloudQueue]);
   useEffect(() => {
     if (route.page !== "settings" || route.section !== "connectors" || !github?.owner) return;
     let live = true;
-    void fetch("/api/computer", { credentials: "same-origin" })
+    void fetchWithTimeout("/api/computer", { credentials: "same-origin" }, 10_000)
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { status?: { files: number; snapshots: unknown[]; browserLastUrl: string } } | null) => {
         if (live && d?.status) setComputerStatus(d.status);
@@ -3133,7 +3151,7 @@ export default function App() {
 
   useEffect(() => {
     if (!github?.user) return;
-    void fetch("/api/chatgpt").then((r) => r.ok ? r.json() : null)
+    void fetchWithTimeout("/api/chatgpt", {}, 10_000).then((r) => r.ok ? r.json() : null)
       .then((d) => { if (d) setChatgpt(d); }).catch(() => undefined);
     const note = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("chatgpt");
     if (note === "connected") setKeyMsg("ChatGPT connected. Typed replies now use your ChatGPT plan.");
@@ -6464,7 +6482,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                           data-cloud-action="allow"
                                           onClick={() => {
                                             const schedule = memory.schedules.find((x) => x.id === item.scheduleId && !x.deleted);
-                                            clearCloudConfirm(item.id);
+                                            clearCloudConfirm(item.id, false);
                                             if (schedule) void runScheduleRef.current(schedule, true);
                                           }}
                                         >
@@ -6945,7 +6963,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                         setKeyMsg(d?.message ?? "ChatGPT was not connected. Nothing changed; Gemini stays your lane.");
                                         if (d?.ok) {
                                           setChatgptPaste(""); setChatgptStarted(false);
-                                          void fetch("/api/chatgpt").then((r) => r.ok ? r.json() : null).then(setChatgpt).catch(() => undefined);
+                                          void fetchWithTimeout("/api/chatgpt", {}, 10_000).then((r) => r.ok ? r.json() : null).then(setChatgpt).catch(() => undefined);
                                         }
                                       }).catch(() => setKeyMsg("ChatGPT was not connected. Nothing changed; Gemini stays your lane."))
                                         .finally(() => setChatgptBusy(false));

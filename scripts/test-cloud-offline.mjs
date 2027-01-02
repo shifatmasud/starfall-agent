@@ -55,5 +55,12 @@ const app = read("../src/App.tsx");
 assert.match(app, /Needs your yes/, "confirm queue visible in UI");
 assert.match(app, /\/api\/automation\?mode=github/, "UI reads cloud automation state");
 assert.match(app, /confirmDone/, "UI can clear queued confirm");
+// Confirm-clear honesty (audit 2027-01-02): Dismiss/Allow must not
+// vanish the row silently when the server clear fails or hangs —
+// deadline on the POST, row restored on Dismiss failure, honest words.
+assert.ok(!app.includes('void fetch("/api/automation?mode=github"'), "confirm clear/read unbounded");
+assert.ok(app.includes("could not dismiss that just now"), "dismiss failure honest");
+assert.ok(!app.includes('void fetch("/api/computer", { credentials: "same-origin" })'), "computer status unbounded");
+assert.ok(!app.includes('fetch("/api/chatgpt")'), "chatgpt status unbounded");
 
 console.log("cloud-offline: all passed");
