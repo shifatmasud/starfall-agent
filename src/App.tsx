@@ -791,7 +791,13 @@ export default function App() {
     ? JSON.stringify({mcpServers:{starfall:{url:`${window.location.origin}/mcp`,headers:{Authorization:`Bearer ${mcpKeyOnce}`}}}},null,2)
     : "";
   const [mcpKeysLoaded, setMcpKeysLoaded] = useState(false);
-  const loadMcpKeys = () => { void fetch("/api/mcp-server?action=keys").then(r=>r.json()).then(j=>{setMcpKeys(j.keys??[]); setMcpKeysLoaded(true);}).catch(()=>{}); };
+  // One key action at a time, each with a hard deadline (functional
+  // audit 2027-01-02: a hung create left the button looking dead with
+  // no word, and a failed create/revoke said nothing at all). A failed
+  // list reload must never clear the rows either — an empty list after
+  // a failed revoke would read as "revoked" while the key stays live.
+  const [mcpKeyBusy, setMcpKeyBusy] = useState(false);
+  const loadMcpKeys = () => { void fetchWithTimeout("/api/mcp-server?action=keys", {}, 15_000).then(r=>{ if (!r.ok) throw new Error("keys load failed"); return r.json(); }).then(j=>{setMcpKeys(j.keys??[]); setMcpKeysLoaded(true);}).catch(()=>{}); };
   const [chatgptPaste, setChatgptPaste] = useState("");
   const [chatgptStarted, setChatgptStarted] = useState(false);
   // One ChatGPT action at a time, each with a hard deadline: a hung
@@ -5934,7 +5940,19 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           </MorphPresence>
                           <motion.div layout="position" className="settings-card-actions">
                             <Button type="button" variant="secondary" size="M" data-mcp-key-create="true"
-                              onClick={() => { void fetch("/api/mcp-server?action=keys",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"API key"})}).then(r=>r.json()).then(j=>{setMcpKeyOnce(j.key??"");setCopiedMcpKey(false);loadMcpKeys();}); }}>
+                              disabled={mcpKeyBusy}
+                              onClick={() => {
+                                if (mcpKeyBusy) return;
+                                setMcpKeyBusy(true);
+                                void fetchWithTimeout("/api/mcp-server?action=keys",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"API key"})},15_000)
+                                  .then(r=>r.json().catch(()=>null).then(j=>({r,j})))
+                                  .then(({r,j})=>{
+                                    if (!r.ok || !j?.key) throw new Error("create failed");
+                                    setMcpKeyOnce(j.key); setCopiedMcpKey(false); loadMcpKeys();
+                                  })
+                                  .catch(()=>{ setKeyMsg("API key could not be created just now. Check the list below, then try again in a moment."); loadMcpKeys(); })
+                                  .finally(()=>setMcpKeyBusy(false));
+                              }}>
                               <span>Create API key</span>
                             </Button>
                           </motion.div>
@@ -5955,8 +5973,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               </motion.span>
                               <Button type="button" variant="destructive" size="M"
                                 data-mcp-key-action="revoke"
+                                disabled={mcpKeyBusy}
                                 aria-label={`Revoke API key: ${k.name} ${k.prefix}…`}
                                 onClick={() => {
+                                  if (mcpKeyBusy) return;
                                   const ae = document.activeElement;
                                   if (ae instanceof HTMLElement) {
                                     const rows = [...document.querySelectorAll<HTMLElement>("[data-mcp-key-row]")]
@@ -5966,7 +5986,15 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                       mcpKeyFocusReturnRef.current = { index: rows.indexOf(row) };
                                     }
                                   }
-                                  void fetch("/api/mcp-server?action=keys/revoke",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:k.id})}).then(()=>loadMcpKeys());
+                                  setMcpKeyBusy(true);
+                                  void fetchWithTimeout("/api/mcp-server?action=keys/revoke",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:k.id})},15_000)
+                                    .then(r=>{ if (!r.ok) throw new Error("revoke failed"); loadMcpKeys(); })
+                                    .catch(()=>{
+                                      mcpKeyFocusReturnRef.current = null;
+                                      setKeyMsg("That API key could not be revoked just now. It is still active; try again in a moment.");
+                                      loadMcpKeys();
+                                    })
+                                    .finally(()=>setMcpKeyBusy(false));
                                 }}>
                                 <span>Revoke</span>
                               </Button>

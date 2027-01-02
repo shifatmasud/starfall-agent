@@ -264,4 +264,30 @@ assert.doesNotMatch(await r.text(),/\{"error"/,"no raw JSON for browser form");
   assert.equal(r.status, 400, "forged sf_consent cannot skip client validation");
   delete process.env.STARFALL_VAULT_TIMEOUT_MS;
 }
+// Functional audit 2027-01-02 (headless seeded mock): create hung with
+// no word, failed create/revoke said nothing, and a failed list reload
+// cleared the rows (a live key reading as revoked). Every key action
+// needs a hard deadline, single-flight busy, and honest failure words.
+{
+  const { readFileSync } = await import("node:fs");
+  const appSrc = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+  assert.match(appSrc, /fetchWithTimeout\("\/api\/mcp-server\?action=keys", \{\}, 15_000\)/,
+    "key list load must go through fetchWithTimeout");
+  assert.match(appSrc, /if \(!r\.ok\) throw new Error\("keys load failed"\)/,
+    "failed key list reload must not clear the rows");
+  assert.match(appSrc, /fetchWithTimeout\("\/api\/mcp-server\?action=keys",\{method:"POST"/,
+    "key create must go through fetchWithTimeout (no hang without deadline)");
+  assert.match(appSrc, /if \(!r\.ok \|\| !j\?\.key\) throw new Error\("create failed"\)/,
+    "create must not stay silent on a failed response");
+  assert.match(appSrc, /API key could not be created just now/,
+    "failed create must say so honestly");
+  assert.match(appSrc, /fetchWithTimeout\("\/api\/mcp-server\?action=keys\/revoke"/,
+    "key revoke must go through fetchWithTimeout");
+  assert.match(appSrc, /if \(!r\.ok\) throw new Error\("revoke failed"\)/,
+    "revoke must not claim success on a failed response");
+  assert.match(appSrc, /could not be revoked just now\. It is still active/,
+    "failed revoke must say the key is still active");
+  assert.doesNotMatch(appSrc, /void fetch\("\/api\/mcp-server/,
+    "no MCP key fetch may bypass the deadline helper");
+}
 console.log("mcp oauth+bearer full-access tests passed");
