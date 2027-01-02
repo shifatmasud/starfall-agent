@@ -2260,7 +2260,12 @@ export default function App() {
     if (action === "internal_forget") {
       const found = recallMemories(state?.records ?? [], text, 20);
       let next = state!;
-      for (const r of found) next = await deleteMemory(r.id);
+      try {
+        for (const r of found) next = await deleteMemory(r.id);
+      } catch {
+        if (next !== state) touchMemory(next);
+        return { error: "Starfall could not forget that just now. It is still saved; try again in a moment." };
+      }
       if (found.length) touchMemory(next);
       return { result: found.length ? `Forgot ${found.length} memories.` : "Nothing matched that to forget." };
     }
@@ -2270,7 +2275,11 @@ export default function App() {
         pendingInternalRef.current = { action, intent, label: "forget everything I remember" };
         return { needs_confirmation: true, message: "Forget everything I remember? Say yes to confirm." };
       }
-      touchMemory(await forgetEverything());
+      try {
+        touchMemory(await forgetEverything());
+      } catch {
+        return { error: "Starfall could not forget everything just now. Your memories are still saved; try again in a moment." };
+      }
       log("Forgot everything across your devices.", "memory");
       return { result: "All memories forgotten." };
     }
@@ -2539,7 +2548,14 @@ export default function App() {
               void (async () => {
                 const found = recallMemories(mem.records, spoken, 5);
                 let next = mem;
-                for (const r of found) next = await deleteMemory(r.id);
+                try {
+                  for (const r of found) next = await deleteMemory(r.id);
+                } catch {
+                  if (next !== mem) touchMemory(next);
+                  announceSettings("Starfall could not forget that just now. It is still saved; try again in a moment.", "memory");
+                  playUiSound("error");
+                  return;
+                }
                 if (found.length) { touchMemory(next); log(`Forgot ${found.length} memor${found.length === 1 ? "y" : "ies"}.`, "memory"); }
               })();
             } else {
@@ -2693,7 +2709,13 @@ export default function App() {
     if (isForgetRequest(text) && !/everything|all/.test(text.toLowerCase())) {
       const found = mem ? recallMemories(mem.records, text, 5) : [];
       let next = mem;
-      for (const r of found) next = await deleteMemory(r.id);
+      try {
+        for (const r of found) next = await deleteMemory(r.id);
+      } catch {
+        if (next && next !== mem) touchMemory(next);
+        speakDemoRef.current("Starfall could not forget that just now. It is still saved; try again in a moment.");
+        return;
+      }
       if (next) touchMemory(next);
       speakDemoRef.current(found.length ? `Forgot ${found.length} memories.` : "Nothing matched that to forget.");
       return;
@@ -4402,7 +4424,11 @@ export default function App() {
       }
       case "internal_memory_undo": {
         if (!lastSavedId) return { error: "Nothing just remembered to undo." };
-        touchMemory(await deleteMemory(lastSavedId));
+        try {
+          touchMemory(await deleteMemory(lastSavedId));
+        } catch {
+          return { error: "Starfall could not forget that just now. It is still saved; try again in a moment." };
+        }
         setLastSavedId(null);
         return { result: "Undone. I forgot that." };
       }

@@ -171,5 +171,16 @@ console.log("memory-first: all passed");
   assert.ok(!app.includes('void forgetEverything().then(touchMemory);'), "forget-all not fire-and-forget");
   assert.match(mem, /catch \(e\) \{ if \(cache === state\) cache = previous; throw e; \}/,
     "failed persist restores previous cache");
+  // Voice forget doors (audit 17:49): internal_forget,
+  // internal_forget_everything, voice auto-forget, demo plain-words
+  // forget and memory undo must catch the same storage rejection and
+  // speak the Settings honest sentence, never silent/unhandled.
+  const honestForget = "Starfall could not forget that just now. It is still saved; try again in a moment.";
+  assert.ok(app.split(honestForget).length - 1 >= 5,
+    "every forget door speaks the honest failure sentence");
+  assert.ok(app.split("Starfall could not forget everything just now. Your memories are still saved; try again in a moment.").length - 1 >= 2,
+    "voice forget-everything failure honest too");
+  assert.ok(!app.includes("if (!lastSavedId) return { error: \"Nothing just remembered to undo.\" };\n        touchMemory(await deleteMemory(lastSavedId));"),
+    "memory undo not uncaught");
 }
 console.log("memoh-pattern context: all passed");
