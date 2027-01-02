@@ -1766,21 +1766,29 @@ export default function App() {
       chooseOnly?: boolean;
     } = {},
   ): Promise<Record<string, unknown>> => {
-    const res = await fetch(
-      `/api/connector?action=${opts.chooseOnly ? "choose" : "dispatch"}`, {
-        method: "POST", credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text, suggestedTool: opts.suggestedTool,
-          args: opts.args, confirmed: opts.confirmed,
-        }),
-      });
-    const data = await res.json().catch(() => null) as
-      Record<string, unknown> | null;
-    if (!res.ok || !data) {
-      return { error: "Starfall's server could not run that right now. Nothing ran." };
+    try {
+      // Generous deadline: dispatch includes real MCP tool execution
+      // (server caps its own calls at 55s), but never hang forever.
+      const res = await fetchWithTimeout(
+        `/api/connector?action=${opts.chooseOnly ? "choose" : "dispatch"}`, {
+          method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text, suggestedTool: opts.suggestedTool,
+            args: opts.args, confirmed: opts.confirmed,
+          }),
+        }, 60_000);
+      const data = await res.json().catch(() => null) as
+        Record<string, unknown> | null;
+      if (!res.ok || !data) {
+        return { error: "Starfall's server could not run that right now. Nothing ran." };
+      }
+      return data;
+    } catch {
+      // Stall/offline: the request may have reached the server, so
+      // never claim nothing ran — say so plainly before any retry.
+      return { error: "That took too long and Starfall could not confirm whether it ran. Check before trying again." };
     }
-    return data;
   }, []);
 
   const getDispatcher = useCallback((): Dispatcher => {
@@ -4749,18 +4757,18 @@ export default function App() {
         const language = /python/.test(argString(args, "language", "lang").toLowerCase())
           ? "python" : "javascript";
         try {
-          const res = await fetch("/api/sandbox", {
+          const res = await fetchWithTimeout("/api/sandbox", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ language, code }),
-          });
+          }, 60_000);
           const data = await res.json().catch(() => null) as
             { stdout?: string; stderr?: string; exitCode?: number; error?: string } | null;
           if (!res.ok || !data) return { error: data?.error || "Cloud sandbox could not run that." };
           const out = [data.stdout, data.stderr].filter(Boolean).join("\n").trim();
           return { result: out || `Ran with exit code ${data.exitCode ?? 0}. No output.` };
         } catch {
-          return { error: "Cloud sandbox could not run that. Check connection and try again." };
+          return { error: "Cloud sandbox took too long or could not be reached, and Starfall could not confirm whether it ran. Check before trying again." };
         }
       }
       case "computer_list_files":
@@ -4802,11 +4810,11 @@ export default function App() {
         };
         if (action === "browser_type") payload.text = String(args.text ?? "");
         try {
-          const res = await fetch("/api/computer", {
+          const res = await fetchWithTimeout("/api/computer", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload),
-          });
+          }, 45_000);
           const data = await res.json().catch(() => null) as Record<string, unknown> | null;
           if (data?.needs_confirmation && !confirmed) {
             return park(action.startsWith("browser_")
@@ -4857,7 +4865,7 @@ export default function App() {
           const status = data.status as { files?: number; snapshots?: unknown[] } | undefined;
           return { result: `Done. My computer has ${status?.files ?? 0} files and ${status?.snapshots?.length ?? 0} snapshots.` };
         } catch {
-          return { error: "The cloud computer could not be reached. Check connection and try again." };
+          return { error: "The cloud computer took too long or could not be reached, and Starfall could not confirm whether it ran. Check before trying again." };
         }
       }
       default:

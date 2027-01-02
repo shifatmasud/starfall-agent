@@ -151,6 +151,12 @@ for (const file of ["../src/App.tsx", "../src/components/SettingsView.tsx", "../
   assert.ok(!/fetch\(UPSY_/.test(app), "App Upsy fetches use fetchWithTimeout");
   assert.ok(!/fetch\(UPSY_/.test(settings), "Settings Upsy fetches use fetchWithTimeout");
   assert.match(settings, /Could not disconnect Upsy\. Try again in a moment\./);
+  // Signed-in dispatch/sandbox/computer same hang class (2027-01-02):
+  // no raw fetch( may remain in App.tsx at all — every request carries
+  // a deadline, and a stall/reject answers honestly without claiming
+  // nothing ran (the request may have reached the server).
+  assert.ok(!/(?<![A-Za-z])fetch\(/.test(app), "App.tsx has no raw fetch without deadline");
+  assert.match(app, /could not confirm whether it ran\. Check before trying again\./);
 }
 
 console.log("test-connectors: ok");
