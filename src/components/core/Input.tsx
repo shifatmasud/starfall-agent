@@ -8,7 +8,7 @@
  *   (exact Shade-DS Theme.tsx tokens + sound service, already in Starfall).
  * - label optional (Starfall rows already label; no duplicate uppercase label),
  *   plus variant row + placeholder/ariaLabel/autoComplete/onKeyDown/onPaste/
- *   wrapperStyle passthrough (Shade-DS row variant, 66d1aa2).
+ *   disabled/wrapperStyle passthrough (Shade-DS row variant, 66d1aa2).
  * - Exact focus glow, getBorder1px resting border, typing/press/release
  *   sounds, Height.M, Body.M unchanged. Callers pass Surface[2] fill +
  *   Radius.L via upstream style prop so the field reads on Starfall's
@@ -32,9 +32,10 @@ interface InputProps {
   autoComplete?: string;
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   onPaste?: (e: React.ClipboardEvent<HTMLInputElement>) => void;
+  disabled?: boolean;
 }
 
-const Input: React.FC<InputProps> = ({ label, variant = 'boxed', value, onChange, type = 'text', style, wrapperStyle, placeholder, ariaLabel, autoComplete, onKeyDown, onPaste }) => {
+const Input: React.FC<InputProps> = ({ label, variant = 'boxed', value, onChange, type = 'text', style, wrapperStyle, placeholder, ariaLabel, autoComplete, onKeyDown, onPaste, disabled }) => {
   const { theme } = useTheme();
 
   const baseInputStyle: React.CSSProperties = {
@@ -74,6 +75,7 @@ const Input: React.FC<InputProps> = ({ label, variant = 'boxed', value, onChange
         placeholder={placeholder}
         aria-label={ariaLabel ?? label}
         autoComplete={autoComplete}
+        disabled={disabled}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
         onChange={(e) => {

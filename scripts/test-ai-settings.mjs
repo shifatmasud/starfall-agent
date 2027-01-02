@@ -24,6 +24,12 @@ assert.ok(!/await fetch\("\/api\/gemini"/.test(gemini), "no unbounded /api/gemin
 assert.ok(gemini.includes("Promise<boolean>"), "removeServerKey reports confirmation");
 assert.ok(app.includes("if (keyBusyRef.current) return false;"), "save single-flight");
 assert.ok(app.includes("It is still saved; try again in a moment."), "honest remove failure");
+// Paste fields lock while their save/connect is in flight: a newer key
+// pasted mid-check was wiped by the old key's success clearing the field.
+assert.ok(app.includes("disabled={keyBusy}"), "key field locked while checking");
+assert.ok(app.includes("disabled={chatgptBusy}"), "chatgpt paste locked while connecting");
+const input = readFileSync(new URL("../src/components/core/Input.tsx", import.meta.url), "utf8");
+assert.ok(input.includes("disabled={disabled}"), "ShadeInput disabled passthrough");
 // MCP key list loads are latest-wins (audit 2027-01-02): a stale
 // reload landing after a revoke resurrected the revoked key row.
 assert.ok(app.includes("const seq = ++mcpKeysLoadSeqRef.current;"), "mcp keys load sequence");

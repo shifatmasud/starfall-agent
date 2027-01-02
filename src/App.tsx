@@ -6995,9 +6995,17 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               {github?.user ? "Free, no card. Saved encrypted in your cloud, never on this device." : "Free, no card. Sign in with Cloudflare to save it encrypted in your cloud."}
                             </motion.p>
                             <motion.div layout="position" className="settings-input-row">
+                              {/* Field locks while Checking… (audit
+                                  2027-01-02): it stayed editable during
+                                  the save, so a newer key pasted
+                                  mid-check was silently wiped when the
+                                  old key's success cleared the field and
+                                  flipped to Saved — reading as if the
+                                  new key had saved. */}
                               <ShadeInput
                                 type="password"
                                 value={keyInput}
+                                disabled={keyBusy}
                                 placeholder="Paste your free key…"
                                 onChange={(e) => setKeyInput(e.target.value)}
                                 onKeyDown={(e) => { if (e.key === "Enter") void saveKey(); }}
@@ -7154,7 +7162,11 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                   </motion.div>
                                 ) : null}
                                 <motion.div layout="position" className="field-row" data-chatgpt-paste="true">
+                                  {/* Same mid-flight edit wipe as the
+                                      AI key field above: lock while
+                                      connecting. */}
                                   <ShadeInput type="text" value={chatgptPaste}
+                                    disabled={chatgptBusy}
                                     placeholder="Paste the 127.0.0.1 address here…"
                                     ariaLabel="ChatGPT callback address"
                                     wrapperStyle={{ flex: 1, minWidth: 0 }}
