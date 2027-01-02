@@ -168,6 +168,13 @@ console.log("memory-first: all passed");
   assert.ok(app.includes("could not forget that just now"), "single forget failure honest");
   assert.ok(app.includes("could not forget everything just now"), "forget-all failure honest");
   assert.ok(!app.includes('void deleteMemory(r.id).then(touchMemory);'), "single forget not fire-and-forget");
+  // Forget-from-editor stranding (audit 2027-01-02 19:49): Forget
+  // lives inside the editor; forgetting the edited memory left
+  // editMemId set with no editor on screen, so "Forget everything"
+  // (hidden while editMemId) never came back. The editor state
+  // must close when its record leaves the visible list.
+  assert.match(app, /if \(editMemId && memory && !visibleRecords\(memory\.records\)\.some\(\(r\) => r\.id === editMemId\)\) \{\s*setEditMemId\(null\);/,
+    "editor state closes when its record is forgotten");
   assert.ok(!app.includes('void forgetEverything().then(touchMemory);'), "forget-all not fire-and-forget");
   assert.match(mem, /catch \(e\) \{ if \(cache === state\) cache = previous; throw e; \}/,
     "failed persist restores previous cache");

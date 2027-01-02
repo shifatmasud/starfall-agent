@@ -635,6 +635,19 @@ export default function App() {
   const [editMemId, setEditMemId] = useState<string | null>(null);
   const [editMemText, setEditMemText] = useState("");
   const [editMemMsg, setEditMemMsg] = useState("");
+  // Editor never outlives its record (audit 2027-01-02): Forget
+  // lives inside the editor, so forgetting the edited memory left
+  // editMemId pointing at a gone row — no editor on screen, yet
+  // "Forget everything" stayed hidden (it waits for !editMemId)
+  // until another memory was edited and cancelled. Any door that
+  // removes the edited record (Forget pill, voice, sync) now
+  // closes the editor state with it.
+  useEffect(() => {
+    if (editMemId && memory && !visibleRecords(memory.records).some((r) => r.id === editMemId)) {
+      setEditMemId(null);
+      setEditMemMsg("");
+    }
+  }, [editMemId, memory]);
   const [confirmForgetAll, setConfirmForgetAll] = useState(false);
   const [schedWords, setSchedWords] = useState("");
   const [pendingSchedRun, setPendingSchedRun] = useState<ScheduleRecord | null>(null);
