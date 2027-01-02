@@ -13,6 +13,7 @@
 // card-like numbers are never saved as memories. The chat thread itself
 // persists per account in the same Durable Object SQLite vault (src/thread.ts).
 import { loadSecret, saveSecret, removeSecret } from "./byok";
+import { fetchWithTimeout } from "./connecting.ts";
 import { winsOver } from "./auto-sync";
 import type { McpServerConfig, McpToolInfo } from "./mcp";
 import { mergeCloudPrefs, readLocalPrefs, writeLocalPrefs, type CloudPrefs } from "./cloud-prefs.ts";
@@ -625,7 +626,10 @@ export async function syncCloudMemory(
   let remote: MemoryRecord[] = [];
   let remoteSchedules: ScheduleRecord[] = [];
   let remoteMessages: PendingMessage[] = [];
-  const getRes = await fetch(endpoint, { headers, credentials: "same-origin" });
+  // Deadline: a hung sync wedges the whole auto-sync engine (the
+  // running flag never clears), so a schedule pause would never reach
+  // the server and no retry would ever be scheduled (audit 2027-01-02).
+  const getRes = await fetchWithTimeout(endpoint, { headers, credentials: "same-origin" }, 20_000);
   if (getRes.ok) {
     const data = (await getRes.json()) as { iv: string; ciphertext: string };
     const plain = await crypto.subtle.decrypt(
@@ -653,11 +657,11 @@ export async function syncCloudMemory(
     { name: "AES-GCM", iv }, key,
     new TextEncoder().encode(JSON.stringify({ records: merged, schedules: mergedSchedules, messages: mergedMessages })),
   );
-  const putRes = await fetch(endpoint, {
+  const putRes = await fetchWithTimeout(endpoint, {
     method: "PUT", credentials: "same-origin",
     headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify({ iv: b64(iv), ciphertext: b64(new Uint8Array(cipher)) }),
-  });
+  }, 20_000);
   if (!putRes.ok) throw new Error(`Could not save to cloud memory (${putRes.status}). Everything on this device is safe.`);
   ({ records: merged, schedules: mergedSchedules } =
     remergeLatest({ records: merged, schedules: mergedSchedules }, await loadMemory()));
@@ -682,9 +686,9 @@ export async function syncCloudMemory(
 export async function deleteCloudMemory(secret: string, opts: { github?: boolean } = {}): Promise<void> {
   const { vault, auth } = await cloudKeys(normalizeSyncCode(secret));
   const endpoint = opts.github ? "/api/memory?mode=github" : `/api/memory?vault=${vault}`;
-  const res = await fetch(endpoint, {
+  const res = await fetchWithTimeout(endpoint, {
     method: "DELETE", headers: { "x-starfall-auth": auth }, credentials: "same-origin",
-  });
+  }, 15_000);
   if (!res.ok && res.status !== 404) throw new Error(`Could not delete cloud copy (${res.status}).`);
 }
 
@@ -775,8 +779,8 @@ export async function syncAccountMemory(
   let stamp: { hash: string; updatedAt: number } | null = null;
   try { stamp = JSON.parse(localStorage.getItem(STORAGE_KEYS.accountSyncStamp) ?? "null"); } catch { stamp = null; }
   const lastAccountSync = stamp && stamp.hash === localHash && stamp.updatedAt > 0 ? stamp : null;
-  const getRes = await fetch(lastAccountSync ? `/api/account?since=${lastAccountSync.updatedAt}` : "/api/account",
-    { credentials: "same-origin" });
+  const getRes = await fetchWithTimeout(lastAccountSync ? `/api/account?since=${lastAccountSync.updatedAt}` : "/api/account",
+    { credentials: "same-origin" }, 20_000);
   if (getRes.ok && lastAccountSync) {
     const peek = await getRes.clone().json().catch(() => null) as { notModified?: boolean } | null;
     if (peek?.notModified) {
@@ -825,7 +829,7 @@ export async function syncAccountMemory(
   };
   const prefs = mergeCloudPrefs(readLocalPrefs(), data.settings.prefs);
   writeLocalPrefs(prefs);
-  const putRes = await fetch("/api/account", {
+  const putRes = await fetchWithTimeout("/api/account", {
     method: "PUT", credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -840,7 +844,7 @@ export async function syncAccountMemory(
       connectors: mergedConnectors, thread: mergedThread, activeChat, prefs,
       ...(toolIndex ? { toolIndex } : {}),
     }),
-  });
+  }, 20_000);
   if (!putRes.ok) throw new Error(`Could not save your synced memory (${putRes.status}). Everything on this device is safe.`);
   try {
     const saved = await putRes.clone().json().catch(() => null) as { updatedAt?: number } | null;
@@ -867,6 +871,6 @@ export async function syncAccountMemory(
 
 /** Delete all cloud account data (memory vault + automation profile). */
 export async function deleteAccountData(): Promise<void> {
-  const res = await fetch("/api/account", { method: "DELETE", credentials: "same-origin" });
+  const res = await fetchWithTimeout("/api/account", { method: "DELETE", credentials: "same-origin" }, 15_000);
   if (!res.ok) throw new Error(`Could not delete account data (${res.status}).`);
 }

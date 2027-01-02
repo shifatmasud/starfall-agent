@@ -56,4 +56,18 @@ assert.match(app, /syncFenceRef\.current\.bump\(\)/);
 assert.match(app, /syncFenceRef\.current\.isStale\(/);
 assert.match(app, /projectionChanged\(prefsSigRef\.current/);
 
+// Deadlines (audit 2027-01-02): a hung account/cloud sync fetch wedged
+// the whole engine (running flag never cleared, pause never reached
+// the server, no retry). Every sync fetch carries a deadline, the
+// automation upload cannot hang on serviceWorker.ready, and a silent
+// upload failure throws so the queue retries instead of marking the
+// job done while the server executor keeps running a paused schedule.
+const memorySrc = readFileSync(new URL("../src/memory.ts", import.meta.url), "utf8");
+assert.doesNotMatch(memorySrc, /await fetch\(/, "memory sync fetches must carry deadlines");
+assert.match(app, /withTimeout\(swReady, 3_000/);
+assert.doesNotMatch(app, /await navigator\.serviceWorker\?\.ready/);
+assert.match(app, /Silent auto-upload must fail loudly/);
+const autoSyncSrc = readFileSync(new URL("../src/auto-sync.ts", import.meta.url), "utf8");
+assert.doesNotMatch(autoSyncSrc, /await navigator\.serviceWorker\?\.ready/);
+
 console.log("test-sync-realtime: ok");

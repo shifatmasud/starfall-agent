@@ -1,4 +1,5 @@
 import { STORAGE_KEYS } from "./storage-keys";
+import { withTimeout } from "./connecting";
 // Starfall auto sync — 24/7, no manual sync button.
 //
 // One coalesced engine (App.tsx) runs on: sign-in, every local change,
@@ -104,7 +105,9 @@ export function releaseSyncLock(owner: string): void {
  */
 export async function registerBackgroundSync(): Promise<void> {
   try {
-    const reg = await navigator.serviceWorker?.ready;
+    // ready never resolves if registration failed; best-effort only.
+    const swReady = navigator.serviceWorker?.ready;
+    const reg = swReady ? await withTimeout(swReady, 3_000, "service worker") : undefined;
     if (!reg) return;
     const withSync = reg as ServiceWorkerRegistration & {
       sync?: { register: (tag: string) => Promise<void> };

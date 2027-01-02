@@ -63,7 +63,7 @@ import {
   refreshOAuthToken, clearOAuthTokens,
 } from "./mcp-oauth";
 import { savePendingIntent, takePendingIntent } from "./connect-resume";
-import { fetchWithTimeout } from "./connecting";
+import { fetchWithTimeout, withTimeout } from "./connecting";
 import { argBool, argString, parseAppCommand, sectionFrom, themeFrom, urlFrom } from "./app-tools";
 import {
   decide as decideDirect, testGeminiKey, matchToolLocally,
@@ -2924,7 +2924,7 @@ export default function App() {
       }
       const identity = await automationIdentity(secret || "github-session", Boolean(githubRef.current?.user));
       if (!enable) {
-        const res = await fetch(identity.endpoint, {
+        const res = await fetchWithTimeout(identity.endpoint, {
           method: "PUT", credentials: "same-origin",
           headers: { ...identity.headers, "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -2932,7 +2932,7 @@ export default function App() {
             timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Dhaka",
             schedules: mem.schedules, servers: [],
           }),
-        });
+        }, 20_000);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         // Account settings follow the explicit opt-out too.
         if (githubRef.current?.user) {
@@ -2957,8 +2957,12 @@ export default function App() {
           const perm = await Notification.requestPermission();
           setNotifPerm(perm);
         }
-        const reg = await navigator.serviceWorker?.ready;
-        const keyRes = await fetch("/api/push-key").then((r) => r.json()) as { configured: boolean; publicKey: string };
+        // serviceWorker.ready never resolves when registration failed
+        // or is blocked; push is optional, the executor upload is not,
+        // so the wait gets a short deadline (audit 2027-01-02).
+        const swReady = navigator.serviceWorker?.ready;
+        const reg = swReady ? await withTimeout(swReady, 3_000, "service worker") : undefined;
+        const keyRes = await fetchWithTimeout("/api/push-key", {}, 10_000).then((r) => r.json()) as { configured: boolean; publicKey: string };
         if (reg && keyRes.configured && Notification.permission === "granted") {
           const sub = await reg.pushManager.subscribe({
             userVisibleOnly: true,
@@ -2986,11 +2990,11 @@ export default function App() {
       if (opts.silent && automationPayload === lastAutomationPayloadRef.current) {
         return;
       }
-      const res = await fetch(identity.endpoint, {
+      const res = await fetchWithTimeout(identity.endpoint, {
         method: "PUT", credentials: "same-origin",
         headers: { ...identity.headers, "Content-Type": "application/json" },
         body: automationPayload,
-      });
+      }, 20_000);
       if (res.ok) lastAutomationPayloadRef.current = automationPayload;
       const data = await res.json() as { ok?: boolean; cloudSchedules?: number; error?: string };
       if (!res.ok || !data.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
@@ -3007,6 +3011,12 @@ export default function App() {
       if (!opts.silent) {
         setCloud24Msg(`Could not update always-on schedules: ${err instanceof Error ? err.message : "unknown"}`);
         playUiSound("error");
+      } else {
+        // Silent auto-upload must fail loudly to its caller: the sync
+        // queue only retries (and marks pending) when the job throws.
+        // Swallowing here marked a failed pause upload "done" while
+        // the server executor kept running it (audit 2027-01-02).
+        throw err;
       }
     }
   };
@@ -4358,7 +4368,8 @@ export default function App() {
           const next = enabled ?? !mem.settings.cloudKeyVault;
           if (next && !confirmed) return park("keep your AI key in the encrypted cloud vault for overnight actions");
           touchMemory(await saveMemorySettings({ ...mem.settings, cloudKeyVault: next }));
-          if (mem.settings.cloud24) await uploadAutomation(true, { silent: true });
+          if (mem.settings.cloud24) await uploadAutomation(true, { silent: true })
+            .catch(() => queueCloudSync(["automation"]));
           return { result: `AI key overnight ${next ? "on" : "off"}.` };
         }
         const paused = /pause/.test(setting) ? (enabled ?? true) : !(enabled ?? !mem.settings.schedulesPaused);
