@@ -63,6 +63,7 @@ import {
   refreshOAuthToken, clearOAuthTokens,
 } from "./mcp-oauth";
 import { savePendingIntent, takePendingIntent } from "./connect-resume";
+import { fetchWithTimeout } from "./connecting";
 import { argBool, argString, parseAppCommand, sectionFrom, themeFrom, urlFrom } from "./app-tools";
 import {
   decide as decideDirect, testGeminiKey, matchToolLocally,
@@ -793,6 +794,11 @@ export default function App() {
   const loadMcpKeys = () => { void fetch("/api/mcp-server?action=keys").then(r=>r.json()).then(j=>{setMcpKeys(j.keys??[]); setMcpKeysLoaded(true);}).catch(()=>{}); };
   const [chatgptPaste, setChatgptPaste] = useState("");
   const [chatgptStarted, setChatgptStarted] = useState(false);
+  // One ChatGPT action at a time, each with a hard deadline: a hung
+  // request must never leave Continue/Finish/Disconnect looking dead
+  // (functional audit 2027-01-02: start hung 20s+ with no word, and a
+  // failed disconnect still claimed "disconnected").
+  const [chatgptBusy, setChatgptBusy] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(()=>{ if(route.page==="settings"&&((route as {section?:string|null}).section==null||route.section==="mcp")) loadMcpKeys(); },[route.page,(route as {section?:string}).section]);
   useEffect(() => () => {
@@ -6795,23 +6801,38 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 </Button>
                                 <Button type="button" variant="destructive" size="M"
                                   data-chatgpt-action="disconnect"
-                                  onClick={() => void fetch("/api/chatgpt", { method: "DELETE" })
-                                    .then(() => { setChatgpt({ connected: false }); setKeyMsg("ChatGPT disconnected. Gemini is your lane again."); })}>
+                                  disabled={chatgptBusy}
+                                  onClick={() => {
+                                    if (chatgptBusy) return;
+                                    setChatgptBusy(true);
+                                    void fetchWithTimeout("/api/chatgpt", { method: "DELETE" }, 20_000)
+                                      .then((r) => {
+                                        if (!r.ok) throw new Error("disconnect failed");
+                                        setChatgpt({ connected: false });
+                                        setKeyMsg("ChatGPT disconnected. Gemini is your lane again.");
+                                      })
+                                      .catch(() => setKeyMsg("ChatGPT could not disconnect just now. It is still connected; try again in a moment."))
+                                      .finally(() => setChatgptBusy(false));
+                                  }}>
                                   Disconnect
                                 </Button>
                               </motion.div>
                             ) : (
                               <motion.div layout="position" className="settings-card-actions" style={{ marginTop: 0 }}>
                               <Button type="button" variant="secondary" size="M"
+                                disabled={chatgptBusy}
                                 onClick={() => {
-                                  void fetch("/api/chatgpt/start", { method: "POST" })
+                                  if (chatgptBusy) return;
+                                  setChatgptBusy(true);
+                                  void fetchWithTimeout("/api/chatgpt/start", { method: "POST" }, 15_000)
                                     .then((r) => r.json()).then((d) => {
                                       if (d?.authorizeUrl) {
                                         setChatgptStarted(true);
                                         window.open(d.authorizeUrl, "_blank", "noopener,noreferrer");
                                         setKeyMsg("Sign in to ChatGPT in the new tab. It will land on a 127.0.0.1 page that does not load — that is expected. Copy that full address and paste it below.");
                                       } else setKeyMsg(d?.error ? `ChatGPT sign-in could not start: ${d.error}` : "ChatGPT sign-in could not start. Nothing changed; Gemini stays your lane.");
-                                    }).catch(() => setKeyMsg("ChatGPT sign-in could not start. Nothing changed; Gemini stays your lane."));
+                                    }).catch(() => setKeyMsg("ChatGPT sign-in could not start. Nothing changed; Gemini stays your lane."))
+                                    .finally(() => setChatgptBusy(false));
                                 }}>
                                 Continue with ChatGPT
                               </Button>
@@ -6824,18 +6845,23 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     style={{ backgroundColor: "var(--shade-base-surface-2)", borderRadius: `${shadeTokens.Radius.L}px` }}
                                     onChange={(e) => setChatgptPaste(e.target.value)} />
                                   <Button type="button" variant="primary" size="M" align="start"
-                                    disabled={!chatgptPaste.trim()}
+                                    disabled={!chatgptPaste.trim() || chatgptBusy}
                                     onClick={() => {
-                                      void fetch("/api/chatgpt/complete", {
+                                      if (chatgptBusy) return;
+                                      setChatgptBusy(true);
+                                      // Server exchange + model list can take
+                                      // ~30s worst case; deadline sits above it.
+                                      void fetchWithTimeout("/api/chatgpt/complete", {
                                         method: "POST", headers: { "Content-Type": "application/json" },
                                         body: JSON.stringify({ callbackUrl: chatgptPaste.trim() }),
-                                      }).then((r) => r.json()).then((d) => {
+                                      }, 45_000).then((r) => r.json()).then((d) => {
                                         setKeyMsg(d?.message ?? "ChatGPT was not connected. Nothing changed; Gemini stays your lane.");
                                         if (d?.ok) {
                                           setChatgptPaste(""); setChatgptStarted(false);
                                           void fetch("/api/chatgpt").then((r) => r.ok ? r.json() : null).then(setChatgpt).catch(() => undefined);
                                         }
-                                      }).catch(() => setKeyMsg("ChatGPT was not connected. Nothing changed; Gemini stays your lane."));
+                                      }).catch(() => setKeyMsg("ChatGPT was not connected. Nothing changed; Gemini stays your lane."))
+                                        .finally(() => setChatgptBusy(false));
                                     }}>
                                     Finish connecting
                                   </Button>

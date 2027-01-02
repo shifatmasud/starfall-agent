@@ -74,4 +74,18 @@ const chatgptApi = readFileSync(new URL("../api/chatgpt.ts", import.meta.url), "
 assert.doesNotMatch(chatgptApi, /hosted-cap|HOSTED_CAP/, "ChatGPT own-plan lane must not be hosted-capped");
 const appSrc = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
 assert.match(appSrc, /d\?\.error/, "start failure must surface the server reason, not only a generic toast");
+// Functional audit 2027-01-02 (headless seeded mock): start hung 20s+
+// with no word and a 503 disconnect still claimed "disconnected".
+// Every ChatGPT action needs a hard deadline, single-flight busy, and
+// disconnect must check the response before claiming success.
+for (const route of ["/api/chatgpt/start", "/api/chatgpt/complete"]) {
+  assert.match(appSrc, new RegExp(`fetchWithTimeout\\("${route.replaceAll("/", "\\/")}"`),
+    `${route} must go through fetchWithTimeout (no hang without deadline)`);
+}
+assert.match(appSrc, /fetchWithTimeout\("\/api\/chatgpt", \{ method: "DELETE" \}/,
+  "disconnect must go through fetchWithTimeout");
+assert.match(appSrc, /if \(!r\.ok\) throw new Error\("disconnect failed"\)/,
+  "disconnect must not claim success on a failed response");
+assert.match(appSrc, /still connected; try again/,
+  "failed disconnect must say it is still connected");
 console.log("test-chatgpt: ok");
