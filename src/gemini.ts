@@ -37,21 +37,24 @@ export async function decide(
 /** Is a Gemini key saved on the server for this Cloudflare account? */
 export async function serverKeyStatus(): Promise<{ saved: boolean; signedIn: boolean }> {
   try {
-    const res = await fetch("/api/gemini", { credentials: "same-origin" });
+    const res = await fetchWithTimeout("/api/gemini", { credentials: "same-origin" }, 10_000);
     if (!res.ok) return { saved: false, signedIn: false };
     const data = await res.json() as { saved?: boolean; signedIn?: boolean };
     return { saved: Boolean(data.saved), signedIn: Boolean(data.signedIn) };
   } catch { return { saved: false, signedIn: false }; }
 }
 
-/** Save the key on the server (tested there, encrypted, never returned). */
+/** Save the key on the server (tested there, encrypted, never returned).
+ *  Bounded (audit 2027-01-02): a hung POST left Save on "Checking…"
+ *  disabled forever with no word why. The server's own Google key test
+ *  can take 15s, so the client deadline sits above it. */
 export async function saveServerKey(key: string): Promise<{ ok: boolean; message: string }> {
   try {
-    const res = await fetch("/api/gemini", {
+    const res = await fetchWithTimeout("/api/gemini", {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ key }),
-    });
+    }, 25_000);
     const data = await res.json().catch(() => null) as
       { ok?: boolean; message?: string; error?: string } | null;
     return res.ok && data?.ok
@@ -60,9 +63,16 @@ export async function saveServerKey(key: string): Promise<{ ok: boolean; message
   } catch { return { ok: false, message: "Could not reach Starfall server. Try again." }; }
 }
 
-export async function removeServerKey(): Promise<void> {
-  await fetch("/api/gemini", { method: "DELETE", credentials: "same-origin" })
-    .catch(() => undefined);
+/** Remove the server key. Reports whether the server confirmed it —
+ *  callers must not claim "removed" on a failed or hung DELETE, or the
+ *  key stays live on the server while the UI says it is gone. */
+export async function removeServerKey(): Promise<boolean> {
+  try {
+    const res = await fetchWithTimeout("/api/gemini", {
+      method: "DELETE", credentials: "same-origin",
+    }, 15_000);
+    return res.ok;
+  } catch { return false; }
 }
 
 /** Single-use Live voice token minted on the server from the stored key.

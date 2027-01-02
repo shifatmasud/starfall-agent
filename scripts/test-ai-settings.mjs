@@ -16,4 +16,12 @@ const prefs = sanitizeCloudPrefs({ ai:s, updatedAt:5 });
 assert.deepEqual(prefs.ai, s);
 const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
 for (const label of ["Gemini model","Voice","Thinking","Creativity","Gemini reply length","ChatGPT model","Reasoning","ChatGPT reply length"]) assert.ok(app.includes(label), label);
+// AI key save/remove honesty (audit 2027-01-02): every /api/gemini call
+// carries a deadline, save/remove are single-flight, and a failed
+// server remove is never reported as removed.
+const gemini = readFileSync(new URL("../src/gemini.ts", import.meta.url), "utf8");
+assert.ok(!/await fetch\("\/api\/gemini"/.test(gemini), "no unbounded /api/gemini fetch");
+assert.ok(gemini.includes("Promise<boolean>"), "removeServerKey reports confirmation");
+assert.ok(app.includes("if (keyBusyRef.current) return false;"), "save single-flight");
+assert.ok(app.includes("It is still saved; try again in a moment."), "honest remove failure");
 console.log("ai settings ok");

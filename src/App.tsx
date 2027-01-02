@@ -406,7 +406,12 @@ export default function App() {
   const [keyReady, setKeyReady] = useState(false);
   const [keyMask, setKeyMask] = useState("");
   const [keyInput, setKeyInput] = useState("");
-  const [keyBusy, setKeyBusy] = useState(false);
+  const [keyBusy, setKeyBusyState] = useState(false);
+  // Single-flight guard for key save/remove: state alone let Enter in
+  // the paste field re-post while a save was already checking
+  // (audit 2027-01-02, two POSTs from one save).
+  const keyBusyRef = useRef(false);
+  const setKeyBusy = (v: boolean) => { keyBusyRef.current = v; setKeyBusyState(v); };
   const [chatgpt, setChatgpt] = useState<{ connected: boolean; email?: string | null; modelName?: string | null; models?: { slug: string; name: string }[] } | null>(null);
   const [ai, setAi] = useState<AiSettings>(() => readLocalPrefs().ai);
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
@@ -3050,6 +3055,7 @@ export default function App() {
   };
 
   const saveKey = async (): Promise<boolean> => {
+    if (keyBusyRef.current) return false;
     const key = keyInput.trim();
     if (!key) {
       setKeyMsg("Paste your free key first.");
@@ -3115,12 +3121,24 @@ export default function App() {
   }, [github?.user]);
 
   const removeKey = async () => {
+    if (keyBusyRef.current) return;
+    setKeyBusy(true);
     stopTalking();
-    await removeServerKey();
+    const serverRemoved = await removeServerKey();
+    // Signed in, the key lives on the server: a failed or hung DELETE
+    // means it is still saved there, so say that and keep the saved
+    // state instead of claiming "removed" (audit 2027-01-02).
+    if (githubRef.current?.user && !serverRemoved) {
+      setKeyBusy(false);
+      setKeyMsg("Your AI key could not be removed just now. It is still saved; try again in a moment.");
+      playUiSound("error");
+      return;
+    }
     await removeGeminiKey().catch(() => undefined);
     keyRef.current = null;
     setKeyReady(false);
     setKeyMask("");
+    setKeyBusy(false);
     setKeyMsg("Key removed. You can still try Starfall with typed or basic voice chat.");
   };
 
@@ -6685,10 +6703,11 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 type="button"
                                 variant="destructive"
                                 size="M"
+                                disabled={keyBusy}
                                 onClick={() => void removeKey()}
                               >
                                 <Trash size={16} weight="regular" aria-hidden="true" />
-                                <span>Remove</span>
+                                <LabelSlot active={keyBusy ? "Removing…" : "Remove"} candidates={["Remove", "Removing…"]} />
                               </Button>
                             </motion.div>
 
