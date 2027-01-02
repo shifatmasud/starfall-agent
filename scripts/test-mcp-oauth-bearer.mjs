@@ -291,8 +291,8 @@ assert.doesNotMatch(await r.text(),/\{"error"/,"no raw JSON for browser form");
     "no MCP key fetch may bypass the deadline helper");
   // A failed first list load must not read as "no keys": honest error
   // words, keys-still-active truth, and a working retry (2027-01-02).
-  assert.match(appSrc, /catch\(\(\)=>\{ setMcpKeysError\(true\); \}\)/,
-    "failed key list load must set the error state, never stay silent");
+  assert.match(appSrc, /catch\(\(\)=>\{ if \(seq === mcpKeysLoadSeqRef\.current\) setMcpKeysError\(true\); \}\)/,
+    "failed key list load must set the error state, never stay silent (latest load only: a stale failure must not banner over a fresh list)");
   assert.match(appSrc, /Your API keys could not be loaded just now\. Any keys you already made are still active/,
     "failed key list load must say keys are still active");
   assert.match(appSrc, /data-mcp-keys-retry="true"/,

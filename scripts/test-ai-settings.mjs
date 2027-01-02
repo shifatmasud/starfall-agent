@@ -24,4 +24,9 @@ assert.ok(!/await fetch\("\/api\/gemini"/.test(gemini), "no unbounded /api/gemin
 assert.ok(gemini.includes("Promise<boolean>"), "removeServerKey reports confirmation");
 assert.ok(app.includes("if (keyBusyRef.current) return false;"), "save single-flight");
 assert.ok(app.includes("It is still saved; try again in a moment."), "honest remove failure");
+// MCP key list loads are latest-wins (audit 2027-01-02): a stale
+// reload landing after a revoke resurrected the revoked key row.
+assert.ok(app.includes("const seq = ++mcpKeysLoadSeqRef.current;"), "mcp keys load sequence");
+assert.ok(app.includes("if (seq !== mcpKeysLoadSeqRef.current) return;"), "stale mcp keys load dropped");
+assert.ok(app.includes("if (seq === mcpKeysLoadSeqRef.current) setMcpKeysError(true);"), "stale load failure silent");
 console.log("ai settings ok");

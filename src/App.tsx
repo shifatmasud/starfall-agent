@@ -825,7 +825,14 @@ export default function App() {
   // empty catch left a silent empty list that reads as "no keys", so
   // active keys were invisible and unrevocable with no way back.
   const [mcpKeysError, setMcpKeysError] = useState(false);
-  const loadMcpKeys = () => { void fetchWithTimeout("/api/mcp-server?action=keys", {}, 15_000).then(r=>{ if (!r.ok) throw new Error("keys load failed"); return r.json(); }).then(j=>{setMcpKeys(j.keys??[]); setMcpKeysLoaded(true); setMcpKeysError(false);}).catch(()=>{ setMcpKeysError(true); }); };
+  // Only the latest list load may land (functional audit 2027-01-02):
+  // create's reload can still be in flight when a revoke finishes and
+  // its own reload lands first — the stale snapshot then resurrected
+  // the revoked key in the list, reading as "revoke did not work"
+  // while the key was already dead. A stale failure must not raise
+  // the load-error banner over a fresh list either.
+  const mcpKeysLoadSeqRef = useRef(0);
+  const loadMcpKeys = () => { const seq = ++mcpKeysLoadSeqRef.current; void fetchWithTimeout("/api/mcp-server?action=keys", {}, 15_000).then(r=>{ if (!r.ok) throw new Error("keys load failed"); return r.json(); }).then(j=>{ if (seq !== mcpKeysLoadSeqRef.current) return; setMcpKeys(j.keys??[]); setMcpKeysLoaded(true); setMcpKeysError(false);}).catch(()=>{ if (seq === mcpKeysLoadSeqRef.current) setMcpKeysError(true); }); };
   const [chatgptPaste, setChatgptPaste] = useState("");
   const [chatgptStarted, setChatgptStarted] = useState(false);
   // Sign-in address kept only when the browser blocked the new tab:
