@@ -168,6 +168,7 @@ import { API_CATALOG, apiCallGate, apiCallUrl } from "./api-catalog";
 import {
   activeChatStorageKey, chatSessions, deleteChatMessages,
   mergeThreadMessages, newChatId, newThreadMessageId, parseThreadState,
+  restoreDeletedChat,
   sanitizeThread, searchChatSessions, serializeThread, threadSignature,
   threadStorageKey, visibleThreadMessages, type ThreadMessage,
 } from "./thread";
@@ -3951,11 +3952,17 @@ export default function App() {
       }
     }
     const before = currentThreadAll();
+    const account = threadAccountRef.current;
+    const wasActive = chatId === activeChatRef.current;
     const title = chatSessions(before).find((c) => c.id === chatId)?.title;
     const next = deleteChatMessages(before, chatId, Date.now(), deviceId());
-    if (chatId === activeChatRef.current) {
+    // Where the delete itself lands the user; Undo returns to the
+    // restored chat only from here, never steals a chat opened since.
+    let fallbackId = "";
+    if (wasActive) {
       const remaining = chatSessions(next);
-      applyThread(next, threadAccountRef.current, remaining[0]?.id ?? newChatId());
+      fallbackId = remaining[0]?.id ?? newChatId();
+      applyThread(next, account, fallbackId);
     } else {
       threadAllRef.current = next;
       saveThreadLocal(threadAccountRef.current, next);
@@ -3970,13 +3977,38 @@ export default function App() {
       tone: "neutral",
       actionLabel: "Undo",
       onAction: () => {
-        /* Bump restored timestamps so the undo wins the sync merge
-           against the delete tombstones already queued. */
+        /* Merge the deleted chat back into the thread as it is NOW
+           (visual+functional audit 2027-01-02): restoring the
+           pre-delete snapshot yanked the user out of the chat they
+           were reading into the restored one, and would lose any
+           newer work / resurrect a second delete done since.
+           Undo returns to the restored chat only when the delete
+           itself moved the user to the fallback and they stayed
+           there; otherwise the open chat (incl. a fresh empty one)
+           stays open and the restored row simply reappears. */
         const nowMs = Date.now();
-        const restored = before.map((m) => (m.chatId === chatId && !m.deleted
-          ? { ...m, updatedAt: nowMs }
-          : m));
-        applyThread(restored, threadAccountRef.current, chatId);
+        if (threadAccountRef.current !== account) {
+          // Account switched inside the toast dwell: restore into
+          // that account's own slot, never the open account's UI.
+          saveThreadLocal(account,
+            restoreDeletedChat(loadThreadLocal(account), before, chatId, nowMs));
+          log("Chat restored.", "chat");
+          return;
+        }
+        const restored = restoreDeletedChat(
+          currentThreadAll(), before, chatId, nowMs);
+        const stayId = activeChatRef.current;
+        if (wasActive && stayId === fallbackId) {
+          applyThread(restored, account, chatId);
+        } else if (chatSessions(restored).some((c) => c.id === stayId)) {
+          applyThread(restored, account, stayId);
+        } else {
+          // Fresh empty chat open: applyThread would pick the newest
+          // session and steal it, so store only, keep the greeting.
+          threadAllRef.current = restored;
+          saveThreadLocal(account, restored);
+          setThreadVersion((v) => v + 1);
+        }
         activeChatStampRef.current = nowMs;
         threadDirtyRef.current = true;
         queueCloudSync(["memory"]);

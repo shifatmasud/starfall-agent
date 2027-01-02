@@ -893,6 +893,20 @@ check("chat list hover = shared pill glide, one free layer, no retrigger", () =>
     "pill must glide via transform x/y");
 });
 
+// --- Chat delete Undo must not steal the open chat (2027-01-02) ---
+// Deleting a background chat then Undo yanked the user into the
+// restored chat (snapshot restore + unconditional preferredActive).
+// Undo merges into the current thread and returns to the restored
+// chat only from the fallback the delete itself chose.
+check("chat delete Undo merges current thread, never steals open chat", () => {
+  assert.match(app, /restoreDeletedChat\(\s*currentThreadAll\(\), before, chatId, nowMs\)/,
+    "undo must merge into the current thread, not restore the snapshot");
+  assert.match(app, /wasActive && stayId === fallbackId/,
+    "undo may return to the restored chat only from the delete fallback");
+  assert.ok(!/applyThread\(restored, threadAccountRef\.current, chatId\)/.test(app),
+    "unconditional undo-into-restored-chat returned");
+});
+
 check("no hover StateLayer on toggles or tabs (Shifat 2026-12-30)", () => {
   assert.ok(!/data-hover-row[^>]*className="switch-row"|className="switch-row"[^>]*data-hover-row/.test(primitives),
     "SwitchRow hover returned");

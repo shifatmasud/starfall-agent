@@ -259,6 +259,26 @@ export function deleteChatMessages(
   ]);
 }
 
+/** Undo one chat delete: merge the chat's pre-delete messages back
+ *  into the CURRENT thread, never restore the pre-delete snapshot.
+ *  A snapshot restore loses everything done after the delete (a newer
+ *  message, a second chat delete) and resurrects that second delete.
+ *  Restored stamps beat the delete tombstones/marker so the undo
+ *  also wins the sync merge. */
+export function restoreDeletedChat(
+  current: ThreadMessage[], before: ThreadMessage[], chatId: string,
+  now = Date.now(),
+): ThreadMessage[] {
+  const deleteStamp = current
+    .filter((m) => m.chatId === chatId)
+    .reduce((max, m) => Math.max(max, m.updatedAt), 0);
+  const stamp = Math.max(now, deleteStamp + 1);
+  const restored = before
+    .filter((m) => m.chatId === chatId && !m.deleted)
+    .map((m) => ({ ...m, updatedAt: stamp }));
+  return mergeThreadMessages(current, restored);
+}
+
 /**
  * Relevant past-chat snippets for memory-first context: memories are
  * read first by the caller; this adds only past-chat lines matching

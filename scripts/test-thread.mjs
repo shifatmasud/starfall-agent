@@ -8,6 +8,7 @@ import {
   mergeThreadMessages,
   parseThreadState,
   relevantPastChatContext,
+  restoreDeletedChat,
   sanitizeThread,
   searchChatSessions,
   serializeThread,
@@ -97,6 +98,23 @@ const afterDelete = deleteChatMessages(chats, "chat_a", 5000, "dev_a");
 assert.deepEqual(chatSessions(afterDelete).map((x) => x.id), ["chat_b"]);
 const resurrect = mergeThreadMessages(afterDelete, chats);
 assert.deepEqual(chatSessions(resurrect).map((x) => x.id), ["chat_b"]);
+// Undo a chat delete merges into the CURRENT thread: work done after
+// the delete (a newer message, a second chat delete) must survive,
+// and the restored chat must beat its own delete marker/tombstones.
+const afterSecondDelete = deleteChatMessages(
+  [...afterDelete, msg("b3", "Newer work after delete", 6000, { chatId: "chat_b" })],
+  "chat_b", 7000, "dev_a");
+const undone = restoreDeletedChat(afterSecondDelete, chats, "chat_a", 8000);
+assert.deepEqual(chatSessions(undone).map((x) => x.id), ["chat_a"],
+  "undo restores chat_a only; the second delete (chat_b) stays deleted");
+assert.deepEqual(visibleThreadMessages(undone, "chat_a").map((m) => m.id), ["a1", "a2"]);
+const undoneKeepingWork = restoreDeletedChat(
+  [...afterDelete, msg("b3", "Newer work after delete", 6000, { chatId: "chat_b" })],
+  chats, "chat_a", 8000);
+assert.ok(visibleThreadMessages(undoneKeepingWork).some((m) => m.id === "b3"),
+  "undo must not lose a message written after the delete");
+assert.deepEqual(chatSessions(undoneKeepingWork).map((x) => x.id).sort(),
+  ["chat_a", "chat_b"]);
 // Legacy cleared thread stays hidden; post-clear legacy is one chat.
 const legacy = sanitizeThread([
   clearThreadMarker("shifatmasud", 500, "dev_a"),
