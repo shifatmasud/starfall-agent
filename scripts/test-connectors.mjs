@@ -210,6 +210,26 @@ for (const file of ["../src/App.tsx", "../src/components/SettingsView.tsx", "../
     "failed OAuth start marks its note as the error");
   assert.match(app, /oauthFailedNote\?\.id === server\.id && oauthFailedNote\.note === server\.note/,
     "failed OAuth note reads error only while it is on screen");
+  // MCP key create/revoke (2027-01-02): busy was state-only, so a
+  // same-tick double tap could create two keys and the shown-once
+  // secret of the first was overwritten — an orphan live credential.
+  // Ref-guarded like ChatGPT, busy word names the running action,
+  // and a 200 {ok:false} revoke (key already gone server-side) must
+  // not read as a fresh success without checking the body.
+  assert.match(app, /mcpKeyBusyRef/,
+    "MCP key actions are ref-guarded against double dispatch");
+  assert.equal((app.match(/if \(mcpKeyBusyRef\.current\) return;/g) ?? []).length, 2,
+    "both create and revoke refuse a second same-tick tap");
+  assert.match(app, /mcpKeyBusy === "create" \? "Creating…" : "Create API key"/,
+    "Create shows its busy word while creating");
+  assert.match(app, /mcpKeyBusy === k\.id \? "Revoking…" : "Revoke"/,
+    "only the revoking key's button shows its busy word");
+  assert.match(app, /if \(!r\.ok \|\| j\?\.ok === false\) throw new Error\("revoke failed"\)/,
+    "revoke checks the body, not only HTTP status");
+  const mcpAuth = readFileSync(new URL("../api/_mcp-auth.ts", import.meta.url), "utf8");
+  const revokeFn = mcpAuth.slice(mcpAuth.indexOf("export async function revokeApiKey"));
+  assert.ok(revokeFn.indexOf("mcp-auth/revoked/") < revokeFn.indexOf("listApiKeys"),
+    "server saves the deny record even when the key is missing from the index");
 }
 
 console.log("test-connectors: ok");

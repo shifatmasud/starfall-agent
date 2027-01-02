@@ -148,13 +148,14 @@ export async function createApiKey(user: SessionUser, name: string): Promise<{ m
   return { meta, key };
 }
 export async function revokeApiKey(sub: string, id: string): Promise<boolean> {
-  const keys = await listApiKeys(sub);
-  const meta = keys.find((k) => k.id === id);
-  if (!meta) return false;
   // Key records are addressed by key hash; scan is impossible by design,
   // so revocation marks the id in a deny record checked on every call.
+  // Deny first, always: a key missing from the index (lost index write)
+  // could otherwise still authenticate, and revoke must be idempotent.
   await save(`mcp-auth/revoked/${id}.json`, { at: Date.now() });
-  await save(await indexPath(sub), keys.filter((k) => k.id !== id));
+  const keys = await listApiKeys(sub);
+  const meta = keys.find((k) => k.id === id);
+  if (meta) await save(await indexPath(sub), keys.filter((k) => k.id !== id));
   return true;
 }
 

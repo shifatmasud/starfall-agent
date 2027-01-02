@@ -847,7 +847,14 @@ export default function App() {
   // no word, and a failed create/revoke said nothing at all). A failed
   // list reload must never clear the rows either — an empty list after
   // a failed revoke would read as "revoked" while the key stays live.
-  const [mcpKeyBusy, setMcpKeyBusy] = useState(false);
+  // Busy names the running action ("create" or the key id being
+  // revoked) so only its button shows the busy word, and a ref guard
+  // mirrors chatgptBusyRef: state alone let a same-tick double tap
+  // create two keys, the second shown-once secret overwriting the
+  // first — an orphan live credential (audit 2027-01-02 20:53).
+  const [mcpKeyBusy, setMcpKeyBusyState] = useState("");
+  const mcpKeyBusyRef = useRef("");
+  const setMcpKeyBusy = (v: string) => { mcpKeyBusyRef.current = v; setMcpKeyBusyState(v); };
   // A failed first load must say so (functional audit 2027-01-02): the
   // empty catch left a silent empty list that reads as "no keys", so
   // active keys were invisible and unrevocable with no way back.
@@ -6260,10 +6267,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                           </MorphPresence>
                           <motion.div layout="position" className="settings-card-actions">
                             <Button type="button" variant="secondary" size="M" data-mcp-key-create="true"
-                              disabled={mcpKeyBusy}
+                              disabled={Boolean(mcpKeyBusy)}
                               onClick={() => {
-                                if (mcpKeyBusy) return;
-                                setMcpKeyBusy(true);
+                                if (mcpKeyBusyRef.current) return;
+                                setMcpKeyBusy("create");
                                 void fetchWithTimeout("/api/mcp-server?action=keys",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"API key"})},15_000)
                                   .then(r=>r.json().catch(()=>null).then(j=>({r,j})))
                                   .then(({r,j})=>{
@@ -6271,9 +6278,9 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     setMcpKeyOnce(j.key); setCopiedMcpKey(false); loadMcpKeys();
                                   })
                                   .catch(()=>{ setKeyMsg("API key could not be created just now. Check the list below, then try again in a moment."); loadMcpKeys(); })
-                                  .finally(()=>setMcpKeyBusy(false));
+                                  .finally(()=>setMcpKeyBusy(""));
                               }}>
-                              <span>Create API key</span>
+                              <LabelSlot active={mcpKeyBusy === "create" ? "Creating…" : "Create API key"} candidates={["Create API key", "Creating…"]} />
                             </Button>
                           </motion.div>
                           {mcpKeysError && (
@@ -6304,10 +6311,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               </motion.span>
                               <Button type="button" variant="destructive" size="M"
                                 data-mcp-key-action="revoke"
-                                disabled={mcpKeyBusy}
+                                disabled={Boolean(mcpKeyBusy)}
                                 aria-label={`Revoke API key: ${k.name} ${k.prefix}…`}
                                 onClick={() => {
-                                  if (mcpKeyBusy) return;
+                                  if (mcpKeyBusyRef.current) return;
                                   const ae = document.activeElement;
                                   if (ae instanceof HTMLElement) {
                                     const rows = [...document.querySelectorAll<HTMLElement>("[data-mcp-key-row]")]
@@ -6317,17 +6324,18 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                       mcpKeyFocusReturnRef.current = { index: rows.indexOf(row) };
                                     }
                                   }
-                                  setMcpKeyBusy(true);
+                                  setMcpKeyBusy(k.id);
                                   void fetchWithTimeout("/api/mcp-server?action=keys/revoke",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:k.id})},15_000)
-                                    .then(r=>{ if (!r.ok) throw new Error("revoke failed"); loadMcpKeys(); })
+                                    .then(r=>r.json().catch(()=>null).then(j=>({r,j})))
+                                    .then(({r,j})=>{ if (!r.ok || j?.ok === false) throw new Error("revoke failed"); loadMcpKeys(); })
                                     .catch(()=>{
                                       mcpKeyFocusReturnRef.current = null;
                                       setKeyMsg("That API key could not be revoked just now. It is still active; try again in a moment.");
                                       loadMcpKeys();
                                     })
-                                    .finally(()=>setMcpKeyBusy(false));
+                                    .finally(()=>setMcpKeyBusy(""));
                                 }}>
-                                <span>Revoke</span>
+                                <LabelSlot active={mcpKeyBusy === k.id ? "Revoking…" : "Revoke"} candidates={["Revoke", "Revoking…"]} />
                               </Button>
                             </motion.div>
                           ))}
