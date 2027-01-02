@@ -63,4 +63,15 @@ assert.ok(app.includes("could not dismiss that just now"), "dismiss failure hone
 assert.ok(!app.includes('void fetch("/api/computer", { credentials: "same-origin" })'), "computer status unbounded");
 assert.ok(!app.includes('fetch("/api/chatgpt")'), "chatgpt status unbounded");
 
+// Sync bookkeeping writes (audit 2027-01-02): the pendingSync flag
+// saves inside/after the sync catch must not throw out as an
+// unhandled rejection on a full/busy device — queue + retry timer
+// are the real retry path.
+assert.ok(!/applyMemory\(await saveMemorySettings\(\{ \.\.\.cur\.settings, pendingSync/.test(app),
+  "pendingSync bookkeeping save cannot escape unhandled");
+assert.match(app, /pendingSync: true \}\)\s*\n\s*\.then\(applyMemory\)\.catch/,
+  "pendingSync set is caught");
+assert.match(app, /pendingSync: false \}\)\s*\n\s*\.then\(applyMemory\)\.catch/,
+  "pendingSync clear is caught");
+
 console.log("cloud-offline: all passed");

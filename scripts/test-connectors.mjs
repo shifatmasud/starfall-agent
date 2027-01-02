@@ -184,6 +184,16 @@ for (const file of ["../src/App.tsx", "../src/components/SettingsView.tsx", "../
     "row is removed only after the server confirms");
   assert.match(app, /onClick=\{\(\) => \{ void disconnectConnector\(server\)/,
     "settings Disconnect uses the honest path");
+  // Connector-list on-device save (2027-01-02): the debounced
+  // saveSecret was fire-and-forget — a full/busy device threw an
+  // unhandled QuotaExceededError and connector changes silently
+  // reverted on reopen. Failure must be caught and said once.
+  assert.ok(!/void saveSecret\("mcp-servers"[^)]*\);\s*\n/.test(app),
+    "connector save is never fire-and-forget");
+  assert.match(app, /could not save your connectors on this device just now/,
+    "failed connector save says so plainly");
+  assert.match(app, /serversSaveFailedRef/,
+    "connector save failure is said once until a save lands");
 }
 
 console.log("test-connectors: ok");

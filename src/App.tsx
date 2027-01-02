@@ -893,6 +893,7 @@ export default function App() {
   const queueCloudSyncRef = useRef<(kinds?: SyncJobKind[]) => void>(() => {});
   const liveDeclarationSignatureRef = useRef("");
   const serversHydratedRef = useRef(false);
+  const serversSaveFailedRef = useRef(false);
   const connectionAttemptsRef = useRef(new Map<string, number>());
   const testInFlightRef = useRef(new Set<string>());
   const disconnectingRef = useRef(new Set<string>());
@@ -3359,10 +3360,22 @@ export default function App() {
     // Never persist the blank presets over saved connectors before hydration.
     if (!serversHydratedRef.current) return;
     const t = setTimeout(() => {
-      void saveSecret("mcp-servers", JSON.stringify(servers.map(({ status: _status, ...rest }) => rest)));
+      // A failed on-device write (storage full/busy on a weak phone)
+      // must say so once, not vanish as an unhandled rejection while
+      // connector changes silently revert on reopen (audit 2027-01-02).
+      void saveSecret("mcp-servers", JSON.stringify(servers.map(({ status: _status, ...rest }) => rest)))
+        .then(() => { serversSaveFailedRef.current = false; })
+        .catch(() => {
+          if (serversSaveFailedRef.current) return;
+          serversSaveFailedRef.current = true;
+          announceSettings(
+            "Starfall could not save your connectors on this device just now. They still work now, but changes may not stay after reopening; free some space, then change a connector to save again.",
+            "connectors");
+          playUiSound("error");
+        });
     }, 600);
     return () => clearTimeout(t);
-  }, [servers]);
+  }, [servers, announceSettings]);
 
 
   /* Local timer execution + event polling while PWA is open/installed. */
@@ -3685,7 +3698,11 @@ export default function App() {
           const cur = memoryRef.current;
           if (cur && !cur.settings.pendingSync
             && !shouldDeferSyncForRealtime(liveStateRef.current)) {
-            applyMemory(await saveMemorySettings({ ...cur.settings, pendingSync: true }));
+            // Bookkeeping only (the queue + retry timer below are the
+            // real retry): a full/busy device must not throw out of
+            // the catch as an unhandled rejection (audit 2027-01-02).
+            await saveMemorySettings({ ...cur.settings, pendingSync: true })
+              .then(applyMemory).catch(() => undefined);
           }
           log("Auto sync will retry by itself. Everything on this device is safe.", "memory");
           window.setTimeout(() => void runAutoSyncRef.current("retry"),
@@ -3695,7 +3712,8 @@ export default function App() {
       const cur = memoryRef.current;
       if (cur?.settings.pendingSync && !loadSyncQueue().length
         && !shouldDeferSyncForRealtime(liveStateRef.current)) {
-        applyMemory(await saveMemorySettings({ ...cur.settings, pendingSync: false }));
+        await saveMemorySettings({ ...cur.settings, pendingSync: false })
+          .then(applyMemory).catch(() => undefined);
       }
     } finally {
       syncRunningRef.current = false;
