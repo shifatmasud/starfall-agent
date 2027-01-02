@@ -4080,6 +4080,18 @@ export default function App() {
       railRevealRef.current = { key: "", list: null }; return;
     }
     const key = `${panelOpen ? "open" : "desk"}:${activeChatId}`;
+    // Search filtering the open chat out clamps the list scroll to
+    // the top; the spent key then blocked the reveal on clear, so
+    // the selected row stayed lost below the fold (measured
+    // 2027-01-02: clear after 1 result, scrollTop 0, active row 18
+    // invisible; the no-results path remounted and revealed fine).
+    // While the filter hides the open chat, un-spend the reveal so
+    // clearing (or closing search) centres it again. Browsing is
+    // untouched: unfiltered, the row is always in the list.
+    if (chatSearch &&
+      !visibleChatSessions.some((chat) => chat.id === activeChatId)) {
+      railRevealRef.current = { key: "", list: null };
+    }
     // Wait out the enter morph (Subtle-2): read mid-enter, the list
     // height and row offsets are still settling and a deep row can
     // measure inside the fold, spending the reveal (measured on
@@ -4107,7 +4119,7 @@ export default function App() {
         rowTop - (list.clientHeight - row.offsetHeight) / 2));
     }, shadeTokens.Time.Subtle[2]);
     return () => window.clearTimeout(timer);
-  }, [panelOpen, activeChatId, visibleChatSessions]);
+  }, [panelOpen, activeChatId, visibleChatSessions, chatSearch]);
   useEffect(() => {
     const intent = scheduleFocusReturnRef.current;
     if (!intent || !memory) return;

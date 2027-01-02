@@ -1882,4 +1882,16 @@ check("long one-word row label wraps inside its card", () => {
     "row label must wrap a long one-word title, never run off the card");
 });
 
+// Clearing chat search must reveal the open chat again (visual audit
+// 2027-01-02): filtering the active row out clamped list scroll to 0
+// and the spent reveal key blocked re-centring on clear, so the
+// selected row stayed lost below the fold. While the filter hides
+// the open chat the reveal key is un-spent.
+check("clearing chat search re-reveals the open chat", () => {
+  assert.match(app, /if \(chatSearch &&\s*!visibleChatSessions\.some\(\(chat\) => chat\.id === activeChatId\)\) \{\s*railRevealRef\.current = \{ key: "", list: null \};/,
+    "filter hiding the open chat must un-spend the reveal key");
+  assert.match(app, /\[panelOpen, activeChatId, visibleChatSessions, chatSearch\]/,
+    "reveal effect must rerun when the search query changes");
+});
+
 console.log(`visual-behavior: ${n} checks passed`);
