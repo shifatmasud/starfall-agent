@@ -65,4 +65,13 @@ assert.equal(parseChatgptCallback("https://starfall.example/api/chatgpt/callback
 assert.equal(parseChatgptCallback("not a url"), null);
 assert.match(chatgptNoteMessage("paste"), /127\.0\.0\.1/);
 assert.match(chatgptNoteMessage("expired"), /expired/);
+// Own plan = own credit, like BYOK Gemini key: hosted (Google
+// sign-in) users must reach start/complete/status. The hosted-cap
+// block made Continue fail with a generic toast for every Google
+// user, owner included (real Galaxy, 2027-01-02).
+import { readFileSync } from "node:fs";
+const chatgptApi = readFileSync(new URL("../api/chatgpt.ts", import.meta.url), "utf8");
+assert.doesNotMatch(chatgptApi, /hosted-cap|HOSTED_CAP/, "ChatGPT own-plan lane must not be hosted-capped");
+const appSrc = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+assert.match(appSrc, /d\?\.error/, "start failure must surface the server reason, not only a generic toast");
 console.log("test-chatgpt: ok");

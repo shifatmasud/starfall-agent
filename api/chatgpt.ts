@@ -11,7 +11,6 @@ import {
 } from "./_cloud.js";
 import { profileFor } from "./_profile.js";
 import { ownerOnlyResponse } from "./_owner.js";
-import { HOSTED_CAP_MESSAGE } from "./_hosted.js";
 import { storeConfigured } from "./_store.js";
 import { sha256Hex } from "./_auth.js";
 import {
@@ -39,7 +38,10 @@ async function handler(req: Request): Promise<Response> {
   if (rateLimited(`chatgpt:${clientIp(req)}`, 60)) return json({ error: "slow down" }, 429);
   const ctx = await profileFor(req);
   if (!ctx) return ownerOnlyResponse();
-  if (ctx.hosted) return json({ error: HOSTED_CAP_MESSAGE, code: "hosted-cap" }, 403);
+  // No hosted cap here: a ChatGPT plan is the user's own credit,
+  // exactly like their own Gemini key (api/gemini.ts BYOK). Hosted
+  // (Google sign-in) users — owner included — must reach start;
+  // capping it made Continue fail for every Google user.
   const grant: ChatgptGrant = ctx.profile.chatgpt ?? { hostId: `urn:uuid:${crypto.randomUUID()}` };
 
   const finish = async (params: {

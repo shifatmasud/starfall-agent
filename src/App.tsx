@@ -6810,7 +6810,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                         setChatgptStarted(true);
                                         window.open(d.authorizeUrl, "_blank", "noopener,noreferrer");
                                         setKeyMsg("Sign in to ChatGPT in the new tab. It will land on a 127.0.0.1 page that does not load — that is expected. Copy that full address and paste it below.");
-                                      } else setKeyMsg("ChatGPT sign-in could not start. Nothing changed; Gemini stays your lane.");
+                                      } else setKeyMsg(d?.error ? `ChatGPT sign-in could not start: ${d.error}` : "ChatGPT sign-in could not start. Nothing changed; Gemini stays your lane.");
                                     }).catch(() => setKeyMsg("ChatGPT sign-in could not start. Nothing changed; Gemini stays your lane."));
                                 }}>
                                 Continue with ChatGPT
