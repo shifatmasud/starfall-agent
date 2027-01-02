@@ -820,7 +820,11 @@ export default function App() {
   // list reload must never clear the rows either — an empty list after
   // a failed revoke would read as "revoked" while the key stays live.
   const [mcpKeyBusy, setMcpKeyBusy] = useState(false);
-  const loadMcpKeys = () => { void fetchWithTimeout("/api/mcp-server?action=keys", {}, 15_000).then(r=>{ if (!r.ok) throw new Error("keys load failed"); return r.json(); }).then(j=>{setMcpKeys(j.keys??[]); setMcpKeysLoaded(true);}).catch(()=>{}); };
+  // A failed first load must say so (functional audit 2027-01-02): the
+  // empty catch left a silent empty list that reads as "no keys", so
+  // active keys were invisible and unrevocable with no way back.
+  const [mcpKeysError, setMcpKeysError] = useState(false);
+  const loadMcpKeys = () => { void fetchWithTimeout("/api/mcp-server?action=keys", {}, 15_000).then(r=>{ if (!r.ok) throw new Error("keys load failed"); return r.json(); }).then(j=>{setMcpKeys(j.keys??[]); setMcpKeysLoaded(true); setMcpKeysError(false);}).catch(()=>{ setMcpKeysError(true); }); };
   const [chatgptPaste, setChatgptPaste] = useState("");
   const [chatgptStarted, setChatgptStarted] = useState(false);
   // Sign-in address kept only when the browser blocked the new tab:
@@ -5505,7 +5509,9 @@ export default function App() {
                   ? mcpKeys.length
                     ? `${mcpKeys.length} key${mcpKeys.length === 1 ? "" : "s"}`
                     : "No keys"
-                  : "",
+                  : mcpKeysError
+                    ? "Could not load"
+                    : "",
                 positive: mcpKeysLoaded && mcpKeys.length > 0,
               },
               memory: {
@@ -6124,6 +6130,17 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                               <span>Create API key</span>
                             </Button>
                           </motion.div>
+                          {mcpKeysError && (
+                            <>
+                              <motion.p layout="position" role="alert" className="settings-card-helper is-error">Your API keys could not be loaded just now. Any keys you already made are still active — try again to see and revoke them.</motion.p>
+                              <motion.div layout="position" className="settings-card-actions">
+                                <Button type="button" variant="secondary" size="M" data-mcp-keys-retry="true"
+                                  onClick={() => loadMcpKeys()}>
+                                  <span>Try again</span>
+                                </Button>
+                              </motion.div>
+                            </>
+                          )}
                           <AnimatePresence initial={false} mode="popLayout">
                           {mcpKeys.map(k=>(
                             <motion.div {...morph} className="settings-input-row" key={k.id} data-mcp-key-row={k.id}>

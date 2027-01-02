@@ -1788,8 +1788,8 @@ check("no scope controls in connectors UI", () => {
 // is-error (Error Content 1, like every other settings error);
 // calm helpers stay grey.
 check("memory-save refusal alert wears error tone", () => {
-  assert.equal(app.split('role="alert" className="settings-card-helper is-error"').length - 1, 2,
-    "both memory refusal alerts must wear is-error");
+  assert.equal(app.split('role="alert" className="settings-card-helper is-error"').length - 1, 3,
+    "both memory refusal alerts and the MCP keys load error must wear is-error");
   assert.match(settings, /\.settings-card-helper\.is-error \{\s*color: var\(--shade-error-content-1\);\s*\}/,
     "helper is-error must read Error Content 1");
 });
