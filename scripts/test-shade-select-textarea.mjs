@@ -54,7 +54,11 @@ ok(shim.includes("Expressive"), "designTokens getComponentTheme missing Type.Exp
 ok(app.includes('from "./components/core/Select"'), "App does not import Shade Select");
 ok(app.includes('from "./components/core/TextArea"'), "App does not import Shade TextArea");
 const selectUses = (app.match(/<ShadeSelect/g) || []).length;
-ok(selectUses >= 5, `ShadeSelect uses ${selectUses} < 5 (gemini model+voice x2 states + chatgpt model+voice)`);
+// 2027-01-02 audit deduped Gemini tuning (once, after key saved):
+// memory kind + gemini model + gemini voice + chatgpt model = 4.
+ok(selectUses >= 4, `ShadeSelect uses ${selectUses} < 4 (memory kind + gemini model+voice + chatgpt model)`);
+for (const label of ["Memory kind", "Gemini model", "Gemini voice", "ChatGPT model"])
+  ok((app.match(new RegExp(`ariaLabel="${label}"`, "g")) || []).length === 1, `ShadeSelect ${label} not exactly once`);
 ok(!/<select className="settings-input" value=\{ai\./.test(app), "native model select remains");
 ok(!/<select className="settings-input" value=\{voice\}/.test(app), "native voice select remains");
 const textareaUses = (app.match(/<ShadeTextArea/g) || []).length;

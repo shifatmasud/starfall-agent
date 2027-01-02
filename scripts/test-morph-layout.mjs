@@ -93,7 +93,10 @@ check("page switches instant jump cut, no page morphs (Shifat 2026-12-30)", () =
   assert.match(primitives, /export function PageSwap/, "PageSwap primitive missing");
   assert.match(app, /<PageSwap fill activeKey=\{isSettings \? "settings" : "main"\}>/, "main<->settings must use PageSwap");
   assert.match(app, /<PageSwap activeKey=\{hasThread \? "thread" : "greeting"\}>/, "greeting<->thread must use PageSwap");
-  assert.match(settingsView, /<PageSwap fill activeKey=\{detail \?\? "list"\}>/, "settings list<->detail must use PageSwap");
+  // No fill here (2027-01-02 audit): flex:1 stage shrank under long pages
+  // and swallowed the scroll-end toast reserve; content-sized stage instead.
+  assert.match(settingsView, /<PageSwap activeKey=\{detail \?\? "list"\}>/, "settings list<->detail must use PageSwap");
+  assert.doesNotMatch(settingsView, /<PageSwap fill activeKey=\{detail/, "settings PageSwap fill returns (toast reserve swallowed)");
   assert.ok(!/mode="popLayout">\s*\{!isSettings/.test(app), "page swap must not popLayout (double opaque pages)");
   assert.ok(!/mode="sync"/.test(app + settingsView + primitives), "page swap must not sync (double opaque pages)");
   assert.doesNotMatch(settingsView, /settings-icon-|settings-label-/, "no shared-element page morph into header");

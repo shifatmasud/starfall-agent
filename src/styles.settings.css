@@ -476,6 +476,16 @@
 .settings-disclosure-trigger .settings-chevron {
   /* Optical: chevron centred on the title line, not the whole block. */
   margin-top: calc((var(--shade-title-m-lh) - var(--shade-space-l)) / 2);
+  /* Trail strength (visual audit 2027-01-02, optical contrast +
+     hierarchy): every connector row chevron sits in
+     .settings-row-trail at Base Content 2 (8.06:1 dark / 7.46:1
+     light), but this disclosure chevron inherited the trigger's
+     Content 1 (14.19:1 / 18.88:1) — the same 16px glyph in the same
+     right column at label strength, so scanning many rows the eye
+     kept landing on Custom connectors as a different, primary class
+     of row. Same step as the trail chevrons it lines up with; Add a
+     memory shares the rule. */
+  color: var(--shade-base-content-2);
 }
 
 .settings-disclosure-body {

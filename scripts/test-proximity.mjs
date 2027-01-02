@@ -402,4 +402,10 @@ assert.match(readFileSync("src/App.tsx", "utf8"),
 // 280px into two lines; related S like every label->control pair.
 assert.match(styles.match(/\n\.switch-row \{([^}]*)\}/)[1], /gap: var\(--shade-space-s\);/);
 
+// Disclosure chevron at trail strength (2027-01-02): the Custom
+// connectors chevron inherited Content 1 while every row chevron in
+// its column is Content 2, reading as a primary row while scanning.
+assert.match(rule(settings, ".settings-disclosure-trigger .settings-chevron"),
+  /color: var\(--shade-base-content-2\);/);
+
 console.log("proximity scale ok");

@@ -49,10 +49,13 @@ ok(prim.includes('from "./core/Toggle"') && prim.includes("<Toggle"), "SwitchRow
 ok(!prim.includes("switch-track"), "hand-rolled switch-track remains in primitives");
 ok(!css.includes(".switch-track"), "dead switch-track CSS remains");
 
-// SegmentedTab replaces Theme trio + short AI selects (both Gemini cards + ChatGPT).
+// SegmentedTab replaces Theme trio + short AI selects (Gemini + ChatGPT).
+// 2027-01-02 audit deduped the second Gemini tuning block (tuning shows
+// once, after key saved): theme + 3 gemini + 2 chatgpt = 6, no duplicates.
 ok(app.includes('from "./components/core/SegmentedTab"'), "App does not import SegmentedTab");
 const segUses = (app.match(/<SegmentedTab/g) || []).length;
-ok(segUses >= 9, `SegmentedTab uses ${segUses} < 9 (theme + 3+3 gemini + 2 chatgpt)`);
+ok(segUses >= 6, `SegmentedTab uses ${segUses} < 6 (theme + 3 gemini + 2 chatgpt)`);
+ok(!app.includes("-alt\""), "duplicate alt tuning block returned");
 for (const id of ["theme", "gemini-thinking", "gemini-creativity", "gemini-length",
   "chatgpt-reasoning", "chatgpt-length"])
   ok(app.includes(`layoutId="${id}"`) || app.includes(`layoutId={\`${id}`) || app.includes(`"${id}-`), `unique layoutId missing: ${id}`);
