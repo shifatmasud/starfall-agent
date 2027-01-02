@@ -283,8 +283,8 @@ assert.doesNotMatch(await r.text(),/\{"error"/,"no raw JSON for browser form");
     "failed create must say so honestly");
   assert.match(appSrc, /fetchWithTimeout\("\/api\/mcp-server\?action=keys\/revoke"/,
     "key revoke must go through fetchWithTimeout");
-  assert.match(appSrc, /if \(!r\.ok\) throw new Error\("revoke failed"\)/,
-    "revoke must not claim success on a failed response");
+  assert.match(appSrc, /if \(!r\.ok \|\| j\?\.ok === false\) throw new Error\("revoke failed"\)/,
+    "revoke must not claim success on a failed response or ok:false body");
   assert.match(appSrc, /could not be revoked just now\. It is still active/,
     "failed revoke must say the key is still active");
   assert.doesNotMatch(appSrc, /void fetch\("\/api\/mcp-server/,
