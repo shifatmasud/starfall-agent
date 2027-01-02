@@ -2031,19 +2031,33 @@ export default function App() {
       tone: "success",
       actionLabel: "Undo",
       onAction: () => {
-        void deleteMemory(savedId).then(touchMemory);
-        setLastSavedId(null);
-        log("Forgot that.", "memory");
+        void deleteMemory(savedId).then((state) => {
+          touchMemory(state);
+          setLastSavedId(null);
+          log("Forgot that.", "memory");
+        }).catch(() => {
+          announceSettings("Starfall could not forget that just now. It is still saved; forget it in Settings > Memory.", "memory");
+          playUiSound("error");
+        });
       },
     });
     return `I will remember that: ${result.record.text}`;
-  }, [log, touchMemory]);
+  }, [log, touchMemory, announceSettings]);
 
   // Edit save: a refusal (secret-looking text) keeps the editor open
   // with the plain reason and the typed text intact, instead of
   // closing like it saved. Same reasons as Add (addMemory).
   const saveEditMemory = useCallback(async (id: string): Promise<boolean> => {
-    const result = await updateMemory(id, editMemText);
+    let result;
+    try {
+      result = await updateMemory(id, editMemText);
+    } catch {
+      // Write failed (storage full/busy): editor stays open, typed
+      // text intact, plain reason — never close like it saved.
+      setEditMemMsg("Starfall could not save that edit just now. Your words are still here; try again in a moment.");
+      playUiSound("error");
+      return false;
+    }
     touchMemory(result.state);
     if (!result.record) {
       setEditMemMsg(result.reason ?? "I could not save that.");
@@ -6278,7 +6292,11 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                                   memoryFocusReturnRef.current = { index: rows.indexOf(row) };
                                                 }
                                               }
-                                              void deleteMemory(r.id).then(touchMemory);
+                                              void deleteMemory(r.id).then(touchMemory).catch(() => {
+                                                memoryFocusReturnRef.current = null;
+                                                announceSettings("Starfall could not forget that just now. It is still saved; try again in a moment.", "memory");
+                                                playUiSound("error");
+                                              });
                                             }}
                                           >
                                             <Trash size={18} weight="regular" aria-hidden="true" />
@@ -6359,9 +6377,17 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     variant="destructive"
                                     size="M"
                                     onClick={() => {
-                                      void forgetEverything().then(touchMemory);
-                                      setConfirmForgetAll(false);
-                                      log("Forgot everything on this device and your synced devices.", "memory");
+                                      // Say "forgot" only after the write lands;
+                                      // on failure the confirm stays open for
+                                      // one-tap retry (audit 2027-01-02).
+                                      void forgetEverything().then((state) => {
+                                        touchMemory(state);
+                                        setConfirmForgetAll(false);
+                                        log("Forgot everything on this device and your synced devices.", "memory");
+                                      }).catch(() => {
+                                        announceSettings("Starfall could not forget everything just now. Your memories are still saved; try again in a moment.", "memory");
+                                        playUiSound("error");
+                                      });
                                     }}
                                   >
                                     Yes, forget all

@@ -154,4 +154,20 @@ console.log("memory-first: all passed");
   assert.ok(ctx.stats.dynamicHash && ctx.stats.dynamicHash !== ctx.cacheKey);
   assert.ok(ctx.stats.estimatedTokens <= 900, `decision tokens ${ctx.stats.estimatedTokens}`);
 }
+// Edit/forget failure honesty (audit 2027-01-02): a failed on-device
+// write must never read as saved/forgotten. Forget-all used to log
+// "Forgot everything" before the write landed, single Forget and edit
+// Save swallowed the rejection, and persist() mutated the cache before
+// the write so a failed Forget vanished in-session then returned.
+{
+  const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+  const mem = readFileSync(new URL("../src/memory.ts", import.meta.url), "utf8");
+  assert.ok(app.includes("could not save that edit"), "edit save failure honest");
+  assert.ok(app.includes("could not forget that just now"), "single forget failure honest");
+  assert.ok(app.includes("could not forget everything just now"), "forget-all failure honest");
+  assert.ok(!app.includes('void deleteMemory(r.id).then(touchMemory);'), "single forget not fire-and-forget");
+  assert.ok(!app.includes('void forgetEverything().then(touchMemory);'), "forget-all not fire-and-forget");
+  assert.match(mem, /catch \(e\) \{ if \(cache === state\) cache = previous; throw e; \}/,
+    "failed persist restores previous cache");
+}
 console.log("memoh-pattern context: all passed");

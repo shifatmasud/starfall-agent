@@ -229,9 +229,16 @@ function isRecord(x: unknown): x is MemoryRecord {
     && MEMORY_KINDS.some((k) => k.id === r.kind);
 }
 
+// Cache moves first so a sync round re-merging mid-write sees the
+// newest edit/Forget — but if the write itself fails, restore the
+// previous cache: a failed Forget must not vanish in-session and
+// then return on reload (audit 2027-01-02).
 async function persist(state: MemoryState): Promise<void> {
+  const previous = cache;
   cache = state;
-  await saveSecret(STORE_NAME, JSON.stringify(state));
+  try {
+    await saveSecret(STORE_NAME, JSON.stringify(state));
+  } catch (e) { if (cache === state) cache = previous; throw e; }
   try { await navigator.storage?.persist?.(); } catch { /* best effort */ }
 }
 
