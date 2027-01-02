@@ -165,6 +165,25 @@ for (const file of ["../src/App.tsx", "../src/components/SettingsView.tsx", "../
   // nothing ran (the request may have reached the server).
   assert.ok(!/(?<![A-Za-z])fetch\(/.test(app), "App.tsx has no raw fetch without deadline");
   assert.match(app, /could not confirm whether it ran\. Check before trying again\./);
+  // Custom-connector Disconnect (2027-01-02): the row vanished and
+  // "disconnected" was claimed before the server removal landed, and
+  // its failure was swallowed — the encrypted key stayed in the
+  // server profile, still dispatchable, with no row left to retry
+  // from. Removal must answer, and the claim must wait for it.
+  assert.match(app, /const removeConnectorFromServer = useCallback\(async \(id: string\): Promise<boolean>/,
+    "server removal reports success or failure");
+  assert.ok(!/(?<!await )removeConnectorFromServer\(server\.id\);/.test(app),
+    "no fire-and-forget server removal at call sites");
+  assert.match(app, /Could not disconnect \$\{server\.name\}\. It is still connected; try again in a moment\./,
+    "failed disconnect says it is still connected");
+  assert.match(app, /const disconnectConnector = useCallback\(async \(server: McpServerConfig\): Promise<boolean>/,
+    "one shared honest disconnect for settings and voice");
+  const disconnectFn2 = app.slice(app.indexOf("const disconnectConnector"));
+  assert.ok(disconnectFn2.indexOf("await removeConnectorFromServer")
+    < disconnectFn2.indexOf("list.filter((x) => x.id !== server.id)"),
+    "row is removed only after the server confirms");
+  assert.match(app, /onClick=\{\(\) => \{ void disconnectConnector\(server\)/,
+    "settings Disconnect uses the honest path");
 }
 
 console.log("test-connectors: ok");

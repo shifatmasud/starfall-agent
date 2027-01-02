@@ -895,6 +895,7 @@ export default function App() {
   const serversHydratedRef = useRef(false);
   const connectionAttemptsRef = useRef(new Map<string, number>());
   const testInFlightRef = useRef(new Set<string>());
+  const disconnectingRef = useRef(new Set<string>());
   const pendingRef = useRef(pending);
   pendingRef.current = pending;
   // Confirm-bar focus return (2026-12-30 audit): after Cancel/Allow
@@ -1232,14 +1233,43 @@ export default function App() {
     return stripped;
   }, [updateServers]);
 
-  const removeConnectorFromServer = useCallback((id: string) => {
-    if (!githubRef.current?.user) return;
-    void fetchWithTimeout("/api/connector?action=remove", {
+  // Answers, never fire-and-forget: signed in, the connector and its
+  // encrypted key live in the server profile, so a swallowed failure
+  // left it dispatchable after the row vanished (audit 2027-01-02).
+  // Not signed in there is nothing server-side to remove.
+  const removeConnectorFromServer = useCallback(async (id: string): Promise<boolean> => {
+    if (!githubRef.current?.user) return true;
+    return fetchWithTimeout("/api/connector?action=remove", {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id }),
-    }, 15_000).catch(() => undefined);
+    }, 15_000).then((res) => res.ok).catch(() => false);
   }, []);
+
+  /* Disconnect claims nothing until the server confirms removal:
+     the row stays (with Disconnect reachable for a retry) and the
+     words say still connected when removal fails or stalls. */
+  const disconnectConnector = useCallback(async (server: McpServerConfig): Promise<boolean> => {
+    if (disconnectingRef.current.has(server.id)) return false;
+    disconnectingRef.current.add(server.id);
+    updateServers((list) => patchServer(list, server.id, { note: "Disconnecting…" }));
+    try {
+      const gone = await removeConnectorFromServer(server.id);
+      if (!gone) {
+        const words = `Could not disconnect ${server.name}. It is still connected; try again in a moment.`;
+        updateServers((list) => patchServer(list, server.id, { note: words }));
+        log(words, "mcp");
+        return false;
+      }
+      invalidateConnectionAttempt(server.id);
+      void disconnectMcp(server.id);
+      updateServers((list) => list.filter((x) => x.id !== server.id));
+      log(`${server.name} disconnected.`, "mcp");
+      return true;
+    } finally {
+      disconnectingRef.current.delete(server.id);
+    }
+  }, [invalidateConnectionAttempt, log, removeConnectorFromServer, updateServers]);
 
   const clearConnectorAuth = useCallback(async (id: string) => {
     const server = serversRef.current.find((x) => x.id === id);
@@ -4708,10 +4738,6 @@ export default function App() {
         const server = findServer();
         if (!server) return { error: "Which connector should I remove?" };
         if (!confirmed) return park(`remove connector ${server.name}`);
-        invalidateConnectionAttempt(server.id);
-        void disconnectMcp(server.id);
-        updateServers((list) => list.filter((x) => x.id !== server.id));
-        if (server.id !== "upsy-mcp") removeConnectorFromServer(server.id);
         if (server.id === "upsy-mcp") {
           const gone = await fetchWithTimeout(UPSY_DISCONNECT_PATH,
             { method: "POST", credentials: "same-origin" }, 15_000)
@@ -4719,6 +4745,11 @@ export default function App() {
           if (!gone) return { error: "Could not disconnect Upsy. It is still connected; try again in a moment." };
           upsyStatusCacheRef.current = { at: Date.now(), connected: false };
           setUpsyConnected(false);
+          invalidateConnectionAttempt(server.id);
+          void disconnectMcp(server.id);
+          updateServers((list) => list.filter((x) => x.id !== server.id));
+        } else if (!await disconnectConnector(server)) {
+          return { error: `Could not disconnect ${server.name}. It is still connected; try again in a moment.` };
         }
         return { result: `${server.name} removed.` };
       }
@@ -5907,26 +5938,10 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 size="M"
                                 data-connector-action="disconnect"
                                 aria-label={`Disconnect ${server.name}`}
-                                onClick={() => {
-                                  invalidateConnectionAttempt(server.id);
-                                  void disconnectMcp(server.id);
-                                  updateServers((list) => list.filter((x) => x.id !== server.id));
-                                  if (server.id !== "upsy-mcp") removeConnectorFromServer(server.id);
-                                  if (server.id === "upsy-mcp") {
-                                    void fetchWithTimeout(UPSY_DISCONNECT_PATH,
-                                      { method: "POST", credentials: "same-origin" }, 15_000)
-                                      .then((res) => {
-                                        if (!res.ok) throw new Error("disconnect failed");
-                                        upsyStatusCacheRef.current = { at: Date.now(), connected: false };
-                                        setUpsyConnected(false);
-                                        log(`${server.name} disconnected.`, "mcp");
-                                      })
-                                      .catch(() => log("Could not disconnect Upsy. It is still connected; try again in a moment.", "mcp"));
-                                  } else {
-                                    log(`${server.name} disconnected.`, "mcp");
-                                  }
-                                  setExpandedServerId((cur) => (cur === server.id ? null : cur));
-                                }}
+                                onClick={() => { void disconnectConnector(server)
+                                  .then((gone) => {
+                                    if (gone) setExpandedServerId((cur) => (cur === server.id ? null : cur));
+                                  }); }}
                               >
                                 Disconnect
                               </Button>
