@@ -162,6 +162,8 @@ console.log("memory-first: all passed");
 {
   const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
   const mem = readFileSync(new URL("../src/memory.ts", import.meta.url), "utf8");
+  assert.ok(app.includes("could not save that just now. It is not remembered yet"),
+    "add save failure honest (saveFact catches the write rejection)");
   assert.ok(app.includes("could not save that edit"), "edit save failure honest");
   assert.ok(app.includes("could not forget that just now"), "single forget failure honest");
   assert.ok(app.includes("could not forget everything just now"), "forget-all failure honest");

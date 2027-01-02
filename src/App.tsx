@@ -2020,7 +2020,16 @@ export default function App() {
   ): Promise<string> => {
     const state = memoryRef.current;
     if (!state?.settings.enabled) return "Memory is off, so I did not save that.";
-    const result = await addMemory(kind, text, source, 0.9, { sourceChatId: activeChatRef.current });
+    let result;
+    try {
+      result = await addMemory(kind, text, source, 0.9, { sourceChatId: activeChatRef.current });
+    } catch {
+      // Write failed (storage full/busy): every caller — Add form,
+      // voice remember, typed remember — gets plain honest words
+      // instead of silence or an unhandled rejection, and the Add
+      // form keeps the typed text for a one-tap retry.
+      return "Starfall could not save that just now. It is not remembered yet; try again in a moment.";
+    }
     touchMemory(result.state);
     if (!result.record) return result.reason ?? "I could not save that.";
     setLastSavedId(result.record.id);
