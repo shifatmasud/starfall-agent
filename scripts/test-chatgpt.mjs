@@ -88,4 +88,16 @@ assert.match(appSrc, /if \(!r\.ok\) throw new Error\("disconnect failed"\)/,
   "disconnect must not claim success on a failed response");
 assert.match(appSrc, /still connected; try again/,
   "failed disconnect must say it is still connected");
+// Functional audit 2027-01-02 18:13 (headless seeded, window.open
+// blocked): the async start fetch loses the tap's popup permission,
+// so window.open can return null — words must not claim a new tab
+// that does not exist, and a direct-tap sign-in button must appear.
+assert.match(appSrc, /const opened = window\.open\(d\.authorizeUrl/,
+  "start must check whether the sign-in tab actually opened");
+assert.match(appSrc, /blocked the ChatGPT sign-in tab/,
+  "blocked popup must be named honestly, never claimed as a new tab");
+assert.match(appSrc, /data-chatgpt-action="open-signin"/,
+  "blocked popup must offer a direct-tap Open ChatGPT sign-in button");
+assert.match(appSrc, /window\.open\(chatgptAuthorizeUrl/,
+  "the direct-tap button must open the kept sign-in address");
 console.log("test-chatgpt: ok");

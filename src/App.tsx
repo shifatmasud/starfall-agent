@@ -823,6 +823,10 @@ export default function App() {
   const loadMcpKeys = () => { void fetchWithTimeout("/api/mcp-server?action=keys", {}, 15_000).then(r=>{ if (!r.ok) throw new Error("keys load failed"); return r.json(); }).then(j=>{setMcpKeys(j.keys??[]); setMcpKeysLoaded(true);}).catch(()=>{}); };
   const [chatgptPaste, setChatgptPaste] = useState("");
   const [chatgptStarted, setChatgptStarted] = useState(false);
+  // Sign-in address kept only when the browser blocked the new tab:
+  // the async start fetch loses the tap's popup permission on many
+  // phones, so a direct tap on this button is the way in then.
+  const [chatgptAuthorizeUrl, setChatgptAuthorizeUrl] = useState("");
   // One ChatGPT action at a time, each with a hard deadline: a hung
   // request must never leave Continue/Finish/Disconnect looking dead
   // (functional audit 2027-01-02: start hung 20s+ with no word, and a
@@ -7032,8 +7036,17 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                     .then((r) => r.json()).then((d) => {
                                       if (d?.authorizeUrl) {
                                         setChatgptStarted(true);
-                                        window.open(d.authorizeUrl, "_blank", "noopener,noreferrer");
-                                        setKeyMsg("Sign in to ChatGPT in the new tab. It will land on a 127.0.0.1 page that does not load — that is expected. Copy that full address and paste it below.");
+                                        const opened = window.open(d.authorizeUrl, "_blank", "noopener,noreferrer");
+                                        if (opened) {
+                                          setChatgptAuthorizeUrl("");
+                                          setKeyMsg("Sign in to ChatGPT in the new tab. It will land on a 127.0.0.1 page that does not load — that is expected. Copy that full address and paste it below.");
+                                        } else {
+                                          // Blocked popup: never claim a tab
+                                          // that does not exist. Keep the
+                                          // address for a direct tap below.
+                                          setChatgptAuthorizeUrl(d.authorizeUrl);
+                                          setKeyMsg("Your browser blocked the ChatGPT sign-in tab. Tap Open ChatGPT sign-in below, sign in there, then copy the 127.0.0.1 address it lands on and paste it here.");
+                                        }
                                       } else setKeyMsg(d?.error ? `ChatGPT sign-in could not start: ${d.error}` : "ChatGPT sign-in could not start. Nothing changed; Gemini stays your lane.");
                                     }).catch(() => setKeyMsg("ChatGPT sign-in could not start. Nothing changed; Gemini stays your lane."))
                                     .finally(() => setChatgptBusy(false));
@@ -7041,6 +7054,14 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                 Continue with ChatGPT
                               </Button>
                               <MorphPresence open={chatgptStarted} collapseGap={shadeTokens.Space.S}>
+                                {chatgptAuthorizeUrl ? (
+                                  <motion.div layout="position" className="settings-card-actions" style={{ marginTop: 0, marginBottom: shadeTokens.Space.S }}>
+                                    <Button type="button" variant="primary" size="M" data-chatgpt-action="open-signin"
+                                      onClick={() => window.open(chatgptAuthorizeUrl, "_blank", "noopener,noreferrer")}>
+                                      Open ChatGPT sign-in
+                                    </Button>
+                                  </motion.div>
+                                ) : null}
                                 <motion.div layout="position" className="field-row" data-chatgpt-paste="true">
                                   <ShadeInput type="text" value={chatgptPaste}
                                     placeholder="Paste the 127.0.0.1 address here…"
@@ -7061,7 +7082,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                                       }, 45_000).then((r) => r.json()).then((d) => {
                                         setKeyMsg(d?.message ?? "ChatGPT was not connected. Nothing changed; Gemini stays your lane.");
                                         if (d?.ok) {
-                                          setChatgptPaste(""); setChatgptStarted(false);
+                                          setChatgptPaste(""); setChatgptStarted(false); setChatgptAuthorizeUrl("");
                                           void fetchWithTimeout("/api/chatgpt", {}, 10_000).then((r) => r.ok ? r.json() : null).then(setChatgpt).catch(() => undefined);
                                         }
                                       }).catch(() => setKeyMsg("ChatGPT was not connected. Nothing changed; Gemini stays your lane."))
