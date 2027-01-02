@@ -96,3 +96,24 @@ console.log("memory optimizer mock tests passed");
   assert.ok(plan.caps.extracted <= 10 && plan.caps.decisions <= 20);
 }
 console.log("memory formation plan: all passed");
+
+// Meditate prune (brainmaxxing pattern): facts expired >30d ago are
+// tombstoned so they stop syncing/counting forever; recently expired
+// and live facts are untouched (grace period, no visible change).
+{
+  const day = 86_400_000;
+  const records = [
+    R("old", "preference", "Lives in old flat", now - 90 * day, { validUntil: now - 31 * day }),
+    R("recent", "preference", "Visiting family this week", now - day, { validUntil: now - day }),
+    R("live", "profile", "Name: Shifat Masud", now),
+  ];
+  const out = optimizeMemoryDeterministic(records, now);
+  assert.equal(out.prunedExpired, 1);
+  assert.equal(out.records.find((r) => r.id === "old").deleted, true);
+  assert.equal(out.records.find((r) => r.id === "old").text, "");
+  assert.ok(!out.records.find((r) => r.id === "recent").deleted);
+  assert.ok(!out.records.find((r) => r.id === "live").deleted);
+  // Idempotent: second pass prunes nothing more.
+  assert.equal(optimizeMemoryDeterministic(out.records, now).prunedExpired, 0);
+}
+console.log("memory meditate prune: all passed");

@@ -195,7 +195,7 @@ const KIND_IMPORTANCE: Record<string, number> = {
  */
 export function consolidateRecords(
   input: unknown[], now = Date.now(),
-): { records: PolicyRecord[]; removedDuplicates: number; changed: boolean } {
+): { records: PolicyRecord[]; removedDuplicates: number; prunedExpired: number; changed: boolean } {
   const clean = (input ?? [])
     .map((r) => sanitizeMemoryRecord(r, now))
     .filter((r): r is PolicyRecord => r !== null);
@@ -225,6 +225,7 @@ export function consolidateRecords(
       }
     }
   }
+  let prunedExpired = 0;
   const next = clean.map((r) => {
     if (r.deleted) return r;
     const ageDays = Math.max(0, (now - r.updatedAt) / 86_400_000);
@@ -232,7 +233,13 @@ export function consolidateRecords(
       (KIND_IMPORTANCE[r.kind] ?? 0.6) * 0.55 + r.confidence * 0.2
       + Math.exp(-ageDays / 180) * 0.15
       + (r.source === "you said" ? 0.1 : 0.085)) * 1000) / 1000;
-    if (remove.has(r.id)) {
+    // Meditate prune (brainmaxxing pattern, MIT): facts expired
+    // >30d ago are invisible already; tombstone so they stop
+    // syncing/counting. Grace period; live facts never pruned.
+    const expired = r.validUntil !== undefined
+      && r.validUntil <= now - 30 * 86_400_000;
+    if (expired) prunedExpired += 1;
+    if (remove.has(r.id) || expired) {
       return { ...r, deleted: true, text: "", updatedAt: now, importance,
         forgottenTokens: forgottenTokenHashes(r.text) };
     }
@@ -242,6 +249,7 @@ export function consolidateRecords(
   return {
     records,
     removedDuplicates: remove.size,
+    prunedExpired,
     changed: JSON.stringify(records) !== JSON.stringify(input),
   };
 }

@@ -22,6 +22,8 @@ export interface MemoryPair {
 export interface MemoryOptimization {
   records: MemoryRecord[];
   removedDuplicates: number;
+  /** Facts expired >30d ago, tombstoned (meditate prune). */
+  prunedExpired: number;
   ambiguousPairs: MemoryPair[];
   compactionNeeded: boolean;
   reason: string;
@@ -110,10 +112,18 @@ export function optimizeMemoryDeterministic(
   const pairs = findMemoryPairs(records);
   const duplicateOlder = new Set(
     pairs.filter((p) => p.verdict === "duplicate").map((p) => p.older.id));
+  // Meditate prune (brainmaxxing pattern, MIT): a lean memory beats a
+  // bloated one. Facts whose validity ended >30 days ago are already
+  // invisible everywhere; tombstone them so they stop syncing and
+  // counting against the record cap forever. 30-day grace keeps a
+  // just-expired fact recoverable; live facts are never pruned here.
+  const expired = new Set(records.filter((r) => !r.deleted
+    && r.validUntil !== undefined && r.validUntil <= now - 30 * 86_400_000)
+    .map((r) => r.id));
   const next = records.map((r) => {
     if (r.deleted) return r;
     const importance = Math.round(memoryImportance(r, now) * 1000) / 1000;
-    if (duplicateOlder.has(r.id)) {
+    if (duplicateOlder.has(r.id) || expired.has(r.id)) {
       return { ...r, deleted: true, text: "", updatedAt: now, importance };
     }
     return r.importance === importance ? r : { ...r, importance };
@@ -127,6 +137,7 @@ export function optimizeMemoryDeterministic(
   return {
     records: next,
     removedDuplicates: duplicateOlder.size,
+    prunedExpired: expired.size,
     ambiguousPairs,
     compactionNeeded,
     reason: compactionNeeded
