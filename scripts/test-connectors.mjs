@@ -135,4 +135,16 @@ for (const file of ["../src/App.tsx", "../src/components/SettingsView.tsx", "../
   assert.ok(!/UPSY_API_KEY_SECRET|UPSY_OAUTH_TOKEN_SECRET/.test(src), `${file} holds no client Upsy secret`);
 }
 
+// Functional guard (2027-01-02): connector save/remove/clear and
+// sign-out must carry deadlines and fail honestly — never hang a
+// button forever, never claim a saved key is gone when it is not.
+{
+  const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+  assert.ok(!/await fetch\("\/api\/connector/.test(app), "connector actions use fetchWithTimeout");
+  assert.ok(!/void fetch\("\/api\/connector/.test(app), "connector fire-and-forget uses fetchWithTimeout");
+  assert.ok(!/fetch\("\/api\/auth\/logout"/.test(app), "sign-out uses fetchWithTimeout");
+  assert.match(app, /Could not remove the saved key/);
+  assert.match(app, /Could not sign out\. Check your connection and try again\./);
+}
+
 console.log("test-connectors: ok");

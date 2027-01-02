@@ -1160,7 +1160,9 @@ export default function App() {
     if (alreadySaved) return server;
     if (remoteMcpUrlError(server.url)) return server; // remote MCP only
     try {
-      const res = await fetch("/api/connector?action=save", {
+      // Deadline: Connect awaits this first, so a hung save must not
+      // leave the button dead forever (2027-01-02 functional audit).
+      const res = await fetchWithTimeout("/api/connector?action=save", {
         method: "POST", credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1168,7 +1170,7 @@ export default function App() {
           token: server.token, headers: server.headers,
           scopes: server.scopes, paused: server.paused, tools: server.tools,
         }),
-      });
+      }, 15_000);
       if (!res.ok) return server;
     } catch { return server; }
     const stripped = { ...server, token: "", headers: "", serverSide: true };
@@ -1179,17 +1181,20 @@ export default function App() {
 
   const removeConnectorFromServer = useCallback((id: string) => {
     if (!githubRef.current?.user) return;
-    void fetch("/api/connector?action=remove", {
+    void fetchWithTimeout("/api/connector?action=remove", {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id }),
-    }).catch(() => undefined);
+    }, 15_000).catch(() => undefined);
   }, []);
 
   const clearConnectorAuth = useCallback(async (id: string) => {
     const server = serversRef.current.find((x) => x.id === id);
     if (!server || !githubRef.current?.user) return;
-    await fetch("/api/connector?action=save", {
+    // Honest: only claim the saved key is gone when the server said
+    // so. A failed/hung clear leaves the key on the server, and the
+    // person must hear that, not a false "removed".
+    const cleared = await fetchWithTimeout("/api/connector?action=save", {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -1197,7 +1202,13 @@ export default function App() {
         clearAuth: true, scopes: server.scopes,
         paused: server.paused, tools: server.tools,
       }),
-    }).catch(() => undefined);
+    }, 15_000).then((res) => res.ok).catch(() => false);
+    if (!cleared) {
+      updateServers((list) => patchServer(list, id,
+        { note: "Could not remove the saved key. Check your connection and try again." }));
+      log(`${server.name}: could not remove the saved key. Try again.`, "mcp");
+      return;
+    }
     updateServers((list) => patchServer(list, id,
       { token: "", headers: "", status: "not-tested", tools: [],
         note: "Saved key and headers removed. Connect again when ready." }));
@@ -1209,14 +1220,14 @@ export default function App() {
   // "0 tools" there. Empty token/headers keep the stored secret.
   const persistConnectorTools = useCallback((server: McpServerConfig, tools: McpServerConfig["tools"]) => {
     if (server.id === "upsy-mcp" || !githubRef.current?.user || !tools.length) return;
-    void fetch("/api/connector?action=save", {
+    void fetchWithTimeout("/api/connector?action=save", {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         id: server.id, name: server.name, url: server.url,
         scopes: server.scopes, paused: server.paused, tools,
       }),
-    }).catch(() => undefined);
+    }, 15_000).catch(() => undefined);
   }, []);
 
   const testMcp = useCallback(async (
@@ -2448,7 +2459,7 @@ export default function App() {
     }
     const serverToken = tokenResult?.token;
     preloadMcpSdk();
-    if (githubRef.current?.user) void fetch("/api/connector?action=warm", { method: "POST", credentials: "same-origin" }).catch(() => undefined);
+    if (githubRef.current?.user) void fetchWithTimeout("/api/connector?action=warm", { method: "POST", credentials: "same-origin" }, 10_000).catch(() => undefined);
     setUserText(""); setAgentText("");
     userTextRef.current = ""; agentTextRef.current = "";
     // Live calls tools directly: propose_action for the long tail plus
@@ -2663,7 +2674,7 @@ export default function App() {
     busyRef.current = true;
     setBusy(true);
     preloadMcpSdk();
-    if (githubRef.current?.user) void fetch("/api/connector?action=warm", { method: "POST", credentials: "same-origin" }).catch(() => undefined);
+    if (githubRef.current?.user) void fetchWithTimeout("/api/connector?action=warm", { method: "POST", credentials: "same-origin" }, 10_000).catch(() => undefined);
     try {
       const tools = toolCandidates();
       if (!tools.length) {
@@ -4550,7 +4561,9 @@ export default function App() {
       case "internal_account_sign_out": {
         if (!github?.user) return { result: "Already signed out." };
         if (!confirmed) return park("sign out of your account");
-        await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+        const signedOut = await fetchWithTimeout("/api/auth/logout", { method: "POST" }, 10_000)
+          .then((res) => res.ok).catch(() => false);
+        if (!signedOut) return { error: "Could not sign out. Check your connection and try again." };
         setCachedGreeting(null);
         try { localStorage.removeItem(STORAGE_KEYS.greetingName); } catch { /* private mode */ }
         setGithub({ configured: true, user: null });
@@ -7042,7 +7055,7 @@ Computer workspace, memory and 24/7 jobs — free on your Cloudflare. Private, o
                              
                              
                               fullWidth
-                              onClick={() => void fetch("/api/auth/logout", { method: "POST" }).then(() => { setCachedGreeting(null); try { localStorage.removeItem(STORAGE_KEYS.greetingName); } catch { /* private mode */ } setGithub({ configured: true, user: null }); window.location.hash=""; window.location.reload(); })}
+                              onClick={() => void fetchWithTimeout("/api/auth/logout", { method: "POST" }, 10_000).then((res) => { if (!res.ok) throw new Error("logout failed"); setCachedGreeting(null); try { localStorage.removeItem(STORAGE_KEYS.greetingName); } catch { /* private mode */ } setGithub({ configured: true, user: null }); window.location.hash=""; window.location.reload(); }).catch(() => log("Could not sign out. Check your connection and try again.", "account"))}
                             >
                             </Button>
                           <MorphSwap activeKey={confirmDeleteAccount ? "confirm" : "action"}>
