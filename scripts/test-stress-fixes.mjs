@@ -136,5 +136,7 @@ const replyBody = (t) => ({ candidates: [{ finishReason: "STOP", content: { part
   const out = sanitizeAccountInput({ settings: { schedulesPaused: false, schedulesPausedAt: 200 } }, base);
   assert.equal(out.settings.schedulesPaused, false, "resume stored");
   assert.equal(out.settings.schedulesPausedAt, 200, "resume stamp stored");
+  assert.match(memory, /storedAt > incomingAt[\s\S]{0,200}schedulesPaused: state\.settings\.schedulesPaused/,
+    "stale whole-settings save cannot revert a newer pause/resume");
 }
 console.log("stress fixes ok");

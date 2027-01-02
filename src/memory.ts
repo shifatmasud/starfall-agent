@@ -255,7 +255,16 @@ export async function replaceMemoryState(state: MemoryState): Promise<MemoryStat
 
 export async function saveMemorySettings(settings: MemorySettings): Promise<MemoryState> {
   const state = await loadMemory();
-  const next = { ...state, settings };
+  // Whole-settings writers (sync bookkeeping) can carry a snapshot
+  // taken before a pause/resume tap; never let an older stamp
+  // overwrite the newer switch state (audit 2027-01-02: a failed
+  // account PUT's pendingSync save reverted Pause-all).
+  const storedAt = Number(state.settings.schedulesPausedAt ?? 0) || 0;
+  const incomingAt = Number(settings.schedulesPausedAt ?? 0) || 0;
+  const merged = storedAt > incomingAt
+    ? { ...settings, schedulesPaused: state.settings.schedulesPaused, schedulesPausedAt: storedAt }
+    : settings;
+  const next = { ...state, settings: merged };
   await persist(next);
   return next;
 }
